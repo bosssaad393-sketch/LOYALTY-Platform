@@ -1,0 +1,851 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Orbyn. Loyalty, table service, websites and custom software from Bahrain</title>
+<meta name="description" content="Orbyn is a start-up from Bahrain. Four packages: Wallet loyalty cards, QR menu and table service, websites and marketing, and software made for your business.">
+<meta name="theme-color" content="#04191D">
+<link rel="canonical" href="https://orbyn.co/">
+<link rel="icon" href="assets/orbyn-icon.svg" type="image/svg+xml">
+<script>if(/[?&]nointro/.test(location.search))document.documentElement.className="seen"</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600&family=DM+Sans:opsz,wght@9..40,400;9..40,500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#04191D; --deep:#06242A; --panel:#0A3138;
+  --text:#EAF6F4; --muted:#A3BDBA; --cyan:#14F1E9; --green:#17F695;
+  --line:rgb(234 246 244 / .13);
+  --t-display:clamp(40px,6vw,76px); --t-head:clamp(30px,3.6vw,46px); --t-sub:22px; --t-body:17px; --t-small:14px;
+  --pad:clamp(20px,5vw,64px); --gap:clamp(72px,9vw,128px);
+  --display:"Outfit",system-ui,sans-serif; --sans:"DM Sans",system-ui,sans-serif;
+  --ease:cubic-bezier(.2,.8,.2,1);
+  --d:2.75s;
+}
+html.seen{--d:.15s}
+*{box-sizing:border-box;margin:0}
+html{scroll-behavior:smooth;scroll-padding-top:88px;-webkit-text-size-adjust:100%}
+body{background:var(--ink);color:var(--text);font:400 var(--t-body)/1.6 var(--sans);-webkit-font-smoothing:antialiased;overflow-x:hidden}
+img{display:block;max-width:100%}
+a{color:inherit}
+h1,h2,h3{font-family:var(--display);font-weight:500;line-height:1.06;letter-spacing:-.02em;text-wrap:balance}
+h1{font-size:var(--t-display)}
+h2{font-size:var(--t-head)}
+h3{font-size:var(--t-sub);line-height:1.25;letter-spacing:-.01em}
+p{max-width:60ch;text-wrap:pretty}
+.muted{color:var(--muted)}
+.wrap{max-width:1240px;margin:0 auto;padding:0 var(--pad)}
+section{padding:var(--gap) 0}
+section.tight{padding-top:0}
+:focus-visible{outline:2px solid var(--cyan);outline-offset:3px;border-radius:6px}
+::selection{background:var(--cyan);color:var(--ink)}
+.skip{position:absolute;left:-999px}.skip:focus{left:16px;top:16px;z-index:60;background:var(--text);color:var(--ink);padding:10px 14px;border-radius:8px}
+.intro{display:none}
+
+/* Header */
+header{position:sticky;top:0;z-index:5;background:rgb(4 25 29 / .9);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 1px 0 var(--line)}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:24px;height:72px}
+.logo img{height:38px;width:auto}
+nav{display:flex;align-items:center;gap:clamp(14px,2.2vw,32px);font-size:16px}
+nav a{text-decoration:none;color:var(--muted);transition:color .2s}
+nav a:hover{color:var(--text)}
+.progress{position:absolute;left:0;bottom:-1px;height:2px;width:100%;background:var(--cyan);transform:scaleX(var(--scroll,0));transform-origin:left}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:52px;padding:0 26px;border-radius:12px;background:var(--cyan);color:var(--ink);font:500 17px/1 var(--display);text-decoration:none;border:0;cursor:pointer;transition:background .2s,transform .2s var(--ease),box-shadow .2s}
+.btn:hover{background:var(--green)}
+.btn:active{transform:scale(.97)}
+.btn.ghost{background:none;color:var(--text);box-shadow:inset 0 0 0 1px var(--line)}
+.btn.ghost:hover{background:none;box-shadow:inset 0 0 0 1px var(--text)}
+.btn.small{min-height:44px;padding:0 18px;font-size:16px}
+nav .btn{color:var(--ink)}
+@media (max-width:900px){nav a:not(.btn){display:none}}
+
+/* Frames for real screens */
+.win{border-radius:12px;overflow:hidden;background:#061E23;box-shadow:0 0 0 1px var(--line),0 28px 60px rgb(0 0 0 / .42)}
+.winbar{display:flex;align-items:center;gap:6px;height:32px;padding:0 12px;background:#0A2A30}
+.winbar i{width:9px;height:9px;border-radius:50%;background:rgb(234 246 244 / .18)}
+.winbar span{margin-left:8px;color:var(--muted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.win img{width:100%;height:auto}
+.ph{aspect-ratio:9/19;border-radius:clamp(18px,2.2vw,30px);overflow:hidden;background:#021114;border:clamp(4px,.5vw,7px) solid #021114;box-shadow:0 0 0 1px var(--line),0 24px 48px rgb(0 0 0 / .45)}
+.ph img{width:100%;height:100%;object-fit:cover;object-position:top;border-radius:clamp(13px,1.7vw,23px)}
+.pic{position:relative;padding-bottom:9%}
+.pic .win{width:88%}
+.pic .ph{position:absolute;right:0;bottom:0;width:27%}
+.pic.left .win{margin-left:12%}
+.pic.left .ph{left:0;right:auto}
+.trio{display:flex;gap:4%;justify-content:center;align-items:flex-start}
+.trio .ph{width:30%}
+.trio .ph:nth-child(2){margin-top:7%}
+.two{position:relative;padding-bottom:16%}
+.two .win:first-child{width:84%}
+.two .win + .win{position:absolute;right:0;bottom:0;width:60%}
+.cap{margin-top:18px;font-size:var(--t-small);color:var(--muted);max-width:none}
+
+/* Hero */
+.hero{padding:clamp(40px,6vw,88px) 0 clamp(56px,7vw,96px)}
+.hero-grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:clamp(32px,5vw,72px);align-items:center}
+.startup{font:500 var(--t-small)/1 var(--display);color:var(--cyan);margin-bottom:26px;display:flex;align-items:center;gap:10px}
+.startup::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--green)}
+.w{display:inline-block;overflow:hidden;vertical-align:top;padding-bottom:.14em;margin-bottom:-.14em}
+.w > span{display:inline-block}
+.hero p{font-size:19px;margin-top:26px;color:var(--muted)}
+.hero p b{color:var(--text);font-weight:500}
+.cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:34px}
+.proof{list-style:none;padding:0;margin-top:clamp(48px,6vw,80px);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--line)}
+.proof li{padding:22px 24px 0 0}
+.proof b{display:block;font:500 var(--t-sub)/1.25 var(--display)}
+.proof span{display:block;margin-top:6px;color:var(--muted);font-size:16px}
+@media (max-width:900px){.hero-grid{grid-template-columns:1fr}.hero .pic{max-width:640px}}
+@media (max-width:640px){.proof{grid-template-columns:1fr}.proof li{padding-right:0}}
+
+/* Section heads */
+.head{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,5fr);gap:clamp(16px,4vw,64px);align-items:end;margin-bottom:clamp(32px,4.5vw,56px)}
+.head p{color:var(--muted)}
+@media (max-width:900px){.head{grid-template-columns:1fr}}
+
+/* Packages */
+.pkg{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(28px,4.5vw,72px);align-items:center;padding:clamp(22px,4vw,56px);border-radius:20px;background:var(--deep);box-shadow:inset 0 0 0 1px var(--line)}
+.pkg + .pkg{margin-top:16px}
+.pkg.flip{grid-template-columns:minmax(0,7fr) minmax(0,5fr)}
+.pkg.flip .pkg-pic{order:-1}
+.pkg h3{font-size:var(--t-head);line-height:1.06;letter-spacing:-.02em}
+.for{margin-top:10px;color:var(--cyan);font:500 16px/1.4 var(--display)}
+.pkg-text > p:not(.for){margin-top:16px;color:rgb(234 246 244 / .8)}
+.inc{list-style:none;padding:0;margin-top:22px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 24px}
+.inc li{padding-left:20px;position:relative;font-size:16px;line-height:1.4}
+.inc li::before{content:"";position:absolute;left:0;top:.62em;width:10px;height:2px;background:var(--cyan)}
+.pkg .btn{margin-top:28px}
+@media (max-width:900px){.pkg,.pkg.flip{grid-template-columns:1fr}.pkg .pkg-pic{order:-1}}
+@media (max-width:480px){.inc{grid-template-columns:1fr}}
+.extras{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:16px}
+.extra{padding:26px;border-radius:20px;box-shadow:inset 0 0 0 1px var(--line);display:flex;flex-direction:column;gap:10px}
+.extra p{color:var(--muted);font-size:16px}
+.price{margin-top:28px;color:var(--muted);max-width:none}
+.price b{color:var(--text);font-weight:500}
+@media (max-width:820px){.extras{grid-template-columns:1fr}}
+
+/* Concept screens for the made-for-you package. Drawn here in code, with sample data. */
+.tag{display:inline-flex;align-items:center;gap:8px;font:500 var(--t-small)/1 var(--display);color:var(--muted);padding:8px 12px;border-radius:999px;box-shadow:inset 0 0 0 1px var(--line)}
+.tag::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--cyan)}
+.vis{position:relative;min-width:0}
+.vis .tag{margin-top:16px}
+.crm{display:grid;grid-template-columns:128px minmax(0,1fr);font-size:14px}
+.side{padding:14px 8px;display:grid;gap:2px;align-content:start;background:rgb(234 246 244 / .03)}
+.side span{padding:8px 12px;border-radius:8px;color:var(--muted)}
+.side .on{background:rgb(20 241 233 / .12);color:var(--text)}
+.main{padding:16px;min-width:0;container-type:inline-size}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.stat{background:rgb(234 246 244 / .05);border-radius:10px;padding:12px;min-width:0;white-space:nowrap}
+.stat span{display:block;color:var(--muted);font-size:13px;overflow:hidden;text-overflow:ellipsis}
+.stat b{display:block;font:500 21px/1.2 var(--display);margin-top:4px;font-variant-numeric:tabular-nums}
+.stat small{display:block;color:var(--green);font-size:13px;overflow:hidden;text-overflow:ellipsis}
+.split{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:8px;margin-top:8px}
+.box{background:rgb(234 246 244 / .05);border-radius:10px;padding:12px 14px;min-width:0}
+.box h4{font:500 14px/1 var(--display);color:var(--muted);margin-bottom:8px}
+.rows div{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) 76px;gap:10px;align-items:center;padding:8px 0;white-space:nowrap}
+.rows div + div{box-shadow:inset 0 1px 0 rgb(234 246 244 / .07)}
+.rows span{overflow:hidden;text-overflow:ellipsis}
+.rows span:nth-child(2){color:var(--muted)}
+.pill{font-size:13px;padding:3px 0;border-radius:999px;background:rgb(234 246 244 / .08);text-align:center}
+.pill.g{background:rgb(23 246 149 / .14);color:var(--green)}
+.pill.c{background:rgb(20 241 233 / .14);color:var(--cyan)}
+.bars{display:flex;align-items:flex-end;gap:8px;height:128px}
+.bars i{flex:1;border-radius:4px 4px 1px 1px;background:rgb(20 241 233 / .32);height:calc(var(--h)*1%);transform-origin:bottom}
+.bars i:last-child{background:var(--cyan)}
+.months{display:flex;gap:8px;margin-top:8px;color:var(--muted);font-size:13px}
+.months span{flex:1;min-width:0;text-align:center}
+@container (max-width:520px){.split{grid-template-columns:1fr}.bars{height:84px}}
+@container (max-width:380px){.rows div{grid-template-columns:minmax(0,1fr) 76px}.rows span:nth-child(2){display:none}}
+@media (max-width:560px){.crm{grid-template-columns:1fr}.side{display:none}}
+.more{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-top:16px}
+.con{padding:clamp(22px,3vw,40px);border-radius:20px;box-shadow:inset 0 0 0 1px var(--line);display:grid;gap:26px;align-content:start}
+.con p{margin-top:10px;color:var(--muted);font-size:16px}
+.con .tag{margin-top:14px}
+@media (max-width:900px){.more{grid-template-columns:1fr}}
+/* Student ID */
+.sid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:center}
+.idcard{aspect-ratio:1/1.5;border-radius:26px;padding:22px;background:#101B4A;color:#F3F5FF;display:flex;flex-direction:column;box-shadow:0 30px 60px rgb(0 0 0 / .4);position:relative;overflow:hidden}
+.idcard::before{content:"";position:absolute;inset:0 0 62% 0;background:#1B2C7A}
+.idcard > *{position:relative}
+.school{display:flex;align-items:center;gap:10px;font:500 15px/1.1 var(--display);letter-spacing:.04em}
+.school svg{width:30px;height:34px;flex:none}
+.face{width:38%;aspect-ratio:1;border-radius:50%;background:#F3F5FF;color:#101B4A;display:grid;place-items:center;font:600 clamp(22px,3vw,34px)/1 var(--display);margin:9% 0 6%;box-shadow:0 0 0 5px #101B4A}
+.idcard b{font:500 clamp(19px,2.2vw,26px)/1.15 var(--display)}
+.idcard small{display:block;font-size:var(--t-small);color:#B8C2F0;margin-top:4px}
+.idrow{margin-top:auto;display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
+.idrow dl{display:grid;gap:8px;font-size:13px;color:#B8C2F0}
+.idrow dd{margin:0;color:#F3F5FF;font:500 15px/1.2 var(--display)}
+.qr{width:34%;aspect-ratio:1;background:#F3F5FF;border-radius:10px;padding:7px;display:grid;grid-template-columns:repeat(11,1fr);gap:1px;flex:none}
+.qr i{background:#101B4A;border-radius:1px}
+.qr i.o{background:none}
+.day{background:var(--panel);border-radius:22px;padding:18px}
+.day h4{font:500 16px/1.2 var(--display);margin-bottom:12px;display:flex;justify-content:space-between;color:var(--muted)}
+.log{list-style:none;padding:0;display:grid;gap:8px}
+.log li{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;padding:12px 14px;border-radius:14px;background:rgb(4 25 29 / .55);font-size:15px}
+.log time{font:500 14px/1 var(--display);color:var(--muted);font-variant-numeric:tabular-nums}
+.log em{font-style:normal;font-size:13px;padding:5px 9px;border-radius:999px;background:rgb(23 246 149 / .14);color:var(--green);white-space:nowrap}
+.log em.n{background:rgb(234 246 244 / .08);color:var(--text)}
+@media (max-width:560px){.sid{grid-template-columns:1fr}.idcard{max-width:300px;margin:0 auto;width:100%}}
+/* Booking app */
+.appwrap{display:flex;justify-content:center}
+.app{width:min(100%,320px);aspect-ratio:9/17.5;border-radius:38px;background:#071F24;box-shadow:0 0 0 1px var(--line),0 0 0 8px #021114,0 30px 60px rgb(0 0 0 / .45);padding:26px 16px 16px;display:flex;flex-direction:column;gap:12px;position:relative;overflow:hidden;font-size:14px}
+.app h4{font:500 21px/1.15 var(--display)}
+.app > small{color:var(--muted)}
+.days{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.days span{display:grid;gap:4px;justify-items:center;padding:9px 0;border-radius:14px;background:rgb(234 246 244 / .05);color:var(--muted);font-size:12px}
+.days b{font:500 17px/1 var(--display);color:var(--text)}
+.days .on{background:var(--cyan);color:var(--ink)}.days .on b{color:var(--ink)}
+.slots{display:grid;gap:8px}
+.slot{display:grid;grid-template-columns:52px 1fr;gap:10px;align-items:center}
+.slot time{color:var(--muted);font:500 13px/1 var(--display);font-variant-numeric:tabular-nums}
+.slot div{padding:11px 12px;border-radius:14px;background:rgb(234 246 244 / .06)}
+.slot div b{display:block;font:500 15px/1.2 var(--display)}
+.slot div span{color:var(--muted);font-size:13px}
+.slot.free div{background:none;box-shadow:inset 0 0 0 1px var(--line);color:var(--muted)}
+.slot.hot div{background:rgb(20 241 233 / .14)}
+.toast{position:absolute;left:12px;right:12px;bottom:14px;padding:13px 14px;border-radius:16px;background:var(--text);color:var(--ink);display:grid;gap:2px;box-shadow:0 14px 30px rgb(0 0 0 / .4)}
+.toast b{font:500 15px/1.2 var(--display)}
+.toast span{font-size:13px;color:#33504f}
+.con .app{width:min(100%,290px)}
+
+/* How our apps look */
+.tabs{display:inline-flex;gap:4px;padding:4px;border-radius:14px;box-shadow:inset 0 0 0 1px var(--line);margin-bottom:28px;max-width:100%;overflow-x:auto}
+.tabs button{min-height:44px;padding:0 20px;border:0;border-radius:10px;background:none;color:var(--muted);font:500 16px/1 var(--display);cursor:pointer;white-space:nowrap;transition:background .2s,color .2s}
+.tabs button[aria-selected=true]{background:var(--text);color:var(--ink)}
+.view{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);gap:clamp(28px,4.5vw,72px);align-items:center}
+.view + .view{margin-top:clamp(48px,6vw,80px)}
+.js .view + .view{margin-top:0}
+.view h3{font-size:clamp(26px,2.6vw,34px);line-height:1.1;letter-spacing:-.02em}
+.view p{margin-top:14px;color:var(--muted)}
+.facts{list-style:none;padding:0;margin-top:22px;display:grid;gap:10px}
+.facts li{padding-left:20px;position:relative;font-size:16px;line-height:1.45}
+.facts li::before{content:"";position:absolute;left:0;top:.62em;width:10px;height:2px;background:var(--cyan)}
+@media (max-width:900px){.view{grid-template-columns:1fr}}
+@media (max-width:480px){.tabs button{padding:0 12px;font-size:15px}}
+
+/* Work */
+.case{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(28px,5vw,80px);align-items:center;padding:clamp(22px,4vw,56px);border-radius:20px;overflow:hidden}
+.case + .case{margin-top:16px}
+.case.sp{background:#0d0d0e}
+.case.ro{background:#01261a}
+.case.hy{background:#0b0908;grid-template-columns:minmax(0,7fr) minmax(0,5fr)}
+.case.hy .pic{order:-1}
+.case.ro .shots{order:2}
+.where{font:500 16px/1.4 var(--display);color:var(--muted);margin-bottom:10px}
+.case h3{font-size:var(--t-head);letter-spacing:-.02em;line-height:1.06}
+.case p{margin-top:16px;color:rgb(234 246 244 / .8)}
+.case .btn{margin-top:28px}
+.shots{display:flex;gap:5%;justify-content:center;align-items:flex-start}
+.shots .ph{width:44%;max-width:270px}
+.shots .ph:nth-child(2){margin-top:9%}
+@media (max-width:860px){.case,.case.hy{grid-template-columns:1fr}.case .shots{order:-1}}
+
+/* Steps */
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(16px,2.4vw,32px)}
+.step{padding-top:22px;border-top:2px solid var(--cyan)}
+.step h3{margin-bottom:8px}
+.step p{font-size:16px;color:var(--muted)}
+@media (max-width:900px){.steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:520px){.steps{grid-template-columns:1fr}}
+
+/* About */
+.about{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,5fr);gap:clamp(24px,4vw,64px)}
+.about p + p{margin-top:16px}
+.about p{color:var(--muted)}
+.about p b{color:var(--text);font-weight:500}
+@media (max-width:820px){.about{grid-template-columns:1fr}}
+
+/* Contact */
+.brief{background:var(--panel);border-radius:20px;padding:clamp(24px,4.5vw,64px);display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(24px,4vw,64px)}
+.brief p{color:var(--muted);margin-top:16px}
+.chips{display:flex;flex-wrap:wrap;gap:10px}
+.chips label{cursor:pointer}
+.chips input{position:absolute;opacity:0;pointer-events:none}
+.chips span{display:inline-flex;align-items:center;min-height:46px;padding:0 18px;border-radius:12px;box-shadow:inset 0 0 0 1px var(--line);font-size:16px;user-select:none;transition:background .2s,color .2s,transform .2s var(--ease)}
+.chips label:active span{transform:scale(.96)}
+.chips input:checked + span{background:var(--text);color:var(--ink);box-shadow:none}
+.chips input:focus-visible + span{outline:2px solid var(--cyan);outline-offset:3px}
+.field-row{margin-top:22px;display:grid;gap:8px}
+.brief input[type=text]{width:100%;min-height:52px;border-radius:12px;border:0;box-shadow:inset 0 0 0 1px var(--line);background:rgb(4 25 29 / .5);color:var(--text);font:400 17px var(--sans);padding:0 16px}
+.brief input[type=text]::placeholder{color:rgb(163 189 186 / .7)}
+.preview{margin-top:22px;padding:16px 18px;border-radius:12px;background:rgb(4 25 29 / .5);font-size:16px;color:var(--muted);min-height:58px}
+.brief .btn{margin-top:22px}
+@media (max-width:860px){.brief{grid-template-columns:1fr}}
+
+/* Footer */
+footer{padding:56px 0 40px;color:var(--muted);font-size:var(--t-small);box-shadow:0 -1px 0 var(--line)}
+.foot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:24px;align-items:center}
+.foot .links{display:flex;flex-wrap:wrap;gap:22px;font-size:16px}
+.foot a{text-decoration:none}.foot a:hover{color:var(--text)}
+.foot img{height:34px}
+.note{margin-top:28px;max-width:none}
+
+/* Motion. Everything above is the finished page; this block only runs when the visitor allows motion. */
+@media (prefers-reduced-motion:no-preference){
+  .intro{display:grid;place-items:center;position:fixed;inset:0;z-index:50;background:var(--ink);cursor:pointer;animation:introOut .85s cubic-bezier(.76,0,.24,1) calc(var(--d) - .45s) forwards}
+  html.seen .intro{display:none}
+  .intro.skip{animation-delay:0s}
+  .intro svg{width:min(68vw,460px);height:auto;overflow:visible}
+  .intro .pc{transform-box:fill-box;transform-origin:center;opacity:0;animation:piece .75s var(--ease) forwards;animation-delay:calc(var(--i)*65ms + .2s)}
+  .intro .wm{clip-path:inset(0 100% 0 0);animation:wipe .8s cubic-bezier(.65,0,.2,1) 1.15s forwards}
+  .intro .rule{transform-box:fill-box;transform-origin:left;transform:scaleX(0);animation:rule .7s cubic-bezier(.65,0,.2,1) 1.35s forwards}
+  @keyframes piece{from{opacity:0;transform:translate(var(--dx),var(--dy)) scale(.86)}to{opacity:1;transform:none}}
+  @keyframes wipe{to{clip-path:inset(0 0 0 0)}}
+  @keyframes rule{to{transform:scaleX(1)}}
+  @keyframes introOut{to{transform:translateY(-100%);visibility:hidden}}
+  .w > span{transform:translateY(112%);animation:rise 1s var(--ease) forwards;animation-delay:calc(var(--d) + var(--n)*75ms)}
+  @keyframes rise{to{transform:none}}
+  .fade{opacity:0;animation:fade .9s var(--ease) forwards;animation-delay:calc(var(--d) + var(--n,0)*120ms + .35s)}
+  @keyframes fade{from{opacity:0;translate:0 16px}to{opacity:1;translate:0 0}}
+  .rv{opacity:0;transform:translateY(22px);transition:opacity .8s ease,transform .9s var(--ease);transition-delay:calc(var(--s,0)*70ms)}
+  .rv.in{opacity:1;transform:none}
+  .log li,.rows div,.slot{opacity:0;transform:translateY(8px);transition:opacity .5s ease,transform .6s var(--ease);transition-delay:calc(var(--k,0)*110ms + .35s)}
+  .vis.in .log li,.vis.in .rows div,.vis.in .slot{opacity:1;transform:none}
+  .bars i{transform:scaleY(0);transition:transform .9s var(--ease);transition-delay:calc(var(--k,0)*70ms + .4s)}
+  .vis.in .bars i{transform:none}
+  .toast{transform:translateY(140%)}
+  .vis.in .toast{animation:toast 7s var(--ease) 1.4s infinite}
+  @keyframes toast{0%{transform:translateY(140%)}8%,62%{transform:none}72%,100%{transform:translateY(140%)}}
+}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+
+<div class="intro" id="intro" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 650 200"><defs><linearGradient id="h-left" gradientUnits="userSpaceOnUse" x1="340" y1="240" x2="345" y2="490"><stop offset="0" stop-color="#17F695"/><stop offset="1" stop-color="#0A9E63"/></linearGradient><linearGradient id="h-armV" gradientUnits="userSpaceOnUse" x1="400" y1="225" x2="400" y2="420"><stop offset="0" stop-color="#0B5F63"/><stop offset="0.55" stop-color="#0FB7B0"/><stop offset="1" stop-color="#14F1E9"/></linearGradient><linearGradient id="h-armD" gradientUnits="userSpaceOnUse" x1="390" y1="430" x2="540" y2="505"><stop offset="0" stop-color="#14F1E9"/><stop offset="0.55" stop-color="#14F1E9"/><stop offset="1" stop-color="#0A6D6A"/></linearGradient><linearGradient id="h-lowL" gradientUnits="userSpaceOnUse" x1="345" y1="470" x2="480" y2="545"><stop offset="0" stop-color="#17F695"/><stop offset="1" stop-color="#0A5F40"/></linearGradient><linearGradient id="h-chim" gradientUnits="userSpaceOnUse" x1="425" y1="125" x2="495" y2="300"><stop offset="0" stop-color="#17F695"/><stop offset="1" stop-color="#0A7F52"/></linearGradient><linearGradient id="h-chimR" gradientUnits="userSpaceOnUse" x1="545" y1="195" x2="610" y2="100"><stop offset="0" stop-color="#07573C"/><stop offset="1" stop-color="#13E08A"/></linearGradient><linearGradient id="h-fold" gradientUnits="userSpaceOnUse" x1="590" y1="250" x2="790" y2="370"><stop offset="0" stop-color="#0CCB7C"/><stop offset="0.7" stop-color="#0FA777"/><stop offset="1" stop-color="#0B6E6C"/></linearGradient><linearGradient id="h-rdark" gradientUnits="userSpaceOnUse" x1="715" y1="370" x2="800" y2="500"><stop offset="0" stop-color="#07573A"/><stop offset="0.45" stop-color="#0A8056"/><stop offset="1" stop-color="#14E98E"/></linearGradient><linearGradient id="h-diag" gradientUnits="userSpaceOnUse" x1="450" y1="560" x2="645" y2="455"><stop offset="0" stop-color="#17F695"/><stop offset="1" stop-color="#0A8057"/></linearGradient><linearGradient id="h-centre" gradientUnits="userSpaceOnUse" x1="674" y1="315" x2="674" y2="520"><stop offset="0" stop-color="#0A6A52"/><stop offset="0.32" stop-color="#13DE93"/><stop offset="0.62" stop-color="#14F1E9"/><stop offset="1" stop-color="#14F1E9"/></linearGradient></defs><g transform="translate(20 20) scale(0.2826855123674912) translate(-317.5 -56)"><path class="pc" style="--i:0;--dx:-300px;--dy:0px" fill="url(#h-left)" d="M317.5 276.0L430.0 213.0L430.0 219.0Q373.5 258.64 373.5 288.64L373.5 450.0L317.5 486.0Z"/><path class="pc" style="--i:1;--dx:-220px;--dy:140px" fill="url(#h-armV)" d="M430.0 218.0L430.0 415.0L379.5 456.0L373.5 450.0L373.5 288.64Q373.5 258.64 430.0 218.0Z"/><path class="pc" style="--i:2;--dx:-40px;--dy:260px" fill="url(#h-armD)" d="M373.5 450.0L430.0 411.0L557.21 482.24L494.14 517.56Z"/><path class="pc" style="--i:3;--dx:-200px;--dy:220px" fill="url(#h-lowL)" d="M317.5 486.0L373.5 450.0L494.14 517.56L434 551.24Z"/><path class="pc" style="--i:4;--dx:0px;--dy:-300px" fill="url(#h-chim)" d="M430.0 117.6L486.0 86.24L486.0 305.24L430.0 336.6Z"/><path class="pc" style="--i:5;--dx:200px;--dy:-260px" fill="url(#h-chimR)" d="M540.0 56L608.0 94.08L608.0 167.08L540.0 213.0Z"/><path class="pc" style="--i:6;--dx:280px;--dy:-80px" fill="url(#h-fold)" d="M559 264.0L615.0 233L778.5 324.56Q798.5 335.56 801.0 362.56L802.5 400.36Z"/><path class="pc" style="--i:7;--dx:0px;--dy:-160px" fill="#14F1E9" d="M486.0 86.24L540.0 56L540.0 213.0L606.0 176.04Q615.0 171.0 624.0 176.04L802.5 276.0L802.5 400.36Q801.0 362.56 798.5 348.56Q794.5 335.56 778.5 324.56L615.0 233L486.0 305.24Z"/><path class="pc" style="--i:8;--dx:300px;--dy:90px" fill="url(#h-rdark)" d="M704.0 345.2L802.5 400.36L802.5 486.0L704.0 541.16Z"/><path class="pc" style="--i:9;--dx:80px;--dy:280px" fill="url(#h-diag)" d="M434 551.24L644.0 433.64L644.0 498.6L492 583.72Z"/><path class="pc" style="--i:10;--dx:200px;--dy:240px" fill="url(#h-centre)" d="M644.0 311.6L704.0 345.2L704.0 541.16L560 622L492 583.72L644.0 498.6Z"/></g><path class="wm" fill="#F2FBFA" d="M239.22 143.32Q229.98 143.32 222.0 139.96Q214.02 136.6 208.08 130.66Q202.14 124.72 198.78 116.74Q195.42 108.76 195.42 99.64Q195.42 90.52 198.72 82.66Q202.02 74.8 207.96 68.86Q213.9 62.92 221.82 59.62Q229.74 56.32 238.98 56.32Q248.34 56.32 256.26 59.62Q264.18 62.92 270.12 68.86Q276.06 74.8 279.42 82.72Q282.78 90.64 282.78 99.76Q282.78 108.88 279.42 116.8Q276.06 124.72 270.12 130.66Q264.18 136.6 256.32 139.96Q248.46 143.32 239.22 143.32ZM238.98 128.08Q247.14 128.08 253.14 124.48Q259.14 120.88 262.56 114.52Q265.98 108.16 265.98 99.64Q265.98 93.4 264.06 88.24Q262.14 83.08 258.54 79.3Q254.94 75.52 250.02 73.48Q245.1 71.44 238.98 71.44Q231.06 71.44 225.0 74.98Q218.94 78.52 215.52 84.88Q212.1 91.24 212.1 99.64Q212.1 106.0 214.08 111.28Q216.06 116.56 219.6 120.28Q223.14 124.0 228.12 126.04Q233.1 128.08 238.98 128.08ZM313.74 106.72L313.74 94.0L333.3 94.0Q339.3 94.0 342.6 90.94Q345.9 87.88 345.9 82.48Q345.9 77.56 342.6 74.26Q339.3 70.96 333.3 70.96L313.74 70.96L313.74 57.64L334.74 57.64Q342.9 57.64 349.08 60.82Q355.26 64.0 358.68 69.52Q362.1 75.04 362.1 82.24Q362.1 89.68 358.68 95.14Q355.26 100.6 349.02 103.66Q342.78 106.72 334.5 106.72L313.74 106.72ZM301.74 142.0L301.74 57.64L318.06 57.64L318.06 142.0L301.74 142.0ZM347.82 142.0L319.98 105.52L334.98 100.84L367.62 142.0L347.82 142.0ZM396.54 142.0L396.54 128.68L418.5 128.68Q424.38 128.68 427.68 125.08Q430.98 121.48 430.98 116.56Q430.98 113.2 429.54 110.44Q428.1 107.68 425.28 106.06Q422.46 104.44 418.5 104.44L396.54 104.44L396.54 91.24L416.7 91.24Q421.74 91.24 424.8 88.72Q427.86 86.2 427.86 81.16Q427.86 76.0 424.8 73.48Q421.74 70.96 416.7 70.96L396.54 70.96L396.54 57.64L418.62 57.64Q427.02 57.64 432.72 60.7Q438.42 63.76 441.3 68.74Q444.18 73.72 444.18 79.6Q444.18 86.8 439.8 92.02Q435.42 97.24 427.02 99.76L427.74 94.48Q437.1 97.12 442.2 103.18Q447.3 109.24 447.3 117.76Q447.3 124.48 444.0 129.94Q440.7 135.4 434.4 138.7Q428.1 142.0 419.1 142.0L396.54 142.0ZM384.54 142.0L384.54 57.64L400.74 57.64L400.74 142.0L384.54 142.0ZM490.98 109.48L458.34 57.64L477.18 57.64L502.5 99.16L491.7 99.16L517.02 57.64L535.62 57.64L502.62 109.48L490.98 109.48ZM488.82 142.0L488.82 100.72L505.26 100.72L505.26 142.0L488.82 142.0ZM551.58 142.0L551.58 57.64L562.98 57.64L567.9 73.96L567.9 142.0L551.58 142.0ZM609.9 142.0L559.86 77.2L562.98 57.64L613.02 122.44L609.9 142.0ZM609.9 142.0L605.22 126.16L605.22 57.64L621.66 57.64L621.66 142.0L609.9 142.0Z"/><rect class="rule" x="196" y="170" width="404" height="2" fill="#14F1E9"/></svg>
+</div>
+
+<header>
+  <div class="wrap bar">
+    <a class="logo" href="#top" aria-label="Orbyn, home"><img src="assets/orbyn-logo-horizontal.svg" alt="Orbyn" width="124" height="38"></a>
+    <nav aria-label="Main">
+      <a href="#packages">Packages</a>
+      <a href="#apps">Our apps</a>
+      <a href="#work">Our work</a>
+      <a href="#how">How we work</a>
+      <a href="#about">About</a>
+      <a class="btn small" href="#contact">Talk to us</a>
+    </nav>
+  </div>
+  <div class="progress" aria-hidden="true"></div>
+</header>
+
+<main id="main">
+<div id="top" class="hero">
+  <div class="wrap">
+    <div class="hero-grid">
+      <div>
+        <div class="startup fade">A start-up from Bahrain</div>
+        <h1 aria-label="We build what brings guests back.">
+          <span class="w" style="--n:0"><span>We</span></span>
+          <span class="w" style="--n:1"><span>build</span></span>
+          <span class="w" style="--n:2"><span>what</span></span>
+          <span class="w" style="--n:3"><span>brings</span></span>
+          <span class="w" style="--n:4"><span>guests</span></span>
+          <span class="w" style="--n:5"><span>back.</span></span>
+        </h1>
+        <p class="fade" style="--n:1"><b>Orbyn is a young digital company in Bahrain.</b> Loyalty cards in the phone's Wallet, QR menus and table service, websites, and software made for your business. Pick a package or ask for your own.</p>
+        <div class="cta fade" style="--n:2">
+          <a class="btn" href="#packages">See the packages</a>
+          <a class="btn ghost" data-wa href="#contact">Message us on WhatsApp</a>
+        </div>
+      </div>
+      <div class="pic fade" style="--n:2">
+        <div class="win"><div class="winbar" aria-hidden="true"><i></i><i></i><i></i><span>Owner dashboard</span></div><img src="assets/app-owner.webp" alt="The Orbyn owner dashboard: visits in seven days, members, points held, visits per day and top guests, on sample data" width="1680" height="1140" fetchpriority="high"></div>
+        <div class="ph"><img src="assets/roshinah-hub.webp" alt="Al Roshinah's guest page on a phone" width="720" height="1498"></div>
+      </div>
+    </div>
+    <ul class="proof fade" style="--n:3">
+      <li><b>Nothing to download</b><span>The card lives in the Wallet your guests already have.</span></li>
+      <li><b>Arabic and English</b><span>Every guest screen in both, right to left where it should be.</span></li>
+      <li><b>In use in Bahrain</b><span>With guests at Spaloon since November 2026.</span></li>
+    </ul>
+  </div>
+</div>
+
+<section id="packages" class="tight">
+  <div class="wrap">
+    <div class="head rv">
+      <h2>Four packages. Take one, or have us build your own.</h2>
+      <p>Each package is a complete, working set, not a list of extras. We shape it to your business and add your name, your colours and your language.</p>
+    </div>
+
+    <article class="pkg rv">
+      <div class="pkg-text">
+        <h3>Loyalty Card</h3>
+        <p class="for">For cafés, restaurants, salons and shops</p>
+        <p>A loyalty card your guests keep in their phone's Wallet. Staff scan it at the till, and you see who came, how often, and who has stopped coming.</p>
+        <ul class="inc">
+          <li>Wallet card in your design</li>
+          <li>Stamps, points or visits</li>
+          <li>One QR guest page</li>
+          <li>Staff scanning screen</li>
+          <li>Owner dashboard</li>
+          <li>Guest profiles and notes</li>
+          <li>Offers on the lock screen</li>
+          <li>Birthday and "we miss you" messages</li>
+        </ul>
+        <a class="btn small" href="#contact" data-pick="loyalty">Ask about Loyalty Card</a>
+      </div>
+      <div class="pkg-pic pic">
+        <div class="win"><div class="winbar" aria-hidden="true"><i></i><i></i><i></i><span>Guests</span></div><img src="assets/app-guest.webp" alt="A guest's profile in the owner dashboard: visits, usual day, average bill, favourite order and history, on sample data" width="1680" height="1140" loading="lazy"></div>
+        <div class="ph"><img src="assets/app-join.webp" alt="The page where a guest gets the card: name, mobile number with country code, and the card itself" width="780" height="1688" loading="lazy"></div>
+      </div>
+    </article>
+
+    <article class="pkg flip rv">
+      <div class="pkg-text">
+        <h3>Table Service</h3>
+        <p class="for">For restaurants, cafés and lounges</p>
+        <p>A QR code on every table. Guests read the menu, order, call the waiter and ask for the bill from their seat. Your team takes orders on a proper till screen.</p>
+        <ul class="inc">
+          <li>Menu with photos and prices</li>
+          <li>Order from the table</li>
+          <li>Call the waiter, ask for the bill</li>
+          <li>Staff till for taking orders</li>
+          <li>Live board for the kitchen and floor</li>
+          <li>Sold-out dishes off in one tap</li>
+          <li>Table bookings</li>
+          <li>Waiting times per staff member</li>
+        </ul>
+        <a class="btn small" href="#contact" data-pick="tables">Ask about Table Service</a>
+      </div>
+      <div class="pkg-pic pic left">
+        <div class="win"><div class="winbar" aria-hidden="true"><i></i><i></i><i></i><span>Staff · Take order</span></div><img src="assets/app-till.webp" alt="The staff till: tables on the left, the menu as tiles, and the round for table 4 with its total, on sample data" width="1680" height="1167" loading="lazy"></div>
+        <div class="ph"><img src="assets/app-menu.webp" alt="The menu a guest opens from the table's QR code, with photos and prices" width="780" height="1688" loading="lazy"></div>
+      </div>
+    </article>
+
+    <article class="pkg rv">
+      <div class="pkg-text">
+        <h3>Website and Social</h3>
+        <p class="for">For any business that wants to look right online</p>
+        <p>Your website, the page behind your QR code and your Instagram, designed together so they look like one business. Built for the phone first.</p>
+        <ul class="inc">
+          <li>Company or venue website</li>
+          <li>Online shop</li>
+          <li>One QR page for guests</li>
+          <li>Digital card and portfolio</li>
+          <li>Instagram management</li>
+          <li>Short explainer videos</li>
+        </ul>
+        <a class="btn small" href="#contact" data-pick="online">Ask about Website and Social</a>
+      </div>
+      <div class="pkg-pic pic">
+        <div class="win"><div class="winbar" aria-hidden="true"><i></i><i></i><i></i><span>hydur.com</span></div><img src="assets/hydur-desktop.webp" alt="hydur.com, the company website we built for HYDUR Group" width="1660" height="1050" loading="lazy"></div>
+        <div class="ph"><img src="assets/spaloon-hub.webp" alt="Spaloon's guest page in Arabic, the page behind its QR code" width="720" height="1498" loading="lazy"></div>
+      </div>
+    </article>
+
+    <article class="pkg flip rv">
+      <div class="pkg-text">
+        <h3>Custom Software</h3>
+        <p class="for">For companies, clinics and schools</p>
+        <p>When no ready product fits, we build yours: one place for your customers, bookings, staff or students, shaped around how your team already works.</p>
+        <ul class="inc">
+          <li>Business software and CRM</li>
+          <li>Booking apps</li>
+          <li>Student digital IDs</li>
+          <li>Staff tools and dashboards</li>
+          <li>Works on phone, tablet, computer</li>
+          <li>Arabic and English</li>
+        </ul>
+        <a class="btn small" href="#contact" data-pick="custom">Ask about Custom Software</a>
+      </div>
+      <div class="pkg-pic vis rv">
+        <div class="win">
+          <div class="winbar" aria-hidden="true"><i></i><i></i><i></i><span>Customers and sales</span></div>
+          <div class="crm">
+            <div class="side" aria-hidden="true"><span class="on">Overview</span><span>Customers</span><span>Deals</span><span>Tasks</span><span>Reports</span></div>
+            <div class="main">
+              <div class="stats">
+                <div class="stat"><span>Open deals</span><b>18</b><small>4 new this week</small></div>
+                <div class="stat"><span>Won in November</span><b>BHD 6,420</b><small>Up on October</small></div>
+                <div class="stat"><span>Follow-ups due</span><b>7</b><small>2 overdue</small></div>
+              </div>
+              <div class="split">
+                <div class="box">
+                  <h4>Latest customers</h4>
+                  <div class="rows">
+                    <div style="--k:0"><span>Blue Dhow Café</span><span>Website and menu</span><span class="pill g">Won</span></div>
+                    <div style="--k:1"><span>Saffron House</span><span>Loyalty card</span><span class="pill c">Proposal</span></div>
+                    <div style="--k:2"><span>Tide Fitness</span><span>Member app</span><span class="pill">First call</span></div>
+                    <div style="--k:3"><span>Pearl Lane Dental</span><span>Booking system</span><span class="pill c">Proposal</span></div>
+                    <div style="--k:4"><span>Noor Optics</span><span>Online shop</span><span class="pill g">Won</span></div>
+                  </div>
+                </div>
+                <div class="box">
+                  <h4>Sales, 6 months</h4>
+                  <div class="bars"><i style="--h:38;--k:0"></i><i style="--h:52;--k:1"></i><i style="--h:47;--k:2"></i><i style="--h:66;--k:3"></i><i style="--h:78;--k:4"></i><i style="--h:96;--k:5"></i></div>
+                  <div class="months"><span>J</span><span>J</span><span>A</span><span>S</span><span>O</span><span>N</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <span class="tag">Concept · sample data</span>
+      </div>
+    </article>
+
+    <div class="more">
+      <article class="con">
+        <div>
+          <h3>Student digital ID</h3>
+          <p>The student card, moved into the phone. One ID in the Wallet that opens the gate, records attendance, borrows from the library and pays at the canteen. A lost phone? The school switches the ID off in seconds.</p>
+          <span class="tag">Concept · sample data</span>
+        </div>
+              <div class="vis sid rv">
+        <div class="idcard">
+          <div class="school">
+            <svg viewBox="0 0 30 34" aria-hidden="true"><path d="M15 1 28 5v12c0 8-5.6 13-13 16C7.600 30 2 25 2 17V5z" fill="none" stroke="#F3F5FF" stroke-width="1.6"/><path d="M9 21V12l6 4 6-4v9" fill="none" stroke="#F3F5FF" stroke-width="1.6" stroke-linejoin="round"/></svg>
+            <span>CRESCENT BAY<br>ACADEMY</span>
+          </div>
+          <div class="face" aria-hidden="true">MH</div>
+          <b>Mariam Hasan</b>
+          <small>Grade 11 · Section B</small>
+          <div class="idrow">
+            <dl><div><dt>Student ID</dt><dd>2026-0417</dd></div><div><dt>Valid until</dt><dd>June 2027</dd></div></dl>
+            <div class="qr" id="qr" aria-hidden="true"></div>
+          </div>
+        </div>
+        <div class="day">
+          <h4><span>Today</span><span>Sunday</span></h4>
+          <ul class="log">
+            <li style="--k:0"><time>07:42</time><span>Main gate</span><em>Arrived</em></li>
+            <li style="--k:1"><time>07:55</time><span>Homeroom</span><em>Present</em></li>
+            <li style="--k:2"><time>10:15</time><span>Library</span><em class="n">1 book out</em></li>
+            <li style="--k:3"><time>12:30</time><span>Canteen</span><em class="n">BHD 1.200</em></li>
+            <li style="--k:4"><time>14:05</time><span>Bus 3</span><em class="live">On board</em></li>
+          </ul>
+        </div>
+      </div>
+      </article>
+      <article class="con">
+        <div>
+          <h3>A booking app for your business</h3>
+          <p>For salons, clinics and studios. Customers pick a service and a time themselves, each staff member sees their own day, and reminders go out before every appointment.</p>
+          <span class="tag">Concept · sample data</span>
+        </div>
+              <div class="vis appwrap rv">
+        <div class="app">
+          <small>Sunday, 29 November</small>
+          <h4>Today's bookings</h4>
+          <div class="days"><span>Fri<b>27</b></span><span>Sat<b>28</b></span><span class="on">Sun<b>29</b></span><span>Mon<b>30</b></span><span>Tue<b>1</b></span></div>
+          <div class="slots">
+            <div class="slot" style="--k:0"><time>3:00</time><div><b>Haircut</b><span>Yousif · with Karim</span></div></div>
+            <div class="slot hot" style="--k:1"><time>3:45</time><div><b>Haircut and beard</b><span>Ahmed · with Karim</span></div></div>
+            <div class="slot free" style="--k:2"><time>4:30</time><div>Free</div></div>
+            <div class="slot" style="--k:3"><time>5:00</time><div><b>Skin cleaning</b><span>Khalid · with Sami</span></div></div>
+            <div class="slot free" style="--k:4"><time>5:30</time><div>Free</div></div>
+          </div>
+          <div class="toast"><b>New booking</b><span>Beard trim · today 5:30 · Hamad</span></div>
+        </div>
+      </div>
+      </article>
+    </div>
+
+    <div class="extras" data-stagger>
+      <div class="extra rv"><h3>AI voice assistant</h3><p>A voice that answers your guests in Gulf Arabic and English, knows your menu and prices, and takes an order or a booking request. Add it to Loyalty Card or Table Service.</p></div>
+      <div class="extra rv"><h3>Care and maintenance</h3><p>We keep what we build running: updates, fixes, new pages, menu and price changes. You message us and it gets done.</p></div>
+      <div class="extra rv"><h3>Free consultation</h3><p>Not sure what you need? Tell us about your business and we will say honestly what would help and what would not.</p></div>
+    </div>
+    <p class="price rv"><b>About prices.</b> Every business is a different size, so we quote after a free conversation. You get the scope, the timeline and the price in writing before any work starts.</p>
+  </div>
+</section>
+
+<section id="apps" class="tight">
+  <div class="wrap">
+    <div class="head rv">
+      <h2>How our apps look.</h2>
+      <p>These are real screens of Orbyn software, not drawings. They are shown in Orbyn's own colours with sample data; yours carries your name, colours and logo.</p>
+    </div>
+    <div class="tabs rv" role="tablist" aria-label="Who uses the screen" hidden>
+      <button role="tab" id="tab-guest" aria-controls="view-guest" aria-selected="true">Your guests</button>
+      <button role="tab" id="tab-staff" aria-controls="view-staff" aria-selected="false">Your staff</button>
+      <button role="tab" id="tab-owner" aria-controls="view-owner" aria-selected="false">You, the owner</button>
+    </div>
+
+    <div class="view rv" id="view-guest" role="tabpanel" aria-labelledby="tab-guest">
+      <div>
+        <h3>On your guest's phone</h3>
+        <p>One QR code opens everything. No app to install and no account to remember.</p>
+        <ul class="facts">
+          <li>Join with a name and a mobile number, in under a minute</li>
+          <li>The card saves to Apple Wallet or Google Wallet</li>
+          <li>At a table, the same code opens the menu and the order</li>
+        </ul>
+      </div>
+      <div class="trio">
+        <div class="ph"><img src="assets/app-hub.webp" alt="The guest page: get your rewards card, and how it works in three steps" width="780" height="1688" loading="lazy"></div>
+        <div class="ph"><img src="assets/app-join.webp" alt="Joining: the card, name, mobile number with country code" width="780" height="1688" loading="lazy"></div>
+        <div class="ph"><img src="assets/app-table.webp" alt="The page behind a table's QR code: menu, loyalty card, save contact" width="780" height="1688" loading="lazy"></div>
+      </div>
+    </div>
+
+    <div class="view rv" id="view-staff" role="tabpanel" aria-labelledby="tab-staff">
+      <div>
+        <h3>At the till and on the floor</h3>
+        <p>Runs on any phone, tablet or computer you already own. Each person signs in with their own PIN.</p>
+        <ul class="facts">
+          <li>Pick the table, tap the dishes, send the round</li>
+          <li>Notes for the kitchen on every dish</li>
+          <li>Scan a guest's card to add the visit or the points</li>
+        </ul>
+      </div>
+      <div class="win"><div class="winbar" aria-hidden="true"><i></i><i></i><i></i><span>Staff · Take order</span></div><img src="assets/app-till.webp" alt="The staff till with a round of five items for table 4" width="1662" height="1167" loading="lazy"></div>
+    </div>
+
+    <div class="view rv" id="view-owner" role="tabpanel" aria-labelledby="tab-owner">
+      <div>
+        <h3>On the owner's screen</h3>
+        <p>The numbers that matter, live from the till, and a profile for every guest.</p>
+        <ul class="facts">
+          <li>Visits, members and rewards at a glance</li>
+          <li>Each guest's usual day, average bill and favourite order</li>
+          <li>Change the reward or send an offer yourself</li>
+        </ul>
+      </div>
+      <div class="two">
+        <div class="win"><div class="winbar" aria-hidden="true"><i></i><i></i><i></i><span>Owner · Overview</span></div><img src="assets/app-owner.webp" alt="The owner overview on sample data" width="1680" height="1140" loading="lazy"></div>
+        <div class="win"><div class="winbar" aria-hidden="true"><i></i><i></i><i></i><span>Owner · Guests</span></div><img src="assets/app-guests.webp" alt="The guest list with visits, last visit and balance, on sample data" width="1680" height="1140" loading="lazy"></div>
+      </div>
+    </div>
+    <p class="cap">Sample data: the guests, visits and bills on these screens are invented. Nothing here is a real customer.</p>
+  </div>
+</section>
+
+<section id="work" class="tight">
+  <div class="wrap">
+    <div class="head rv">
+      <h2>Work you can open on your phone.</h2>
+      <p>Real projects, live today. Each one has its own look and its own language, because no two businesses are the same.</p>
+    </div>
+
+    <article class="case hy rv">
+      <div class="pic">
+        <div class="win"><div class="winbar" aria-hidden="true"><i></i><i></i><i></i><span>hydur.com</span></div><img src="assets/hydur-desktop.webp" alt="The home page of hydur.com: a tower at dusk and the line, a holding group for brands built on scent, craft and considered living" width="1660" height="1050" loading="lazy"></div>
+        <div class="ph"><img src="assets/hydur-phone.webp" alt="hydur.com on a phone" width="780" height="1688" loading="lazy"></div>
+      </div>
+      <div>
+        <div class="where">Holding company for consumer brands</div>
+        <h3>HYDUR Group</h3>
+        <p>The group's company website, in English and Arabic: who HYDUR is, the brands it owns, and how partners and press can reach it.</p>
+        <ul class="facts">
+          <li>Home, about, the companies, partnerships and contact</li>
+          <li>A full Arabic version, right to left</li>
+          <li>One enquiry form for general, partnership and press messages</li>
+          <li>Designed to the group's own brand guideline</li>
+        </ul>
+        <a class="btn ghost small" href="https://hydur.com/" target="_blank" rel="noopener">Open hydur.com</a>
+      </div>
+    </article>
+
+    <article class="case sp rv">
+      <div class="shots">
+        <div class="ph"><img src="assets/spaloon-hub.webp" alt="Spaloon's guest page in Arabic: menu, booking, Google review, Wi-Fi and the loyalty card" width="720" height="1498" loading="lazy"></div>
+        <div class="ph"><img src="assets/spaloon-join.webp" alt="Spaloon's join page with the black and gold loyalty card" width="720" height="1498" loading="lazy"></div>
+      </div>
+      <div>
+        <div class="where">Spa and salon for men · Manama</div>
+        <h3>Spaloon</h3>
+        <p>One QR code at the counter opens everything a guest needs, in Arabic first. A stamp card in the phone's Wallet rewards the third, sixth and ninth visit.</p>
+        <ul class="facts">
+          <li>Guest page: services and prices, booking on WhatsApp, Google review, Wi-Fi</li>
+          <li>Stamp card in the phone's Wallet, in the salon's black and gold</li>
+          <li>Staff scanning screen and an owner dashboard</li>
+          <li>In use with guests since November 2026</li>
+        </ul>
+        <a class="btn ghost small" href="https://spaloon-guest-preview.vercel.app/" target="_blank" rel="noopener">Open Spaloon's guest page</a>
+      </div>
+    </article>
+
+    <article class="case ro rv">
+      <div class="shots">
+        <div class="ph"><img src="assets/roshinah-hub.webp" alt="Al Roshinah's guest page: the membership card, get your card, book a table, call, directions" width="720" height="1498" loading="lazy"></div>
+        <div class="ph"><img src="assets/roshinah-menu.webp" alt="Al Roshinah's menu with platters, chef specials, photos and prices in Bahraini dinars" width="720" height="1498" loading="lazy"></div>
+      </div>
+      <div>
+        <div class="where">Restaurant and café · Sanad and Zallaq Springs</div>
+        <h3>Al Roshinah</h3>
+        <p>A guest page, a full menu and a membership card drawn from the restaurant's own green plaster walls and arches. A gift unlocks on the first visit.</p>
+        <ul class="facts">
+          <li>Menu of 90 dishes with photos and prices, in English and Arabic</li>
+          <li>Membership card in the phone's Wallet with a welcome gift</li>
+          <li>A QR code on every table, with ordering and a voice assistant</li>
+          <li>Table booking requests that reach the owner's screen</li>
+        </ul>
+        <a class="btn ghost small" href="https://roshinah.orbyn.co/" target="_blank" rel="noopener">Open Al Roshinah's page</a>
+      </div>
+    </article>
+  </div>
+</section>
+
+<section id="how" class="tight">
+  <div class="wrap">
+    <div class="head rv">
+      <h2>How a project goes.</h2>
+      <p>Simple steps, plain language, and you see the real thing on your own phone before it reaches your customers.</p>
+    </div>
+    <div class="steps" data-stagger>
+      <div class="step rv"><h3>We talk</h3><p>A free conversation about your business, your customers and what you want to change.</p></div>
+      <div class="step rv"><h3>We show you</h3><p>A design in your colours and your words, on a link you can open and judge.</p></div>
+      <div class="step rv"><h3>We build</h3><p>You follow the progress and ask for changes while it is still easy to make them.</p></div>
+      <div class="step rv"><h3>We stay</h3><p>After launch we train your staff and keep everything updated and working.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="about" class="tight">
+  <div class="wrap about">
+    <h2 class="rv">New, small, and happy to say so.</h2>
+    <div class="rv">
+      <p><b>Orbyn is a start-up.</b> We are at the beginning, which means every client matters to us and every project gets our full attention.</p>
+      <p>You talk directly to the person who designs and builds your project. No account managers, no waiting a week for a small change.</p>
+      <p>We are based in Bahrain and we build for how people here really use their phones: Arabic first when it should be, WhatsApp for contact, and screens simple enough for anyone.</p>
+    </div>
+  </div>
+</section>
+
+<section id="contact" class="tight">
+  <div class="wrap">
+    <div class="brief rv">
+      <div>
+        <h2>Tell us what you need.</h2>
+        <p>Pick what interests you and we will open WhatsApp with your message ready. You press send.</p>
+        <p>Prefer Instagram? <a id="ig" href="#contact">Message Orbyn there</a>.</p>
+      </div>
+      <form id="brief" autocomplete="off">
+        <div class="chips" role="group" aria-label="What are you interested in?">
+          <label><input type="checkbox" data-key="loyalty" value="the Loyalty Card package"><span>Loyalty Card</span></label>
+          <label><input type="checkbox" data-key="tables" value="the Table Service package"><span>Table Service</span></label>
+          <label><input type="checkbox" data-key="online" value="the Website and Social package"><span>Website and Social</span></label>
+          <label><input type="checkbox" data-key="custom" value="the Custom Software package"><span>Custom Software</span></label>
+          <label><input type="checkbox" value="an AI voice assistant"><span>AI voice assistant</span></label>
+          <label><input type="checkbox" value="care and maintenance"><span>Care and maintenance</span></label>
+          <label><input type="checkbox" value="a free consultation"><span>Just advice</span></label>
+        </div>
+        <div class="field-row">
+          <label for="biz">Your business or school</label>
+          <input id="biz" type="text" maxlength="60" placeholder="For example: a café in Riffa">
+        </div>
+        <div class="preview" id="preview" aria-live="polite"></div>
+        <a class="btn" id="send" data-wa href="#contact" target="_blank" rel="noopener">Open WhatsApp</a>
+      </form>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="foot">
+      <img src="assets/orbyn-logo-horizontal.svg" alt="Orbyn" width="110" height="34">
+      <div class="links">
+        <a href="#packages">Packages</a>
+        <a href="#apps">Our apps</a>
+        <a href="#work">Our work</a>
+        <a data-wa href="#contact">WhatsApp</a>
+        <a id="ig2" href="#contact">Instagram</a>
+      </div>
+    </div>
+    <p class="note">© 2026 Orbyn, Kingdom of Bahrain. HYDUR, Spaloon and Al Roshinah are the names and marks of their owners, shown as examples of our work. App screens are shown with sample data. Screens marked "Concept" use invented names and sample data.</p>
+  </div>
+</footer>
+
+<script>
+// The two contact details live here and nowhere else.
+var WHATSAPP = "97333956787";   // to confirm: the number from Saad's earlier quotation
+var INSTAGRAM = "";             // Orbyn's Instagram handle, without the @
+
+(function () {
+  var doc = document, root = doc.documentElement;
+  root.classList.add("js");
+  function each(sel, fn) { [].forEach.call(doc.querySelectorAll(sel), fn); }
+
+  // Contact: one message, built from what the visitor ticks.
+  var base = "https://wa.me/" + WHATSAPP;
+  var form = doc.getElementById("brief"), preview = doc.getElementById("preview"), biz = doc.getElementById("biz"), send = doc.getElementById("send");
+  function message() {
+    var picked = [].map.call(form.querySelectorAll("input[type=checkbox]:checked"), function (i) { return i.value; });
+    var what = picked.length === 0 ? "what Orbyn can do for my business"
+      : picked.length === 1 ? picked[0]
+      : picked.slice(0, -1).join(", ") + " and " + picked[picked.length - 1];
+    var who = biz.value.trim();
+    return "Hello Orbyn, I'm interested in " + what + (who ? " for " + who : "") + ".";
+  }
+  function draw() { var text = message(); preview.textContent = text; send.href = base + "?text=" + encodeURIComponent(text); }
+  form.addEventListener("input", draw);
+  form.addEventListener("submit", function (e) { e.preventDefault(); });
+  draw();
+  each("[data-wa]", function (a) {
+    if (a !== send) { a.href = base + "?text=" + encodeURIComponent("Hello Orbyn, I'd like to talk about my business."); a.target = "_blank"; a.rel = "noopener"; }
+  });
+  each("#ig, #ig2", function (a) {
+    if (INSTAGRAM) { a.href = "https://www.instagram.com/" + INSTAGRAM + "/"; a.target = "_blank"; a.rel = "noopener"; }
+  });
+  // "Ask about ..." ticks that package in the form before the page moves there.
+  each("[data-pick]", function (a) {
+    a.addEventListener("click", function () {
+      var box = form.querySelector('[data-key="' + a.getAttribute("data-pick") + '"]');
+      if (box) { box.checked = true; draw(); }
+    });
+  });
+
+  // How our apps look: three views, one at a time. Without this script all three simply follow each other.
+  var tabs = doc.querySelectorAll(".tabs button"), bar = doc.querySelector(".tabs");
+  function pick(tab) {
+    [].forEach.call(tabs, function (t) {
+      var on = t === tab;
+      t.setAttribute("aria-selected", on ? "true" : "false");
+      t.tabIndex = on ? 0 : -1;
+      doc.getElementById(t.getAttribute("aria-controls")).hidden = !on;
+    });
+  }
+  bar.hidden = false;
+  [].forEach.call(tabs, function (t, i) {
+    t.addEventListener("click", function () { pick(t); });
+    t.addEventListener("keydown", function (e) {
+      var d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+      if (d) { var n = tabs[(i + d + tabs.length) % tabs.length]; pick(n); n.focus(); }
+    });
+  });
+  pick(tabs[0]);
+
+  // The sample ID's code: a fixed pattern that only looks like a QR code. It encodes nothing.
+  var qr = doc.getElementById("qr"), seed = 417, cells = "";
+  for (var y = 0; y < 11; y++) for (var x = 0; x < 11; x++) {
+    var corner = (x < 3 && y < 3) || (x > 7 && y < 3) || (x < 3 && y > 7);
+    var ring = corner && !((x % 8 === 1 || x === 9) && (y % 8 === 1 || y === 9));
+    seed = (seed * 9301 + 49297) % 233280;
+    cells += '<i class="' + ((corner ? ring : seed / 233280 > 0.5) ? "" : "o") + '"></i>';
+  }
+  if (qr) qr.innerHTML = cells;
+
+  // A tap on the logo reveal skips it.
+  var intro = doc.getElementById("intro");
+  if (intro) intro.addEventListener("click", function () { intro.classList.add("skip"); root.style.setProperty("--d", ".15s"); });
+
+  // Children of a group arrive one after another.
+  each("[data-stagger]", function (g) { [].forEach.call(g.children, function (el, i) { el.style.setProperty("--s", i % 6); }); });
+
+  // Reveal on scroll.
+  var items = doc.querySelectorAll(".rv");
+  function show(el) { el.classList.add("in"); }
+  if (!("IntersectionObserver" in window)) { [].forEach.call(items, show); }
+  else {
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (en) { if (en.isIntersecting) { show(en.target); io.unobserve(en.target); } });
+    }, { rootMargin: "0px 0px -8% 0px" });
+    [].forEach.call(items, function (el) { io.observe(el); });
+  }
+
+  // The progress line under the header.
+  var tick = false;
+  function onScroll() { tick = false; var h = root.scrollHeight - innerHeight; root.style.setProperty("--scroll", h > 0 ? (scrollY / h).toFixed(4) : 0); }
+  addEventListener("scroll", function () { if (!tick) { tick = true; requestAnimationFrame(onScroll); } }, { passive: true });
+  onScroll();
+})();
+</script>
+</body>
+</html>
