@@ -8,7 +8,7 @@ import { filsMoney } from "@/lib/format";
 type Line = { name: string; qty: number; note: string | null };
 type Order = { id: string; table: string; status: "new" | "accepted" | "ready"; source: string; at: string; acceptedAt: string | null; readyMinutes: number | null; lines: Line[] };
 type Call = { id: string; table: string; kind: string; at: string; reward?: string; guest?: string | null };
-type TabRow = { id: string; table: string; openedAt: string; totalFils: number; paidFils: number; balanceFils: number; paying: boolean; pointsTo: string | null; canClose: boolean };
+type TabRow = { id: string; table: string; openedAt: string; totalFils: number; paidFils: number; balanceFils: number; paying: boolean; pointsTo: string | null; canClose: boolean; lines?: { name: string; qty: number; priceFils: number }[] };
 type CardPaid = { id: string; table: string; amountFils: number; method: string | null; at: string; closed: boolean };
 type GuestCancelled = { id: string; table: string; at: string; lines: { name: string; qty: number }[] };
 type MenuCat = { id: string; name: string; items: { id: string; name: string; priceFils: number; available: boolean }[] };
@@ -63,6 +63,9 @@ export default function Board({ venue }: { venue: string }) {
   const [error, setError] = useState<string | null>(null);
   const [offline, setOffline] = useState(false);
   const [cart, setCart] = useState<Record<string, number>>({});
+  // A short note for the kitchen per dish ("no onions"), and which dish's note is being typed.
+  const [notes, setNotes] = useState<Record<string, string>>({});
+  const [noteFor, setNoteFor] = useState<string | null>(null);
   const [tableId, setTableId] = useState("");
   const [find, setFind] = useState("");
   const [cat, setCat] = useState("");
@@ -137,12 +140,12 @@ export default function Board({ venue }: { venue: string }) {
   }
 
   async function addRound() {
-    const items = Object.entries(cart).filter(([, q]) => q > 0).map(([id, qty]) => ({ id, qty }));
+    const items = Object.entries(cart).filter(([, q]) => q > 0).map(([id, qty]) => ({ id, qty, ...(notes[id]?.trim() ? { note: notes[id].trim() } : {}) }));
     const label = data?.tables.find((t) => t.id === tableId)?.label;
     setAdding(true);
     const ok = await act("add", { tableId, items });
     setAdding(false);
-    if (ok) { setCart({}); setFind(""); setCat(""); setTableId(""); setNotice(`Added to table ${label ?? ""}.`); setView("live"); }
+    if (ok) { setCart({}); setNotes({}); setNoteFor(null); setFind(""); setCat(""); setTableId(""); setNotice(`Sent for table ${label ?? ""}.`); setView("live"); }
   }
   const bump = (id: string, by: number) => setCart((c) => ({ ...c, [id]: Math.max(0, Math.min(20, (c[id] ?? 0) + by)) }));
 
@@ -157,6 +160,9 @@ export default function Board({ venue }: { venue: string }) {
   const cartTotal = allItems.reduce((sum, i) => sum + i.priceFils * (cart[i.id] ?? 0), 0);
 
   const picked = data.tables.find((t) => t.id === tableId);
+  const pickedTab = picked ? data.tabs.find((x) => x.table === picked.label) : undefined;
+  const cartLines = allItems.filter((i) => (cart[i.id] ?? 0) > 0);
+  const clearRound = () => { setCart({}); setNotes({}); setNoteFor(null); };
   const q = find.trim().toLowerCase();
   const shown = data.menu
     .filter((c) => q || !cat || c.id === cat)
@@ -186,11 +192,11 @@ export default function Board({ venue }: { venue: string }) {
       <div role="alert">{error && <p className="bd-error">{error}</p>}</div>
       <div role="status">{notice && <p className="bd-note">{notice}</p>}</div>
 
-      <input className="in bd-find" type="search" placeholder="Search the menu to add to a table" aria-label="Search the menu to add to a table" value={find}
+      <input className="in bd-find" type="search" placeholder="Search the menu" aria-label="Search the menu to take an order" value={find}
         onChange={(e) => { setFind(e.target.value); if (e.target.value.trim()) { setView("add"); setError(null); } }} />
 
       <nav className="bd-tabs" aria-label="Board sections">
-        {([["live", `Live${liveCount ? ` (${liveCount})` : ""}`], ["tabs", `Open tabs (${data.tabs.length})`], ["add", "Add order"], ["soldout", "Sold out"]] as [View, string][]).map(([v, label]) => (
+        {([["live", `Live${liveCount ? ` (${liveCount})` : ""}`], ["tabs", `Open tabs (${data.tabs.length})`], ["add", "Take order"], ["soldout", "Sold out"]] as [View, string][]).map(([v, label]) => (
           <button key={v} type="button" className={view === v ? "on" : ""} aria-current={view === v ? "page" : undefined} onClick={() => { setView(v); setError(null); }}>{label}</button>
         ))}
       </nav>
@@ -312,58 +318,108 @@ export default function Board({ venue }: { venue: string }) {
       )}
 
       {view === "add" && (
-        <section className="bd-list" aria-label="Add an order">
-          <h2 className="bd-h" id="bd-h-table">Table</h2>
-          <div className="bd-tables" role="group" aria-labelledby="bd-h-table">
-            {data.tables.map((t) => {
-              const tab = data.tabs.find((x) => x.table === t.label);
-              return (
-                <button key={t.id} type="button" className={`bd-tbl${tableId === t.id ? " on" : ""}`} aria-pressed={tableId === t.id} onClick={() => setTableId(t.id)}>
-                  <b>{t.label}</b>
-                  <small>{tab ? money(tab.totalFils) : "No tab"}</small>
-                </button>
-              );
-            })}
+        <section className="rg" aria-label="Take an order">
+          <div className="rg-floor">
+            <h2 className="bd-h" id="bd-h-table">Tables</h2>
+            <div className="rg-tables" role="group" aria-labelledby="bd-h-table">
+              {data.tables.map((t) => {
+                const tab = data.tabs.find((x) => x.table === t.label);
+                const waiting = data.orders.some((o) => o.table === t.label && o.status === "new") || data.calls.some((c) => c.table === t.label);
+                return (
+                  <button key={t.id} type="button" className={`rg-tbl${tableId === t.id ? " on" : ""}${tab ? " open" : ""}${waiting ? " wait" : ""}`} aria-pressed={tableId === t.id} onClick={() => setTableId(t.id)}>
+                    <b>{t.label}</b>
+                    <small>{tab ? money(tab.totalFils) : "Free"}{waiting && <span className="sr-only">, waiting for staff</span>}</small>
+                  </button>
+                );
+              })}
+            </div>
+            <p className="rg-key"><span><i className="open" />Open tab</span><span><i className="wait" />Waiting for staff</span></p>
           </div>
 
-          {!q && data.menu.length > 1 && (
-            <div className="bd-tabs bd-cats" role="group" aria-label="Menu section">
-              <button type="button" className={cat === "" ? "on" : ""} aria-pressed={cat === ""} onClick={() => setCat("")}>All</button>
-              {data.menu.map((c) => <button key={c.id} type="button" className={cat === c.id ? "on" : ""} aria-pressed={cat === c.id} onClick={() => setCat(c.id)}>{c.name}</button>)}
+          <div className="rg-menu">
+            {!q && data.menu.length > 1 && (
+              <div className="bd-tabs bd-cats" role="group" aria-label="Menu section">
+                <button type="button" className={cat === "" ? "on" : ""} aria-pressed={cat === ""} onClick={() => setCat("")}>All</button>
+                {data.menu.map((c) => <button key={c.id} type="button" className={cat === c.id ? "on" : ""} aria-pressed={cat === c.id} onClick={() => setCat(c.id)}>{c.name}</button>)}
+              </div>
+            )}
+            {shown.length === 0 && <p className="bd-none">Nothing on the menu matches.</p>}
+            {shown.map((c) => (
+              <div key={c.id}>
+                <h2 className="bd-h rg-sec">{c.name}</h2>
+                <div className="rg-items">
+                  {c.items.map((i) => {
+                    const n = cart[i.id] ?? 0;
+                    return (
+                      <button key={i.id} type="button" className={`rg-item${n > 0 ? " has" : ""}`} aria-label={`Add one ${i.name}, ${money(i.priceFils)}${n ? `, ${n} in this round` : ""}`} disabled={n >= 20} onClick={() => bump(i.id, 1)}>
+                        <span>{i.name}</span>
+                        <small>{money(i.priceFils)}</small>
+                        {n > 0 && <b aria-hidden="true">{n}</b>}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <aside className="rg-ticket" aria-label="Order ticket">
+            <div className="rg-thead">
+              <strong>{picked ? `Table ${picked.label}` : "Choose a table"}</strong>
+              {pickedTab?.pointsTo && <span>{pickedTab.pointsTo}</span>}
             </div>
-          )}
-          {shown.length === 0 && <p className="bd-none">Nothing on the menu matches.</p>}
-          {shown.map((c) => (
-            <div key={c.id}>
-              <h2 className="bd-h">{c.name}</h2>
-              <ul className="bd-menu">
-                {c.items.map((i) => {
+            {pickedTab && (pickedTab.lines ?? []).length > 0 && (
+              <div className="rg-on">
+                <p className="rg-cap"><span>On the tab</span><b>{money(pickedTab.totalFils)}</b></p>
+                <ul>
+                  {pickedTab.lines!.map((l) => <li key={`${l.name}|${l.priceFils}`}><span>{l.qty}× {l.name}</span><span>{money(l.priceFils * l.qty)}</span></li>)}
+                </ul>
+              </div>
+            )}
+            <p className="rg-cap"><span>New round</span><span>{cartCount ? `${cartCount} ${cartCount === 1 ? "item" : "items"}` : ""}</span></p>
+            {cartLines.length === 0 ? <p className="bd-none">Tap a dish to add it.</p> : (
+              <ul className="rg-new">
+                {cartLines.map((i) => {
                   const n = cart[i.id] ?? 0;
                   return (
-                    <li key={i.id} className={n > 0 ? "has" : ""}>
-                      <button type="button" className="bd-pick" aria-label={`Add one ${i.name}`} disabled={n >= 20} onClick={() => bump(i.id, 1)}>
-                        <span>{i.name}</span><small>{money(i.priceFils)}</small>
-                      </button>
-                      {n > 0 && (
+                    <li key={i.id}>
+                      <div className="rg-line">
+                        <span className="rg-name">{i.name}</span>
                         <span className="bd-step">
                           <button type="button" aria-label={`One less ${i.name}`} onClick={() => bump(i.id, -1)}>−</button>
                           <b aria-live="polite">{n}</b>
+                          <button type="button" aria-label={`One more ${i.name}`} disabled={n >= 20} onClick={() => bump(i.id, 1)}>+</button>
                         </span>
+                        <span className="rg-amt">{money(i.priceFils * n)}</span>
+                      </div>
+                      {noteFor === i.id ? (
+                        <input className="in rg-note" autoFocus maxLength={120} placeholder="Note for the kitchen" aria-label={`Note for the kitchen, ${i.name}`} value={notes[i.id] ?? ""}
+                          onChange={(e) => setNotes((x) => ({ ...x, [i.id]: e.target.value }))} onBlur={() => setNoteFor(null)} onKeyDown={(e) => { if (e.key === "Enter") setNoteFor(null); }} />
+                      ) : (
+                        <button type="button" className={`rg-noteb${notes[i.id]?.trim() ? " set" : ""}`} onClick={() => setNoteFor(i.id)}>{notes[i.id]?.trim() || "Add a note"}</button>
                       )}
                     </li>
                   );
                 })}
               </ul>
+            )}
+            <div className="rg-totals">
+              <p><span>This round</span><b>{money(cartTotal)}</b></p>
+              {pickedTab && <p><span>Tab after this round</span><b>{money(pickedTab.totalFils + cartTotal)}</b></p>}
             </div>
-          ))}
+            <div className="rg-actions">
+              {cartCount > 0 && <button type="button" className="btn rg-clear" onClick={clearRound}>Clear</button>}
+              <button type="button" className="btn primary" disabled={!tableId || cartCount === 0 || adding} onClick={addRound}>{adding ? "Sending…" : !tableId ? "Choose a table" : cartCount === 0 ? "Add a dish" : "Send the round"}</button>
+            </div>
+          </aside>
 
-          <div className="bd-addbar">
+          {/* On a phone the ticket is below the menu, so the table, the total and Send stay in reach here. */}
+          <div className="bd-addbar rg-bar">
             <p>
               <b>{picked ? `Table ${picked.label}` : "Choose a table"}</b>
-              <span>{cartCount ? `${cartCount} ${cartCount === 1 ? "item" : "items"} · ${money(cartTotal)}` : "Tap an item to add it"}</span>
+              <span>{cartCount ? `${cartCount} ${cartCount === 1 ? "item" : "items"} · ${money(cartTotal)}` : "Tap a dish to add it"}</span>
             </p>
-            {cartCount > 0 && <button type="button" className="bd-quiet" onClick={() => setCart({})}>Clear</button>}
-            <button type="button" className="btn primary" disabled={!tableId || cartCount === 0 || adding} onClick={addRound}>{adding ? "Adding…" : "Add to tab"}</button>
+            <button type="button" className="btn primary" disabled={!tableId || cartCount === 0 || adding} onClick={addRound}>{adding ? "Sending…" : "Send"}</button>
           </div>
         </section>
       )}

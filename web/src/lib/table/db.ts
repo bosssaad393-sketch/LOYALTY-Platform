@@ -77,6 +77,18 @@ async function linesFor(orderIds: string[], venueId: string): Promise<LineRow[]>
   return must(await db().from("order_items").select("order_id, name_en, name_ar, price_fils, qty, note").eq("venue_id", venueId).in("order_id", orderIds)) as LineRow[];
 }
 
+/** A tab's lines added up per dish and price, in the order they were first ordered. */
+export function billLines(lines: { name_en: string; price_fils: number; qty: number }[]): { name: string; qty: number; priceFils: number }[] {
+  const out = new Map<string, { name: string; qty: number; priceFils: number }>();
+  for (const l of lines) {
+    const key = `${l.name_en}|${l.price_fils}`;
+    const row = out.get(key) ?? { name: l.name_en, qty: 0, priceFils: l.price_fils };
+    row.qty += l.qty;
+    out.set(key, row);
+  }
+  return [...out.values()];
+}
+
 const liveTotal = (orders: { id: string; status: string }[], lines: LineRow[]) => {
   const live = new Set(orders.filter((o) => o.status !== "cancelled").map((o) => o.id));
   return linesTotal(lines.filter((l) => live.has(l.order_id)));
@@ -251,6 +263,8 @@ export async function readBoard(venueId: string) {
         paying: m?.paying ?? false,
         pointsTo: t.card_id ? names.get(t.card_id) ?? null : null,
         canClose: tabCanClose(own),
+        // The bill so far, one line per dish and price, cancelled rounds left out: the till's ticket shows it.
+        lines: billLines(lines.filter((l) => own.some((o) => o.id === l.order_id && o.status !== "cancelled"))),
       };
     }),
     cardPaid: recent.map((p) => ({ id: p.id, table: label(tabOf.get(p.tab_id)?.table_id ?? ""), amountFils: p.amount_fils, method: p.method, at: p.paid_at, closed: tabOf.get(p.tab_id)?.status === "paid" })),
