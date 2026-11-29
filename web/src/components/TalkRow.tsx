@@ -18,6 +18,13 @@ export type TalkOrder = {
 type Call = { endSession(): Promise<void>; sendContextualUpdate(text: string): void };
 type State = "idle" | "connecting" | "live" | "mic" | "failed";
 
+/** What she is told when she asks for a waiter. The words after the colon are for her, never read out. */
+export const WAITER_SENT = (table: string) => `SENT: the staff have been told that table ${table} needs a waiter. Tell the guest in one short line that someone is coming to the table.`;
+export const WAITER_NOT_SENT = "NOT SENT: the call for a waiter did not go through. Tell the guest honestly, and ask them to wave to a member of staff.";
+const NO_TABLE = "NOT SENT: this page does not know the guest's table, so a waiter cannot be sent from here. Tell the guest to ask any member of staff, or to call the branch.";
+/** At a table (0031): she can send a waiter. `call` is the page's own way of calling one, when it has one. */
+export type TalkTable = { token: string; label: string; call?: () => Promise<boolean> };
+
 const NOT_AT_TABLE = "Not possible here: this page is not a table's ordering page. Tell the guest to scan the QR code on their table and tap 'Order from your table', or to order with the waiter.";
 
 /** What she sent as an order update, read defensively: the model's JSON is never trusted to have the right shape. */
@@ -39,14 +46,25 @@ function orderItems(raw: unknown): { number: number; quantity: number; note?: st
  * page, or the assistant says goodbye. The assistant (an ElevenLabs agent) holds the venue's facts; this row carries
  * the sound and, on a table's ordering page, lets her fill and send the order the guest sees on the screen.
  */
-export default function TalkRow({ agentId, language, words, order }: { agentId: string; language: "ar" | "en"; words: TalkWords; order?: TalkOrder }) {
+export default function TalkRow({ agentId, language, words, order, table }: { agentId: string; language: "ar" | "en"; words: TalkWords; order?: TalkOrder; table?: TalkTable }) {
   const [state, setState] = useState<State>("idle");
   const [speaking, setSpeaking] = useState(false);
   const call = useRef<Call | null>(null);
   const wanted = useRef(false);
   // The page's latest order functions: a call that is already running must act on the order as it is now.
   const live = useRef(order);
-  useEffect(() => { live.current = order; });
+  const at = useRef(table);
+  useEffect(() => { live.current = order; at.current = table; });
+
+  /** "I'll send a waiter to your table": the same call the Waiter button makes, so it lands on the staff's board. */
+  async function callWaiter(): Promise<string> {
+    const t = at.current;
+    if (!t) return NO_TABLE;
+    const ok = t.call
+      ? await t.call().catch(() => false)
+      : await fetch(`/api/table/${encodeURIComponent(t.token)}/request`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ kind: "waiter" }) }).then((r) => r.ok).catch(() => false);
+    return ok ? WAITER_SENT(t.label) : WAITER_NOT_SENT;
+  }
 
   const hangUp = () => {
     wanted.current = false;
@@ -86,6 +104,7 @@ export default function TalkRow({ agentId, language, words, order }: { agentId: 
         clientTools: {
           update_order: (params: unknown) => (live.current ? live.current.update(orderItems(params)) : NOT_AT_TABLE),
           send_order: async () => (live.current ? live.current.send() : NOT_AT_TABLE),
+          call_waiter: callWaiter,
         },
         onModeChange: ({ mode }) => setSpeaking(mode === "speaking"),
         onDisconnect: () => {
@@ -99,6 +118,7 @@ export default function TalkRow({ agentId, language, words, order }: { agentId: 
       if (!wanted.current) { void session.endSession().catch(() => undefined); return; }
       call.current = session;
       if (live.current) session.sendContextualUpdate(live.current.brief());
+      else if (at.current) session.sendContextualUpdate(`AT A TABLE. The guest is sitting at table ${at.current.label}. You cannot take the order on this page, but you can send a waiter with call_waiter.`);
       setState("live");
     } catch {
       wanted.current = false;

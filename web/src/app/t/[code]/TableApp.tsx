@@ -329,7 +329,7 @@ export default function TableApp({ token, label, venueName, venueSlug, menu: ini
         </section>
       )}
 
-      {voice && <div className="hub-sheet tb-talk"><TalkRow agentId={voice.agentId} language={ar ? "ar" : "en"} words={voice.words} order={talk} /></div>}
+      {voice && <div className="hub-sheet tb-talk"><TalkRow agentId={voice.agentId} language={ar ? "ar" : "en"} words={voice.words} order={talk} table={{ token, label, call: () => call("waiter") }} /></div>}
 
       <div role="status">
         {payResult && (

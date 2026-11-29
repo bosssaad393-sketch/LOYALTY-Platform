@@ -106,7 +106,7 @@ export default async function VisitHub({ venue, branchSlug, tableLabel, orderHre
   const voice = brandVoice();
   if (voice) {
     const n = { name: ar && voice.name === "Noura" ? "نورة" : voice.name };
-    rows.push(<TalkRow key="talk" agentId={voice.agentId} language={ar ? "ar" : "en"} words={{ title: t("talk", n), sub: t("talkSub"), connecting: t("talkConnecting"), listening: t("talkListening", n), speaking: t("talkSpeaking", n), end: t("talkEnd"), endLabel: t("talkEndLabel", n), mic: t("talkMic", n), failed: t("talkFailed") }} />);
+    rows.push(<TalkRow key="talk" agentId={voice.agentId} language={ar ? "ar" : "en"} words={{ title: t("talk", n), sub: t("talkSub"), connecting: t("talkConnecting"), listening: t("talkListening", n), speaking: t("talkSpeaking", n), end: t("talkEnd"), endLabel: t("talkEndLabel", n), mic: t("talkMic", n), failed: t("talkFailed") }} table={callsToken && tableLabel ? { token: callsToken, label: tableLabel } : undefined} />);
   }
   if (canBook) rows.push(<Row key="book" href={`/book/${encodeURIComponent(venue.slug)}`} icon={IC.book} title={t("book")} sub={t("bookSub")} />);
   if (here?.phone) rows.push(<Row key="call" href={`tel:${digits(here.phone)}`} icon={IC.call} title={t("call")} sub={pretty(here.phone)} />);
