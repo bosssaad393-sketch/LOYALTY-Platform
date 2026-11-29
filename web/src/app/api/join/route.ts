@@ -4,12 +4,15 @@ import { cardByInvite, createCard, hasCardAt } from "@/lib/cards";
 import { allowed, LIMITS } from "@/lib/rateLimitDb";
 import { joinFields, parseBirthday } from "@/lib/joinFields";
 import { listBranches } from "@/lib/branchesDb";
+import { fullMobile } from "@/lib/dialCodes";
 
 const JoinInput = z
   .object({
     venue: z.string().regex(/^[a-z0-9-]+$/),
     name: z.string().trim().min(1).max(80),
     mobile: z.string().trim().max(30).optional().default(""),
+    // The country code chosen next to the number ("+973"). A number typed with its own "+" does not need it.
+    dial: z.string().regex(/^\+\d{1,4}$/).optional(),
     email: z.string().trim().max(120).optional().default(""),
     terms: z.literal(true),
     news: z.boolean().default(false),
@@ -26,7 +29,7 @@ export async function POST(request: Request) {
   if (!parsed.success) {
     return Response.json({ code: "incomplete", error: "Please fill in your name and mobile number, and accept the terms." }, { status: 400 });
   }
-  const { venue: slug, name, mobile, email, news, birthday, branch, invite } = parsed.data;
+  const { venue: slug, name, mobile, dial, email, news, birthday, branch, invite } = parsed.data;
 
   if (!mobile && !email) {
     return Response.json({ code: "contact_required", error: "Please add your mobile number." }, { status: 400 });
@@ -34,8 +37,10 @@ export async function POST(request: Request) {
   if (email && !z.email().safeParse(email).success) {
     return Response.json({ code: "bad_email", error: "That email address doesn't look right." }, { status: 400 });
   }
-  if (mobile && !/^\+?[0-9 ()-]{7,20}$/.test(mobile)) {
-    return Response.json({ code: "bad_mobile", error: "That mobile number doesn't look right." }, { status: 400 });
+  // Every mobile is kept as one international number (+973..., +966...): no country code, or the wrong length for it, is refused.
+  const phone = mobile ? fullMobile(dial ?? "", mobile) ?? undefined : undefined;
+  if (mobile && !phone) {
+    return Response.json({ code: "bad_mobile", error: "That mobile number doesn't look right. Please check the country and the number." }, { status: 400 });
   }
 
   try {
@@ -55,7 +60,6 @@ export async function POST(request: Request) {
     const born = fields.includes("birthday") ? parseBirthday(birthday) : null;
     if (born === "bad") return Response.json({ code: "bad_birthday", error: "That date of birth doesn't look right." }, { status: 400 });
     const branchId = branch ? (await listBranches(venue.id)).find((b) => b.slug === branch && b.kind === "branch")?.id ?? null : null;
-    const phone = mobile ? mobile.replace(/[^\d+]/g, "") : undefined;
     const mail = email ? email.toLowerCase() : undefined;
     // One card per guest per venue, so points never split over two cards. Same answer for mobile or email: it does not
     // tell anyone which of the two is on file.

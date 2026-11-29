@@ -4,6 +4,7 @@ import { useState, type CSSProperties } from "react";
 import type { JoinField } from "@/lib/joinFields";
 import { birthdayValue, daysIn } from "@/lib/joinBirthday";
 import VenueMark from "@/components/VenueMark";
+import { DEFAULT_DIAL, DIAL_CODES } from "@/lib/dialCodes";
 
 // Guests join with name + mobile by default (Saad, 2026-11-22). A venue may also ask for email and a date of birth
 // (venues.join_fields, migration 0022); a venue that sets nothing gets exactly the old form.
@@ -30,6 +31,9 @@ export default function JoinForm({ venue, venueName, fields = ["mobile"], branch
   const locale = useLocale();
   const [day, setDay] = useState("");
   const [month, setMonth] = useState("");
+  // The country of the mobile number: Bahrain first, the guest changes it when their number is from elsewhere.
+  const [iso, setIso] = useState(DEFAULT_DIAL.iso);
+  const dial = DIAL_CODES.find((c) => c.iso === iso) ?? DEFAULT_DIAL;
   const askEmail = fields.includes("email");
   const askBirthday = fields.includes("birthday");
   const errors = useTranslations("joinErrors");
@@ -63,6 +67,7 @@ export default function JoinForm({ venue, venueName, fields = ["mobile"], branch
         venue,
         name: form.get("name"),
         mobile: form.get("mobile"),
+        dial: dial.code,
         ...(askEmail ? { email: form.get("email") } : {}),
         ...(askBirthday ? { birthday } : {}),
         ...(branch ? { branch } : {}),
@@ -102,10 +107,19 @@ export default function JoinForm({ venue, venueName, fields = ["mobile"], branch
         <span className="lbl">{t("name")}</span>
         <input className="in" name="name" autoComplete="name" placeholder={t("namePlaceholder")} required maxLength={80} onChange={(e) => { setWho(e.target.value); clear("name"); }} {...mark("name")} />
       </label>
-      <label className="field">
-        <span className="lbl">{t("mobile")}</span>
-        <input className="in" name="mobile" type="tel" dir="ltr" inputMode="tel" autoComplete="tel" placeholder="+973 …" required maxLength={30} onChange={() => clear("mobile")} {...mark("mobile")} />
-      </label>
+      <div className="field">
+        <label className="lbl" htmlFor="join-mobile">{t("mobile")}</label>
+        {/* Country code, then the number: always left to right, in Arabic too, the way a phone number is written. */}
+        <div className="jd-row" dir="ltr">
+          <span className="in jd-code">
+            <span aria-hidden="true">{dial.code}</span>
+            <select className="jd-sel" name="country" aria-label={t("dial")} autoComplete="tel-country-code" value={iso} onChange={(e) => { setIso(e.target.value); clear("mobile"); }}>
+              {DIAL_CODES.map((c) => <option key={c.iso} value={c.iso}>{`${locale === "ar" ? c.ar : c.en} (${c.code})`}</option>)}
+            </select>
+          </span>
+          <input className="in" id="join-mobile" name="mobile" type="tel" dir="ltr" inputMode="tel" autoComplete="tel-national" placeholder={dial.hint ?? ""} required maxLength={30} onChange={() => clear("mobile")} {...mark("mobile")} />
+        </div>
+      </div>
       {askEmail && (
         <label className="field">
           <span className="lbl">{t("email")}</span>

@@ -67,6 +67,18 @@
 .jb-cell::after { content: ""; position: absolute; inset-inline-end: 15px; top: 50%; width: 8px; height: 8px; border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted); transform: translateY(-70%) rotate(45deg); pointer-events: none; }
 .jb-hint { display: block; margin-block-start: 6px; font-size: var(--fs-sm); line-height: 1.45; color: var(--dim); }
 
+/* ---- Join: country code next to the mobile number ---- */
+.jd-row { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; }
+/* The number starts beside its code on an Arabic page too. */
+.jd-row input.in { text-align: left; }
+.jd-code { position: relative; display: flex; align-items: center; gap: 9px; width: auto; min-width: 86px; padding-inline: 12px 14px; font-variant-numeric: tabular-nums; white-space: nowrap; cursor: pointer; }
+.jd-code::after { content: ""; width: 7px; height: 7px; margin-inline-start: auto; border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted); transform: translateY(-30%) rotate(45deg); }
+/* The real picker lies invisible over the code, so a tap opens the phone's own country list. */
+.jd-sel { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; appearance: none; font-size: 16px; }
+.jd-sel option { background: var(--bg); color: var(--text); }
+.pane .jd-code:focus-within { border-bottom-color: var(--gold); box-shadow: 0 1px 0 var(--gold); }
+.look-glass .pane .jd-code:focus-within { border-color: rgb(255 255 255 / 0.7); box-shadow: 0 0 0 3px rgb(255 255 255 / 0.12); background: rgb(255 255 255 / 0.12); }
+
 /* ---- The visit card: the same object as the Wallet pass ---- */
 .vc-wrap { container-type: inline-size; width: 100%; margin-block-start: 10px; animation: rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) 0.05s both; }
 .vc { position: relative; aspect-ratio: 428 / 270; display: flex; flex-direction: column; justify-content: space-between; padding: 6.2cqw 6.5cqw; border-radius: 3.6cqw; background: var(--bg); color: var(--text);
