@@ -8,7 +8,7 @@ import { payState } from "../tap/rules";
 import { redeemByGuest } from "../ledgerDb";
 import { awardTabPoints, cardNames, linkCard, pointsFor, rewardFor, venueRate } from "./points";
 import {
-  linesTotal, orderPatch, priceCart, REWARD_KIND, salesReport, tabCanClose, waitTable,
+  linesTotal, ORDER_STAFF_COLUMNS, orderPatch, priceCart, REWARD_KIND, salesReport, staffTable, tabCanClose, waitTable,
   type Cart, type MenuRow, type OrderAction, type OrderStatus, type RequestKind,
 } from "./rules";
 
@@ -264,13 +264,20 @@ export async function readBoard(venueId: string) {
 
 export type ActResult = "ok" | "not_found" | "not_allowed" | "changed";
 
-export async function actOnOrder(venueId: string, orderId: string, action: OrderAction, minutes?: number): Promise<ActResult> {
+/** A database without 0035 has no "who pressed it" columns: the same change is then saved without them. */
+const noStaffColumns = (e: { message?: string } | null) => ORDER_STAFF_COLUMNS.some((c) => e?.message?.includes(c));
+
+export async function actOnOrder(venueId: string, orderId: string, action: OrderAction, minutes?: number, staffId?: string): Promise<ActResult> {
   const order = must(await db().from("orders").select("id, status").eq("id", orderId).eq("venue_id", venueId).maybeSingle()) as { status: OrderStatus } | null;
   if (!order) return "not_found";
-  const patch = orderPatch(order.status, action, minutes, new Date().toISOString());
+  const now = new Date().toISOString();
+  const patch = orderPatch(order.status, action, minutes, now, staffId);
   if (!patch) return "not_allowed";
   // Only if nobody else moved it since it was read.
-  const moved = must(await db().from("orders").update(patch).eq("id", orderId).eq("venue_id", venueId).eq("status", order.status).select("id")) as unknown[];
+  const save = (p: Record<string, unknown>) => db().from("orders").update(p).eq("id", orderId).eq("venue_id", venueId).eq("status", order.status).select("id");
+  let saved = await save(patch);
+  if (staffId && noStaffColumns(saved.error)) saved = await save(orderPatch(order.status, action, minutes, now)!);
+  const moved = must(saved) as unknown[];
   return moved.length ? "ok" : "changed";
 }
 
@@ -390,14 +397,23 @@ async function allSince<T>(table: string, columns: string, venueId: string, sinc
   }
 }
 
+type ReportOrderRow = { id: string; status: string; created_at: string; accepted_at: string | null; ready_at: string | null; source?: string | null; created_by?: string | null; accepted_by?: string | null };
+
 export async function serviceReport(venueId: string, sinceIso: string) {
-  const orders = await allSince<{ id: string; status: string; created_at: string; accepted_at: string | null; ready_at: string | null }>("orders", "id, status, created_at, accepted_at, ready_at", venueId, sinceIso);
+  const ORDER_COLUMNS = "id, status, created_at, accepted_at, ready_at, source, created_by";
+  // "accepted_by" came with 0035: a database without it still gets the rest of the report.
+  const orders = await allSince<ReportOrderRow>("orders", `${ORDER_COLUMNS}, accepted_by`, venueId, sinceIso)
+    .catch((e: Error) => { if (!noStaffColumns(e)) throw e; return allSince<ReportOrderRow>("orders", ORDER_COLUMNS, venueId, sinceIso); });
   const lines = await allSince<{ order_id: string; name_en: string; price_fils: number; qty: number; created_at: string }>("order_items", "order_id, name_en, price_fils, qty, created_at", venueId, sinceIso);
-  const requests = await allSince<{ kind: string; created_at: string; handled_at: string | null }>("table_requests", "kind, created_at, handled_at", venueId, sinceIso);
+  const requests = await allSince<{ kind: string; created_at: string; handled_at: string | null; handled_by: string | null }>("table_requests", "kind, created_at, handled_at, handled_by", venueId, sinceIso);
   const cancelled = new Set(orders.filter((o) => o.status === "cancelled").map((o) => o.id));
+  const live = orders.filter((o) => !cancelled.has(o.id));
+  // Names of the whole team, people since switched off included, so their past work keeps its name.
+  const team = must(await db().from("staff_users").select("id, name").eq("venue_id", venueId)) as { id: string; name: string }[];
   return {
     rounds: orders.length - cancelled.size,
-    waits: waitTable(orders.filter((o) => !cancelled.has(o.id)), requests),
+    waits: waitTable(live, requests),
+    staff: staffTable(live, requests, new Map(team.map((s) => [s.id, s.name]))),
     sales: salesReport(lines, cancelled),
   };
 }

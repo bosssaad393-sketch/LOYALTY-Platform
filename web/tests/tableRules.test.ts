@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CartInput, dayPart, orderPatch, parsePriceFils, priceCart, salesReport, tabCanClose, waitTable, type MenuRow } from "../src/lib/table/rules";
+import { CartInput, dayPart, orderPatch, parsePriceFils, priceCart, salesReport, staffTable, tabCanClose, waitTable, type MenuRow } from "../src/lib/table/rules";
 
 const A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1";
 const B = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa2";
@@ -84,6 +84,40 @@ describe("reports", () => {
     expect(evening.ready).toEqual({ count: 1, avgMinutes: 12 });
     expect(evening.coal).toEqual({ count: 1, avgMinutes: 5 });
     expect(evening.bill).toEqual({ count: 0, avgMinutes: null });
+  });
+  it("notes who pressed the button when a staff member is given", () => {
+    expect(orderPatch("new", "accept", 10, NOW, "s1")).toEqual({ status: "accepted", accepted_at: NOW, ready_minutes: 10, accepted_by: "s1" });
+    expect(orderPatch("accepted", "ready", undefined, NOW, "s1")).toEqual({ status: "ready", ready_at: NOW, ready_by: "s1" });
+    expect(orderPatch("ready", "serve", undefined, NOW, "s1")).toEqual({ status: "served", served_at: NOW, served_by: "s1" });
+    expect(orderPatch("new", "cancel", undefined, NOW, "s1")).toEqual({ status: "cancelled", cancelled_at: NOW });
+    expect(orderPatch("new", "accept", 10, NOW)).toEqual({ status: "accepted", accepted_at: NOW, ready_minutes: 10 });
+  });
+  it("gives each staff member their own response times", () => {
+    const at = "2026-11-06T15:00:00.000Z";
+    const rows = staffTable(
+      [
+        { created_at: at, accepted_at: "2026-11-06T15:02:00.000Z", source: "guest", accepted_by: "s1" },
+        { created_at: at, accepted_at: "2026-11-06T15:06:00.000Z", source: "guest", accepted_by: "s1" },
+        { created_at: at, accepted_at: "2026-11-06T15:01:00.000Z", source: "guest", accepted_by: "s2" },
+        // A round the waiter entered themselves: counted as taken, never as a response time.
+        { created_at: at, accepted_at: "2026-11-06T15:00:05.000Z", source: "staff", created_by: "s2", accepted_by: "s2" },
+        // Accepted before 0035 (nobody noted): left out.
+        { created_at: at, accepted_at: "2026-11-06T15:09:00.000Z", source: "guest", accepted_by: null },
+      ],
+      [
+        { kind: "bill", created_at: at, handled_at: "2026-11-06T15:03:00.000Z", handled_by: "s2" },
+        { kind: "waiter", created_at: at, handled_at: null, handled_by: null },
+        // A reward is not a call for a waiter's answer.
+        { kind: "reward", created_at: at, handled_at: "2026-11-06T15:20:00.000Z", handled_by: "s1" },
+        { kind: "cash", created_at: at, handled_at: "2026-11-06T15:05:00.000Z", handled_by: "gone" },
+      ],
+      new Map([["s1", "Ali"], ["s2", "Mona"]]),
+    );
+    expect(rows.map((r) => r.name)).toEqual(["Mona", "Ali", null]);
+    expect(rows[0]).toMatchObject({ taken: 1, accept: { count: 1, avgMinutes: 1, longestMinutes: 1 }, calls: { count: 1, avgMinutes: 3, longestMinutes: 3 } });
+    expect(rows[1]).toMatchObject({ taken: 0, accept: { count: 2, avgMinutes: 4, longestMinutes: 6 }, calls: { count: 0, avgMinutes: null, longestMinutes: null } });
+    expect(rows[2]).toMatchObject({ staffId: "gone", calls: { count: 1, avgMinutes: 5 } });
+    expect(staffTable([], [], new Map())).toEqual([]);
   });
   it("leaves cancelled rounds out of sales and ranks items by value", () => {
     const at = "2026-11-06T15:00:00.000Z";

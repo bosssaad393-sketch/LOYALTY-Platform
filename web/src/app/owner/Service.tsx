@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useState, type FormEvent } from "react";
-import { filsText, type DayPart, type WaitMeasure } from "@/lib/table/rules";
+import { filsText, type DayPart, type StaffRow, type WaitMeasure } from "@/lib/table/rules";
 import type { MenuView } from "@/lib/table/db";
 import QrSvg from "@/components/QrSvg";
 import { Confirm, LoadError, Loading, Msg, PageHead, useGet } from "./ui";
@@ -16,6 +16,8 @@ type Report = {
   range: string;
   rounds: number;
   waits: ({ part: DayPart } & Record<WaitMeasure, Avg>)[];
+  /** Response times per staff member (0035). Missing from an older server's answer. */
+  staff?: StaffRow[];
   sales: { totalFils: number; perHour: { hour: number; fils: number }[]; items: { name: string; qty: number; fils: number }[] };
 };
 type Table = { id: string; label: string; token: string };
@@ -95,6 +97,7 @@ function ReportView({ call }: { call: Call }) {
   const busiest = r ? Math.max(...r.sales.perHour.map((h) => h.fils), 1) : 1;
   const hours = r ? r.sales.perHour.filter((h) => h.fils > 0) : [];
   const timed = r ? r.waits.filter((w) => MEASURES.some(([m]) => w[m].count > 0)) : [];
+  const people = r?.staff ?? [];
 
   return (
     <>
@@ -127,6 +130,34 @@ function ReportView({ call }: { call: Call }) {
               </div>
             )}
             <p className="ow-note">{t("A low count means the average can mislead. Times are from the guest's tap to staff pressing the button, so they rely on staff pressing it on time.")}</p>
+          </section>
+
+          <section className="ow-panel" aria-labelledby="ow-h-staff">
+            <h2 className="ow-h" id="ow-h-staff">{t("By staff member")}</h2>
+            {people.length === 0 ? <p className="ow-note">{t("Nobody's answers are timed in this period yet.")}</p> : (
+              <div className="ow-grid">
+                {people.map((p) => (
+                  <div key={p.staffId}>
+                    <h3 className="ow-lbl">{p.name ?? t("No longer on the team")}</h3>
+                    <ul className="ow-list">
+                      {([["accept", tx("Rounds accepted")], ["calls", tx("Calls answered")]] as ["accept" | "calls", string][]).filter(([m]) => p[m].count > 0).map(([m, label]) => (
+                        <li key={m} className="ow-item">
+                          <span className="ow-item-main">{t(label)}<small>{t("{n} timed, longest {max} min", { n: p[m].count, max: p[m].longestMinutes ?? 0 })}</small></span>
+                          <span className="ow-item-side ow-fig">{t("{n} min", { n: p[m].avgMinutes ?? 0 })}</span>
+                        </li>
+                      ))}
+                      {p.taken > 0 && (
+                        <li className="ow-item">
+                          <span className="ow-item-main">{t("Rounds entered for guests")}</span>
+                          <span className="ow-item-side ow-fig">{p.taken}</span>
+                        </li>
+                      )}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+            )}
+            <p className="ow-note">{t("Each person is timed under their own PIN, so every waiter needs their own sign-in. Older rounds that carry no name are left out.")}</p>
           </section>
 
           <div className="ow-grid ow-c2">

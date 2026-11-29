@@ -56,18 +56,25 @@ const NEXT: Record<OrderStatus, Partial<Record<OrderAction, OrderStatus>>> = {
   cancelled: {},
 };
 
-/** The database change for a staff action, or null when the action is not allowed from this status. */
-export function orderPatch(current: OrderStatus, action: OrderAction, minutes: number | undefined, nowIso: string): Record<string, unknown> | null {
+/**
+ * The database change for a staff action, or null when the action is not allowed from this status.
+ * With `staffId` it also notes WHO pressed the button (0035), for the owner's response times per staff member.
+ */
+export function orderPatch(current: OrderStatus, action: OrderAction, minutes: number | undefined, nowIso: string, staffId?: string): Record<string, unknown> | null {
   const status = NEXT[current]?.[action];
   if (!status) return null;
+  const by = (column: string) => (staffId ? { [column]: staffId } : {});
   if (action === "accept") {
     if (!READY_MINUTES.includes(minutes as (typeof READY_MINUTES)[number])) return null;
-    return { status, accepted_at: nowIso, ready_minutes: minutes };
+    return { status, accepted_at: nowIso, ready_minutes: minutes, ...by("accepted_by") };
   }
-  if (action === "ready") return { status, ready_at: nowIso };
-  if (action === "serve") return { status, served_at: nowIso };
+  if (action === "ready") return { status, ready_at: nowIso, ...by("ready_by") };
+  if (action === "serve") return { status, served_at: nowIso, ...by("served_by") };
   return { status, cancelled_at: nowIso };
 }
+
+/** The columns orderPatch adds for `staffId`. A database without 0035 does not have them. */
+export const ORDER_STAFF_COLUMNS = ["accepted_by", "ready_by", "served_by"] as const;
 
 /** A tab can be closed only when no round is still waiting or being made. */
 export const tabCanClose = (orders: { status: string }[]) => !orders.some((o) => o.status === "new" || o.status === "accepted");
@@ -118,6 +125,44 @@ export function waitTable(orders: ReportOrder[], requests: ReportRequest[]): Wai
       bill: req("bill", "cash"),
     };
   });
+}
+
+/** A count, its average and its longest wait, in minutes. */
+export type Timed = Avg & { longestMinutes: number | null };
+const timed = (values: number[]): Timed => ({ ...avg(values), longestMinutes: values.length ? Math.round(Math.max(...values) * 10) / 10 : null });
+
+export type StaffRow = {
+  staffId: string;
+  /** Null when the person is no longer on the team list. */
+  name: string | null;
+  /** Rounds this person entered for a table themselves. */
+  taken: number;
+  /** Guests' rounds this person accepted: the wait from the guest sending it to the tap on Accept. */
+  accept: Timed;
+  /** Calls this person answered (waiter, bill, cash, coal): the wait from the guest's tap to "done". */
+  calls: Timed;
+};
+
+type StaffOrder = ReportOrder & { source?: string | null; created_by?: string | null; accepted_by?: string | null };
+type StaffRequest = ReportRequest & { handled_by?: string | null };
+
+/**
+ * Response times per staff member, busiest first. A round a waiter entered themselves is counted as "taken" and
+ * left out of the accept time: nobody was waiting for an answer. Only people with something to show are listed.
+ */
+export function staffTable(orders: StaffOrder[], requests: StaffRequest[], names: Map<string, string>): StaffRow[] {
+  const work = new Map<string, { taken: number; accept: number[]; calls: number[] }>();
+  const of = (id: string) => work.get(id) ?? work.set(id, { taken: 0, accept: [], calls: [] }).get(id)!;
+  for (const o of orders) {
+    if (o.source === "staff") { if (o.created_by) of(o.created_by).taken += 1; continue; }
+    if (o.accepted_by && o.accepted_at) of(o.accepted_by).accept.push(minutesBetween(o.created_at, o.accepted_at));
+  }
+  for (const r of requests) {
+    if (r.handled_by && r.handled_at && (REQUEST_KINDS as readonly string[]).includes(r.kind)) of(r.handled_by).calls.push(minutesBetween(r.created_at, r.handled_at));
+  }
+  return [...work.entries()]
+    .map(([staffId, w]) => ({ staffId, name: names.get(staffId) ?? null, taken: w.taken, accept: timed(w.accept), calls: timed(w.calls) }))
+    .sort((a, b) => b.taken + b.accept.count + b.calls.count - (a.taken + a.accept.count + a.calls.count) || (a.name ?? "").localeCompare(b.name ?? ""));
 }
 
 type SaleLine = { order_id: string; name_en: string; price_fils: number; qty: number; created_at: string };
