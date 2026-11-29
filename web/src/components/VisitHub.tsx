@@ -17,6 +17,7 @@ import { GUEST_CARD_COOKIE, guestCardFrom } from "@/lib/table/points";
 import { readLinks } from "@/lib/venueLinks";
 import { readWifi } from "@/lib/venueWifi";
 import { readMenu } from "@/lib/table/db";
+import { filsMoney } from "@/lib/format";
 import { voucherState } from "@/lib/vouchers";
 import { cardVouchers, listVouchers } from "@/lib/vouchersDb";
 import type { Venue } from "@/lib/supabase";
@@ -66,7 +67,7 @@ const shortDate = (iso: string, ar: boolean) =>
 // Runs before the first paint: a guest who has already seen the opening in this visit to the site gets the page at once.
 const OPENING = `try{var s=sessionStorage,d=document.documentElement;if(s.getItem("hubSeen"))d.setAttribute("data-hub-seen","");else{s.setItem("hubSeen","1");setTimeout(function(){d.setAttribute("data-hub-seen","")},3200)}}catch(e){}`;
 
-export default async function VisitHub({ venue, branchSlug, tableLabel, orderHref, callsToken }: { venue: Venue; branchSlug?: string; /** Opened from a table's QR code: the table is named at the top. */ tableLabel?: string; /** The table's code, when the venue lets guests call the waiter from the table (0031). */ callsToken?: string; /** The table's own ordering page, when the venue lets guests order from the table (0030). */ orderHref?: string }) {
+export default async function VisitHub({ venue, branchSlug, tableLabel, orderHref, callsToken, bill }: { /** The table's open tab, when it has one: a link to everything ordered so far and its total. */ bill?: { href: string; totalFils: number }; venue: Venue; branchSlug?: string; /** Opened from a table's QR code: the table is named at the top. */ tableLabel?: string; /** The table's code, when the venue lets guests call the waiter from the table (0031). */ callsToken?: string; /** The table's own ordering page, when the venue lets guests order from the table (0030). */ orderHref?: string }) {
   const locale = await getLocale();
   const ar = locale === "ar";
   const t = await getTranslations("hub");
@@ -189,6 +190,12 @@ export default async function VisitHub({ venue, branchSlug, tableLabel, orderHre
           )}
         </div>
         {callsToken && <TableCalls token={callsToken} words={{ waiter: t("callWaiter"), bill: t("askBill"), sent: t("callSent"), failed: t("callFailed") }} />}
+        {bill && (
+          <a className="btn hub-bill" href={bill.href}>
+            <span>{t("myBill")}</span>
+            <b dir="ltr">{filsMoney(bill.totalFils)}</b>
+          </a>
+        )}
         <p className="hub-note">{mine ? t("myCardSub") : giftAhead ? t("getCardGift") : t("getCardFree")}</p>
       </div>
 

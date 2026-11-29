@@ -221,6 +221,7 @@ export default function TableApp({ token, label, venueName, venueSlug, menu: ini
   }
 
   const billAsked = tab.calls.includes("bill") || tab.calls.includes("cash");
+  const waiterAsked = tab.calls.includes("waiter");
   const reward = tab.reward ?? null;
   const rewardAsked = tab.calls.includes("reward");
   /** Uses the points for the reward: they come off the card at once, and staff are told what to bring. */
@@ -284,7 +285,10 @@ export default function TableApp({ token, label, venueName, venueSlug, menu: ini
         </div>
       </header>
 
-      <section className="tb-calls rv" style={{ "--i": 1 } as CSSProperties} aria-label={t("callsLabel")}>
+      <section className={`tb-calls rv${plain ? "" : " three"}`} style={{ "--i": 1 } as CSSProperties} aria-label={t("callsLabel")}>
+        <button type="button" className={`tb-call${waiterAsked ? " on" : ""}`} aria-pressed={waiterAsked} disabled={waiterAsked} onClick={() => call("waiter")}>
+          {t("calls.waiter")}{waiterAsked && <small>{t("calls.onTheWay")}</small>}
+        </button>
         <button type="button" className={`tb-call${billAsked ? " on" : ""}`} aria-pressed={billAsked} disabled={billAsked || tab.totalFils <= 0} onClick={() => call("bill")}>
           {t("calls.bill")}{billAsked && <small>{t("calls.onTheWay")}</small>}
         </button>

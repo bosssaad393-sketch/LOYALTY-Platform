@@ -287,6 +287,7 @@
     "askBill": "Ask for the bill",
     "callSent": "We have been told. Someone is on the way.",
     "callFailed": "That did not go through. Please wave to a member of staff.",
+    "myBill": "See my bill",
     "talk": "Talk to {name}",
     "talkSub": "Our voice assistant. Ask about the menu or a table.",
     "talkConnecting": "Connecting…",

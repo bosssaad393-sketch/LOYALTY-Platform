@@ -51,8 +51,12 @@ export default async function TablePage({ params, searchParams }: PageProps<"/t/
     const midOrder = Boolean(q.view || q.pay || q.tap_id) || sentOrders.size > 0;
     if (!ordering || !midOrder) {
       // Calling the waiter from this page is its own switch (0031); the ordering page has its own call buttons.
-      const calls = !ordering && (await tableCallsOn(venue.id));
-      return <NextIntlClientProvider><VisitHub venue={venue} tableLabel={table.label} callsToken={calls ? token : undefined} orderHref={ordering ? `/t/${encodeURIComponent(token)}?view=menu` : undefined} /></NextIntlClientProvider>;
+      // With ordering on, the table also calls the waiter and shows its bill from here (Saad, 2026-11-29): the bill is
+      // the whole tab, rounds a waiter entered included, so a guest who never ordered on the phone still sees it.
+      const calls = ordering || (await tableCallsOn(venue.id));
+      const bill = ordering ? await tableView(table, cardId, sentOrders).catch(() => null) : null;
+      const open = bill && bill.rounds.some((r) => r.status !== "cancelled");
+      return <NextIntlClientProvider><VisitHub venue={venue} tableLabel={table.label} callsToken={calls ? token : undefined} orderHref={ordering ? `/t/${encodeURIComponent(token)}?view=menu` : undefined} bill={open ? { href: `/t/${encodeURIComponent(token)}?view=bill#tb-rounds`, totalFils: bill.totalFils } : undefined} /></NextIntlClientProvider>;
     }
   }
 

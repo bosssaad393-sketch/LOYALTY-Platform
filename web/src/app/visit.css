@@ -541,6 +541,9 @@ html[style*="--venue-wordmark"] .tb-crest { content: var(--venue-wordmark); widt
 .hub-call { min-height: 50px; font-size: var(--fs-md); }
 .hub-call.on { border-color: var(--sand, var(--gold2)); color: var(--sand-soft, var(--gold2)); opacity: 1; }
 .hub-calls-note { min-height: 1.4em; margin: 8px 0 0; text-align: center; }
+/* The table's bill so far: one row, the words at the start and the amount at the end. */
+.hub-bill { justify-content: space-between; min-height: 50px; margin-block-start: 2px; padding-inline: 18px; font-size: var(--fs-md); }
+.hub-bill b { font-variant-numeric: tabular-nums; color: var(--sand-soft, var(--gold2)); }
 /* ---- Staff: the alerts line (StaffAlerts.tsx) ---- */
 .sa { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin-block: 10px 4px; padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--r-md); font-size: var(--fs-sm); color: var(--muted); }
 .sa-on { color: var(--text); }
