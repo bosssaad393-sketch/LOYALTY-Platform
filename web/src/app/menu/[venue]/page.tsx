@@ -5,7 +5,8 @@ import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getTranslations } from "next-intl/server";
 import LanguageSwitch from "@/components/LanguageSwitch";
 import { directionOf } from "@/i18n/locale";
-import { brandLanguages, poweredBy } from "@/lib/brand";
+import { brandLanguages, brandVoice, poweredBy } from "@/lib/brand";
+import TalkRow from "@/components/TalkRow";
 import { getVenue } from "@/lib/supabase";
 import { readMenu } from "@/lib/table/db";
 import { filsText } from "@/lib/table/rules";
@@ -33,6 +34,10 @@ export default async function MenuPage({ params }: PageProps<"/menu/[venue]">) {
 
   // A visit venue (a restaurant with a card, no ordering from the phone): its own menu page, in its own look.
   if (venue.card_mode === "visits") {
+    // The venue's voice assistant, when it has one: a guest reading the menu can ask her about a dish or a price.
+    const voice = brandVoice();
+    const th = voice ? await getTranslations("hub") : null;
+    const n = voice ? { name: ar && voice.name === "Noura" ? "نورة" : voice.name } : null;
     return (
       <NextIntlClientProvider>
         <main className="app mn" lang={locale} dir={directionOf(locale)}>
@@ -44,6 +49,11 @@ export default async function MenuPage({ params }: PageProps<"/menu/[venue]">) {
             <LanguageSwitch languages={brandLanguages()} />
           </div>
           <h1 className="mn-title">{t("title")}</h1>
+          {voice && th && n && (
+            <div className="hub-sheet tb-talk mn-talk">
+              <TalkRow agentId={voice.agentId} language={ar ? "ar" : "en"} words={{ title: th("talk", n), sub: th("talkSub"), connecting: th("talkConnecting"), listening: th("talkListening", n), speaking: th("talkSpeaking", n), end: th("talkEnd"), endLabel: th("talkEndLabel", n), mic: th("talkMic", n), failed: th("talkFailed") }} />
+            </div>
+          )}
           <VisitMenuView
             labels={{ sections: t("sections"), soldOut: t("soldOut"), close: t("close"), empty: t("empty") }}
             sections={menu.map((c) => ({

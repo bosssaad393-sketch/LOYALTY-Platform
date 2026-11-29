@@ -384,6 +384,8 @@ button.hub-row:active { background: rgb(255 255 255 / 0.09); }
    under the thumb, then one sheet of dishes per section: name, two lines of description, price, the venue's own
    picture. A dish with a picture opens large. ---- */
 .mn { padding-block-start: max(8px, env(safe-area-inset-top)); }
+/* The voice assistant's row on the menu page, between the title and the sections. */
+.mn-talk { margin-block: 18px 4px; }
 .mn-title { margin: 14px 0 0; font: 400 clamp(44px, 13.5vw, 60px)/1 var(--serif); letter-spacing: -0.012em; }
 [lang="ar"] .mn-title { font-family: var(--display-arabic), var(--serif); font-weight: 500; line-height: 1.25; letter-spacing: 0; }
 .mn-chips { position: sticky; inset-block-start: 0; z-index: 3; display: flex; gap: 8px; margin: 18px -16px 0; padding: 10px 16px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; background: var(--bg); }
