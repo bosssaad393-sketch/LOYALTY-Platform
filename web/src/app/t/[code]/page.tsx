@@ -9,7 +9,7 @@ import { Go, Save } from "@/components/doorIcons";
 import LanguageSwitch from "@/components/LanguageSwitch";
 import NetworkBackdrop from "@/components/NetworkBackdrop";
 import { directionOf } from "@/i18n/locale";
-import { brandLanguages, poweredBy } from "@/lib/brand";
+import { brandLanguages, brandVoice, poweredBy } from "@/lib/brand";
 import { findTable, readMenu, tableView } from "@/lib/table/db";
 import { GUEST_CARD_COOKIE, guestCardFrom, venueCard } from "@/lib/table/points";
 import { SENT_COOKIE, sentOrdersFrom } from "@/lib/table/sentOrders";
@@ -83,11 +83,17 @@ export default async function TablePage({ params, searchParams }: PageProps<"/t/
   // Points are used from the guest's own card; a guest without one is offered it.
   const cardHref = myCard ? `/card/${myCard.id}` : `/join/${encodeURIComponent(table.venueSlug)}`;
 
+  // The venue's voice assistant, where it has one: the guest can say the order instead of tapping it.
+  const assistant = brandVoice();
+  const th = assistant ? await getTranslations("hub") : null;
+  const n = { name: locale === "ar" && assistant?.name === "Noura" ? "نورة" : assistant?.name ?? "" };
+  const voice = assistant && th ? { agentId: assistant.agentId, words: { title: th("talk", n), sub: th("talkOrderSub"), connecting: th("talkConnecting"), listening: th("talkListening", n), speaking: th("talkSpeaking", n), end: th("talkEnd"), endLabel: th("talkEndLabel", n), mic: th("talkMic", n), failed: th("talkFailed") } } : undefined;
+
   return (
     <NextIntlClientProvider>
       <main className="app tb" lang={locale} dir={directionOf(locale)}>
         <LanguageSwitch languages={brandLanguages()} />
-        <TableApp token={token} label={table.label} venueName={table.venueName} venueSlug={table.venueSlug} menu={menu} cardHref={cardHref} initialTab={tab} poweredBy={poweredBy()} plain={visitCard} />
+        <TableApp token={token} label={table.label} venueName={table.venueName} venueSlug={table.venueSlug} menu={menu} cardHref={cardHref} initialTab={tab} poweredBy={poweredBy()} plain={visitCard} voice={voice} />
       </main>
     </NextIntlClientProvider>
   );

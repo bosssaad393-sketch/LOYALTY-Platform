@@ -117,3 +117,7 @@ p.tb-card { cursor: default; }
 .tb-meter { display: block; block-size: 6px; border-radius: var(--r-pill); background: var(--surface2); overflow: hidden; }
 .tb-meter i { display: block; block-size: 100%; border-radius: var(--r-pill); background: var(--gold); }
 .tb-link { color: var(--gold2); font-size: var(--fs-sm); font-weight: 600; }
+
+/* The voice assistant's row (components/TalkRow.tsx), and the kitchen note she wrote on a line of the order. */
+.tb-talk { margin-block-start: 14px; }
+.tb-linenote { display: block; font-weight: 400; font-size: var(--fs-xs); color: var(--muted); }

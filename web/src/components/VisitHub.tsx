@@ -4,10 +4,11 @@ import { getLocale, getTranslations } from "next-intl/server";
 import LanguageSwitch from "@/components/LanguageSwitch";
 import { bookingsOn } from "@/lib/bookingsDb";
 import TableCalls from "./TableCalls";
+import TalkRow from "./TalkRow";
 import VenueMark from "@/components/VenueMark";
 import { VisitCardFace } from "@/components/VisitCard";
 import { directionOf } from "@/i18n/locale";
-import { brandLanguages, brandMark, poweredBy } from "@/lib/brand";
+import { brandLanguages, brandMark, brandVoice, poweredBy } from "@/lib/brand";
 import { listBranches } from "@/lib/branchesDb";
 import { getCardView } from "@/lib/cards";
 import { pullSampleCard } from "@/lib/sampleSync";
@@ -100,6 +101,12 @@ export default async function VisitHub({ venue, branchSlug, tableLabel, orderHre
 
   const canBook = await bookingsOn(venue.id);
   const rows: ReactNode[] = [];
+  // The voice assistant answers in the language the guest is reading the page in.
+  const voice = brandVoice();
+  if (voice) {
+    const n = { name: ar && voice.name === "Noura" ? "نورة" : voice.name };
+    rows.push(<TalkRow key="talk" agentId={voice.agentId} language={ar ? "ar" : "en"} words={{ title: t("talk", n), sub: t("talkSub"), connecting: t("talkConnecting"), listening: t("talkListening", n), speaking: t("talkSpeaking", n), end: t("talkEnd"), endLabel: t("talkEndLabel", n), mic: t("talkMic", n), failed: t("talkFailed") }} />);
+  }
   if (canBook) rows.push(<Row key="book" href={`/book/${encodeURIComponent(venue.slug)}`} icon={IC.book} title={t("book")} sub={t("bookSub")} />);
   if (here?.phone) rows.push(<Row key="call" href={`tel:${digits(here.phone)}`} icon={IC.call} title={t("call")} sub={pretty(here.phone)} />);
   if (here?.mapsUrl) rows.push(<Row key="map" href={here.mapsUrl} external icon={IC.pin} title={t("directions")} sub={here.address ?? (own.length > 1 ? here.name : null)} />);

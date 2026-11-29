@@ -39,6 +39,16 @@ export function brandVenue(env: Env = process.env): string {
   return v && SLUG.test(v) ? v : "orbyn";
 }
 
+/**
+ * The venue's voice assistant: the id of its ElevenLabs agent (BRAND_VOICE_AGENT) and the name guests know her by
+ * (BRAND_VOICE_NAME). Not set = no "Talk to" row on the guest page. The id is public by design: the agent takes no key.
+ */
+export function brandVoice(env: Env = process.env): { agentId: string; name: string } | null {
+  const id = env.BRAND_VOICE_AGENT?.trim() ?? "";
+  if (!/^agent_[a-z0-9]{10,60}$/.test(id)) return null;
+  return { agentId: id, name: env.BRAND_VOICE_NAME?.trim().slice(0, 30) || "Noura" };
+}
+
 /** "Powered by Orbyn" by default. Set BRAND_POWERED_BY to your own words, or to nothing to hide it. */
 export function poweredBy(env: Env = process.env): string {
   return env.BRAND_POWERED_BY === undefined ? "Powered by Orbyn" : env.BRAND_POWERED_BY.trim();

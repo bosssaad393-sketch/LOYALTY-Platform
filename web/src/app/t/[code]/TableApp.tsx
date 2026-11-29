@@ -7,6 +7,8 @@ import type { PayMethod } from "@/lib/tap/rules";
 import type { MenuView } from "@/lib/table/db";
 import "./table.css";
 import { UUID_RE as UUID } from "@/lib/ids";
+import TalkRow, { type TalkOrder, type TalkWords } from "@/components/TalkRow";
+import { voiceBrief, voiceLines, voiceNumbers, voiceSummary, voiceUpdate } from "@/lib/table/voiceOrder";
 
 type Round = { id: string; status: string; readyMinutes: number | null; acceptedAt: string | null; canCancel?: boolean; lines: { nameEn: string; nameAr: string | null; qty: number; note: string | null }[] };
 type PayState = "off" | "nothing" | "wait" | "paying" | "ready";
@@ -15,11 +17,11 @@ type Reward = { points: number; goal: number; text: string; ready: boolean };
 type Tab = { rounds: Round[]; totalFils: number; paidFils: number; balanceFils: number; pay: PayState; points?: Points; reward?: Reward | null; calls: string[] };
 /** After coming back from Tap: what the payment turned out to be. */
 type PayResult = "checking" | "captured" | "failed" | "review" | "initiated" | null;
-type Props = { token: string; label: string; venueName: string; venueSlug: string; menu: MenuView; initialTab: Tab; poweredBy: string; cardHref: string; /** A visit-card venue: no points and no points reward on this page. */ plain?: boolean };
+type Props = { token: string; label: string; venueName: string; venueSlug: string; menu: MenuView; initialTab: Tab; poweredBy: string; cardHref: string; /** A visit-card venue: no points and no points reward on this page. */ plain?: boolean; /** The venue's voice assistant, when it has one: guests can order by talking to her. */ voice?: { agentId: string; words: TalkWords } };
 
 const POLL_MS = 5000;
 
-export default function TableApp({ token, label, venueName, venueSlug, menu: initialMenu, initialTab, poweredBy, cardHref, plain = false }: Props) {
+export default function TableApp({ token, label, venueName, venueSlug, menu: initialMenu, initialTab, poweredBy, cardHref, plain = false, voice }: Props) {
   const t = useTranslations("table");
   const locale = useLocale();
   const ar = locale === "ar";
@@ -30,6 +32,8 @@ export default function TableApp({ token, label, venueName, venueSlug, menu: ini
   const [rewardOpen, setRewardOpen] = useState(false);
   const [rewardBusy, setRewardBusy] = useState(false);
   const [qty, setQty] = useState<Record<string, number>>({});
+  /** A short note for the kitchen on a dish ("no onions"). Written by the voice assistant; sent with the order. */
+  const [notes, setNotes] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
@@ -134,6 +138,7 @@ export default function TableApp({ token, label, venueName, venueSlug, menu: ini
     setError(null);
     setSent(false);
     if (count + by <= 0) setReview(false);
+    if ((qty[id] ?? 0) + by <= 0) setNotes((n) => Object.fromEntries(Object.entries(n).filter(([k]) => k !== id)));
     setQty((q) => ({ ...q, [id]: Math.max(0, Math.min(20, (q[id] ?? 0) + by)) }));
   }
 
@@ -148,20 +153,56 @@ export default function TableApp({ token, label, venueName, venueSlug, menu: ini
     return null;
   }
 
-  async function send() {
+  async function send(lines: { id: string; qty: number; note?: string }[] = voiceLines(menu, { qty, notes })) {
     setBusy(true);
     setError(null);
-    const data = await post("order", { items: picked.map((i) => ({ id: i.id, qty: qty[i.id] })) });
+    const data = await post("order", { items: lines });
     setBusy(false);
-    if (!data) return;
+    if (!data) return false;
     setTab(data.tab);
     setQty({});
+    setNotes({});
     setReview(false);
     setCancelled(false);
     setSent(true);
     setFresh(typeof data.orderId === "string" ? data.orderId : null);
     document.getElementById("tb-rounds")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    return true;
   }
+
+  // The voice assistant works on the same order the guest sees. A call runs across many renders, so she reads the
+  // latest menu and order from here, and the dish numbers she was given stay as they were when the call started.
+  const now = useRef({ menu, qty, notes, send, numbers: [] as string[] });
+  useEffect(() => { now.current = { ...now.current, menu, qty, notes, send }; });
+  const talk = useMemo<TalkOrder>(() => ({
+    brief: () => {
+      const c = now.current;
+      c.numbers = voiceNumbers(c.menu);
+      return voiceBrief(c.menu, label, c);
+    },
+    update: (items) => {
+      const c = now.current;
+      const r = voiceUpdate(c.menu, c.numbers, c, items);
+      // Kept here at once as well: she may send in the same breath, before the page has drawn the change.
+      c.qty = r.cart.qty;
+      c.notes = r.cart.notes;
+      setError(null);
+      setSent(false);
+      setQty(r.cart.qty);
+      setNotes(r.cart.notes);
+      return r.reply;
+    },
+    send: async () => {
+      const c = now.current;
+      const lines = voiceLines(c.menu, c);
+      if (!lines.length) return "Nothing was sent: the order is empty.";
+      const ok = await c.send(lines);
+      if (ok) { c.qty = {}; c.notes = {}; }
+      return ok
+        ? "SENT. The order is with the staff now. They accept it and say how long it takes; the guest sees that on this page. It is paid at the end."
+        : `NOT SENT. Something went wrong (a dish may have just sold out, or the connection dropped). ${voiceSummary(c.menu, c)} Tell the guest it did not go through and to press the Review order button on the screen, or to call the waiter.`;
+    },
+  }), [label]);
 
   /** Takes back a round this phone sent, while staff have not accepted it. */
   async function cancelRound(orderId: string) {
@@ -283,6 +324,8 @@ export default function TableApp({ token, label, venueName, venueSlug, menu: ini
           )}
         </section>
       )}
+
+      {voice && <div className="hub-sheet tb-talk"><TalkRow agentId={voice.agentId} language={ar ? "ar" : "en"} words={voice.words} order={talk} /></div>}
 
       <div role="status">
         {payResult && (
@@ -419,14 +462,14 @@ export default function TableApp({ token, label, venueName, venueSlug, menu: ini
                   <span aria-live="polite">{qty[i.id]}</span>
                   <button type="button" className="add" aria-label={t("more", { item: name(i) })} onClick={() => change(i.id, 1)}>+</button>
                 </div>
-                <b>{name(i)}</b>
+                <b>{name(i)}{notes[i.id] && <small className="tb-linenote" dir="auto">{notes[i.id]}</small>}</b>
                 <em>{money(i.priceFils * qty[i.id])}</em>
               </li>
             ))}
           </ul>
           <div className="tb-sum-total"><span>{t("total")}</span><b>{money(total)}</b></div>
           {review && <div role="alert">{error && <p className="tb-error" style={{ marginBlock: "0 12px" }}>{error}</p>}</div>}
-          <button type="button" className="btn primary" disabled={busy} onClick={send}>{busy ? t("sending") : t("send", { count })}</button>
+          <button type="button" className="btn primary" disabled={busy} onClick={() => send()}>{busy ? t("sending") : t("send", { count })}</button>
           <button type="button" className="tb-more" onClick={() => setReview(false)}>{t("addMore")}</button>
         </div>
       </dialog>

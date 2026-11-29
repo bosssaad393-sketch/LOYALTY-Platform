@@ -285,7 +285,17 @@
     "callWaiter": "Call the waiter",
     "askBill": "Ask for the bill",
     "callSent": "We have been told. Someone is on the way.",
-    "callFailed": "That did not go through. Please wave to a member of staff."
+    "callFailed": "That did not go through. Please wave to a member of staff.",
+    "talk": "Talk to {name}",
+    "talkSub": "Our voice assistant. Ask about the menu or a table.",
+    "talkConnecting": "Connecting…",
+    "talkListening": "{name} is listening",
+    "talkSpeaking": "{name} is speaking",
+    "talkEnd": "End",
+    "talkEndLabel": "End the call with {name}",
+    "talkMic": "Allow the microphone to talk to {name}.",
+    "talkFailed": "Could not connect. Please try again, or call us.",
+    "talkOrderSub": "Our voice assistant. Tell her your order and she sends it."
   },
   "book": {
     "title": "Book a table",
