@@ -54,6 +54,12 @@ export const LIMITS = {
   bookPerCaller: (headers: Headers): Limit => ({ bucket: `book:${callerBucket(headers)}`, max: 4, windowSeconds: 30 * 60 }),
   /** All table requests at one venue. */
   bookPerVenue: (venueId: string): Limit => ({ bucket: `book:venue:${venueId}`, max: 120, windowSeconds: 60 * 60 }),
+  /** Rounds sent from one phone at a table: a guest orders a few times in a sitting, not every minute. */
+  orderPerCaller: (tableId: string, headers: Headers): Limit => ({ bucket: `order:${tableId}:${callerBucket(headers)}`, max: 15, windowSeconds: 10 * 60 }),
+  /** All rounds sent from one table's code, whoever sends them: a full table is far below this; a script is not. */
+  orderPerTable: (tableId: string): Limit => ({ bucket: `order:table:${tableId}`, max: 40, windowSeconds: 10 * 60 }),
+  /** Waiter and bill calls from one table's code. A call that is still open is not repeated anyway. */
+  callPerTable: (tableId: string): Limit => ({ bucket: `call:table:${tableId}`, max: 30, windowSeconds: 10 * 60 }),
   /** Feedback from one address, across cards. */
   feedbackPerCaller: (headers: Headers): Limit => ({ bucket: `feedback:${callerBucket(headers)}`, max: 10, windowSeconds: 60 * 60 }),
 } as const;

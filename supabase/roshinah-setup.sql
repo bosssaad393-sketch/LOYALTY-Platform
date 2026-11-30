@@ -1,5 +1,5 @@
 -- Al Roshinah: the whole database in one file.
--- Made by web/scripts/make-roshinah-setup.py, run from the repository root (do not edit by hand): migrations 0001 to 0036 in order, then the two seeds.
+-- Made by web/scripts/make-roshinah-setup.py, run from the repository root (do not edit by hand): migrations 0001 to 0037 in order, then the two seeds.
 -- Run ONCE on Al Roshinah's OWN new, EMPTY Supabase project (SQL editor, or as one migration). Not a second time:
 -- the earliest parts stop with "already exists" on a database that has them.
 -- Checked by web/tests/roshinahSetup.test.ts, which runs this exact file on a real Postgres engine and walks a guest
@@ -2063,6 +2063,27 @@ create table if not exists offer_schedules (
 create index if not exists offer_schedules_venue_idx on offer_schedules(venue_id, created_at);
 -- Server only, like every other table: no policy, so the public key reads nothing.
 alter table offer_schedules enable row level security;
+
+-- ===================================================================================================
+-- 0037_hardening.sql
+-- ===================================================================================================
+-- 0037: two small hardening steps from the database's own security check (2026-12-01).
+--
+-- * stamp_due: gets a fixed search_path, like every other function here, so it always reads this schema's objects.
+-- * rls_auto_enable: on a Supabase project this function belongs to an event trigger that switches row level security
+--   on for new tables. Nobody should call it through the public API, so the public roles lose EXECUTE. The trigger
+--   itself keeps working. Skipped where the function does not exist (a plain Postgres, or a project without it).
+-- Changes no data. Safe to run twice. Run after 0036.
+
+do $$
+begin
+  if exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname = 'stamp_due' and pg_get_function_identity_arguments(p.oid) = 'p_tiers jsonb, p_rewards_given integer') then
+    alter function public.stamp_due(jsonb, integer) set search_path = public;
+  end if;
+  if exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname = 'rls_auto_enable' and p.pronargs = 0) then
+    revoke execute on function public.rls_auto_enable() from public, anon, authenticated;
+  end if;
+end $$;
 
 -- ===================================================================================================
 -- roshinah.sql

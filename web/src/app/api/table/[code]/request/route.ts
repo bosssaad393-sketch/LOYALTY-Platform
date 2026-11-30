@@ -8,6 +8,7 @@ import { REQUEST_KINDS } from "@/lib/table/rules";
 import { getVenue } from "@/lib/supabase";
 import { tableFloorOn } from "@/lib/tableOrders";
 import { notifyStaff } from "@/lib/staffPush";
+import { LIMITS, allowed } from "@/lib/rateLimitDb";
 
 const Input = z.object({ kind: z.enum(REQUEST_KINDS) });
 const limiter = createRateLimiter({ limit: 20, windowMs: 60_000 });
@@ -22,6 +23,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/table/[code
   // A visit-card venue takes calls from the table only when its owner switched that (or ordering) on.
   const venue = await Promise.resolve().then(() => getVenue(table.venueSlug)).catch(() => null);
   if (venue?.card_mode === "visits" && !(await tableFloorOn(venue.id))) return fail("table_unavailable", 404);
+  if (!(await allowed(LIMITS.callPerTable(table.id)))) return fail("too_many", 429);
   // A new call wakes the staff's phones; a second tap on a call that is still open does not.
   if (await addRequest(table, parsed.data.kind)) await notifyStaff(table.venueId);
   return Response.json({ tab: await tableView(table, guestCardFrom(request.headers.get("cookie")), sentOrdersFrom(request.headers.get("cookie"))) });
