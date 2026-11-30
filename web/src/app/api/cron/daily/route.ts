@@ -2,7 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import { runDailyMessages } from "@/lib/autoMessagesDb";
 
 /**
- * The daily job (Vercel Cron, see vercel.json): birthday and "we miss you" notices.
+ * The daily job (Vercel Cron, see vercel.json): birthday and "we miss you" notices, and repeating offers due today.
  * Vercel sends "Authorization: Bearer <CRON_SECRET>". Without a CRON_SECRET the job is off (404), so nobody can
  * trigger it from outside. Running it twice in a day sends nothing twice (message_log is unique per period).
  */

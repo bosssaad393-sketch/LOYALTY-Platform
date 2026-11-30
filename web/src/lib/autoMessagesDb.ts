@@ -5,6 +5,7 @@ import { z } from "zod";
 import { db } from "./supabase";
 import type { Staff } from "./staffAuth";
 import { notifyAppleDevices } from "./apns";
+import { runScheduledOffers } from "./offerSchedulesDb";
 import { DEFAULT_MESSAGES, dueBirthdays, dueWinbacks, liveNotice, type AutoGuest, type AutoKind, type AutoSetting, type DueMessage, bahrainDate } from "./autoMessages";
 
 // Automatic notices (migration 0022). The daily job (api/cron/daily) writes one message_log row per guest who is due,
@@ -72,19 +73,21 @@ async function guestsOf(venueId: string): Promise<AutoGuest[]> {
   });
 }
 
-export type DailyResult = { venues: number; birthday: number; winback: number; gifts: number };
+export type DailyResult = { venues: number; birthday: number; winback: number; gifts: number; offers: number };
 
 /**
  * The daily job: for every active venue, who is due a birthday or a "we miss you" notice today.
  * Safe to run more than once a day: message_log allows one row per guest, kind and period.
  */
 export async function runDailyMessages(now: number = Date.now()): Promise<DailyResult> {
-  const result: DailyResult = { venues: 0, birthday: 0, winback: 0, gifts: 0 };
-  const { data: venues, error } = await db().from("venues").select("id").eq("active", true);
+  const result: DailyResult = { venues: 0, birthday: 0, winback: 0, gifts: 0, offers: 0 };
+  const { data: venues, error } = await db().from("venues").select("id, name").eq("active", true);
   if (error) throw error;
   await purgeOldBookings(now);
-  for (const v of (venues ?? []) as { id: string }[]) {
+  for (const v of (venues ?? []) as { id: string; name: string }[]) {
     result.venues++;
+    // Repeating offers due today (0036).
+    result.offers += await runScheduledOffers({ id: v.id, name: String(v.name ?? "") }, now);
     // This year's birthday gift (0025), once per guest and year, whether or not the greeting below is switched on.
     for (const cardId of await birthdayGifts(v.id, bahrainDate(now))) {
       result.gifts++;

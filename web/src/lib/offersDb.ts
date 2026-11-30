@@ -93,7 +93,10 @@ async function appleRegistrations(cardIds: string[]): Promise<{ card_id: string;
  * - Google: adds a message to each saved card.
  * Returns the offer id and how many guests it was addressed to.
  */
-export async function sendOffer(staff: Staff, input: Omit<OfferInputValue, "segment"> & { segment?: OfferSegment }): Promise<{ id: string; recipients: number }> {
+/** Who sends: a signed-in owner, or the daily job for a repeating offer (id null: nobody pressed send). */
+export type OfferSender = Pick<Staff, "venueId" | "venueName"> & { id: string | null };
+
+export async function sendOffer(staff: OfferSender, input: Omit<OfferInputValue, "segment"> & { segment?: OfferSegment }): Promise<{ id: string; recipients: number }> {
   const { message, audience } = input;
   const segment: OfferSegment = input.segment ?? "all";
   const wantsApple = appliesTo(audience, "apple");
@@ -153,7 +156,7 @@ export async function sendOffer(staff: Staff, input: Omit<OfferInputValue, "segm
     }
   }
 
-  await db().from("audit_log").insert({ venue_id: staff.venueId, actor: staff.id, action: "offer_sent", detail: { offer: row.id, audience, segment, recipients: finalRecipients } });
+  await db().from("audit_log").insert({ venue_id: staff.venueId, actor: staff.id ?? "system", action: "offer_sent", detail: { offer: row.id, audience, segment, recipients: finalRecipients, ...(staff.id ? {} : { repeating: true }) } });
   return { id: row.id, recipients: finalRecipients };
 }
 

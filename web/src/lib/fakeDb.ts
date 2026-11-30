@@ -161,6 +161,7 @@ const store: Record<string, Row[]> = (globalThis as { __fakeDb?: Record<string, 
       })
     : [],
   auto_messages: [],
+  offer_schedules: [],
   message_log: [],
   bookings: [],
   trusted_devices: [],

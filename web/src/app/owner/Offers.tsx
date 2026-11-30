@@ -9,6 +9,7 @@ import type { Audience, Call, Note, Offer, Offers as OffersData, Segment } from 
 import { tx } from "@/lib/uiArabic";
 import { localTemplate } from "./offerTemplatesAr";
 import { useT, type T } from "@/lib/uiLang";
+import RepeatingOffers from "./RepeatingOffers";
 
 const LIMIT = MESSAGE_LIMIT;
 /** The form the owner sees first, and the one "Send an update" on the Overview opens. */
@@ -372,6 +373,7 @@ export default function Offers({ call, isOwner, venue, composeSignal = 0, visitV
             )}
             {isOwner && o.offers.length > 0 && <p className="ow-note">{t("A message can be withdrawn for {n} days after it is sent. It then disappears from iPhone cards; on Android cards it stays until the {n} days end. A notification a guest has already seen cannot be recalled.", { n: WITHDRAW_DAYS })}</p>}
           </section>
+          <RepeatingOffers call={call} isOwner={isOwner} />
         </>
       )}
       {review && o && (
