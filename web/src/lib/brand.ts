@@ -49,6 +49,19 @@ export function brandVoice(env: Env = process.env): { agentId: string; name: str
   return { agentId: id, name: env.BRAND_VOICE_NAME?.trim().slice(0, 30) || "Noura" };
 }
 
+/**
+ * The assistant for one page. BRAND_VOICE_TABLES (table names, comma separated: "1" or "1,O-3") keeps her to those
+ * tables only, for a trial before she is offered to everyone (Saad, 2026-12-01: table 1). With the list set, pages
+ * that belong to no table (the home page, the menu page) do not show her. No list = every page, as before.
+ */
+export function brandVoiceFor(tableLabel: string | null | undefined, env: Env = process.env): { agentId: string; name: string } | null {
+  const voice = brandVoice(env);
+  if (!voice) return null;
+  const only = (env.BRAND_VOICE_TABLES ?? "").split(",").map((x) => x.trim().toLowerCase()).filter(Boolean);
+  if (!only.length) return voice;
+  return tableLabel && only.includes(tableLabel.trim().toLowerCase()) ? voice : null;
+}
+
 /** Rows of the guest page a client can switch off (BRAND_GUEST_HIDE, comma separated). Unknown names are ignored. */
 export const GUEST_ROWS = ["directions", "review", "instagram", "contact", "wifi"] as const;
 export type GuestRow = (typeof GUEST_ROWS)[number];

@@ -5,7 +5,7 @@ import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getTranslations } from "next-intl/server";
 import LanguageSwitch from "@/components/LanguageSwitch";
 import { directionOf } from "@/i18n/locale";
-import { brandLanguages, brandVoice, poweredBy } from "@/lib/brand";
+import { brandLanguages, brandVoiceFor, poweredBy } from "@/lib/brand";
 import TalkRow from "@/components/TalkRow";
 import { getVenue } from "@/lib/supabase";
 import { readMenu } from "@/lib/table/db";
@@ -35,7 +35,7 @@ export default async function MenuPage({ params }: PageProps<"/menu/[venue]">) {
   // A visit venue (a restaurant with a card, no ordering from the phone): its own menu page, in its own look.
   if (venue.card_mode === "visits") {
     // The venue's voice assistant, when it has one: a guest reading the menu can ask her about a dish or a price.
-    const voice = brandVoice();
+    const voice = brandVoiceFor(null);
     const th = voice ? await getTranslations("hub") : null;
     const n = voice ? { name: ar && voice.name === "Noura" ? "نورة" : voice.name } : null;
     return (

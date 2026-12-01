@@ -8,7 +8,7 @@ import TalkRow from "./TalkRow";
 import VenueMark from "@/components/VenueMark";
 import { VisitCardFace } from "@/components/VisitCard";
 import { directionOf } from "@/i18n/locale";
-import { brandLanguages, brandMark, brandVoice, guestHidden, poweredBy } from "@/lib/brand";
+import { brandLanguages, brandMark, brandVoiceFor, guestHidden, poweredBy } from "@/lib/brand";
 import { listBranches } from "@/lib/branchesDb";
 import { getCardView } from "@/lib/cards";
 import { pullSampleCard } from "@/lib/sampleSync";
@@ -106,7 +106,7 @@ export default async function VisitHub({ venue, branchSlug, tableLabel, orderHre
   const hide = guestHidden();
   const rows: ReactNode[] = [];
   // The voice assistant answers in the language the guest is reading the page in.
-  const voice = brandVoice();
+  const voice = brandVoiceFor(tableLabel);
   if (voice) {
     const n = { name: ar && voice.name === "Noura" ? "نورة" : voice.name };
     rows.push(<TalkRow key="talk" agentId={voice.agentId} language={ar ? "ar" : "en"} words={{ title: t("talk", n), sub: t("talkSub"), connecting: t("talkConnecting"), listening: t("talkListening", n), speaking: t("talkSpeaking", n), end: t("talkEnd"), endLabel: t("talkEndLabel", n), mic: t("talkMic", n), failed: t("talkFailed") }} table={callsToken && tableLabel ? { token: callsToken, label: tableLabel } : undefined} />);
