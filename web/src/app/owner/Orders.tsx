@@ -66,6 +66,11 @@ export default function Orders({ call }: { call: Call }) {
   return (
     <>
       <PageHead eyebrow={t("Tables and menu")} title={t("Orders")}>{t("What the tables are ordering now, what sells most, and how long a round waits before it is served.")}</PageHead>
+      {/* The orders log for the venue's records and audits: every round in the period, cancelled ones and their reasons included. */}
+      <div className="ow-actions ow-above">
+        <a className="ow-btn" href={`/api/owner/orders/export?range=${range}`} download>{t("Download the orders log (CSV)")}</a>
+        <a className="ow-btn" href="/api/owner/orders/export?range=365d" download>{t("Download the last 12 months")}</a>
+      </div>
 
       <fieldset className="ow-seg oo-seg">
         <legend className="ow-sr">{t("Period")}</legend>

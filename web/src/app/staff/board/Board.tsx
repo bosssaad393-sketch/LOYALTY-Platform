@@ -76,7 +76,8 @@ export default function Board({ venue }: { venue: string }) {
     const t = setTimeout(() => setNotice(null), 5000);
     return () => clearTimeout(t);
   }, [notice]);
-  const [alerts, setAlerts] = useState(false);
+  // Alerts are always on and cannot be switched off (Saad, 2026-12-01). The first touch anywhere lets the browser play sound.
+  const [sound, setSound] = useState(false);
   const audio = useRef<AudioContext | null>(null);
   const seen = useRef<Set<string> | null>(null);
 
@@ -108,24 +109,28 @@ export default function Board({ venue }: { venue: string }) {
     if (!seen.current) { seen.current = new Set(items.map(([id]) => id)); return; }
     const fresh = items.filter(([id]) => !seen.current!.has(id));
     for (const [id] of fresh) seen.current.add(id);
-    if (!fresh.length || !alerts) return;
+    if (!fresh.length) return;
     if (audio.current) chime(audio.current);
     navigator.vibrate?.([200, 100, 200]);
     if (document.hidden && "Notification" in window && Notification.permission === "granted") {
       new Notification(fresh.map(([, text]) => text).join(" · "), { tag: "orbyn-board" });
     }
-  }, [data, alerts]);
+  }, [data]);
 
-  async function turnOnAlerts() {
-    const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (Ctx) {
+  useEffect(() => {
+    const wake = () => {
+      const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!Ctx) return;
+      const first = !audio.current;
       audio.current ??= new Ctx();
-      await audio.current.resume().catch(() => {});
-      chime(audio.current);
-    }
-    if ("Notification" in window && Notification.permission === "default") await Notification.requestPermission().catch(() => {});
-    setAlerts(true);
-  }
+      void audio.current.resume().then(() => { if (first && audio.current) chime(audio.current); setSound(true); }).catch(() => {});
+      if (first && "Notification" in window && Notification.permission === "default") void Notification.requestPermission().catch(() => {});
+    };
+    window.addEventListener("pointerdown", wake);
+    window.addEventListener("keydown", wake);
+    return () => { window.removeEventListener("pointerdown", wake); window.removeEventListener("keydown", wake); };
+  }, []);
+
 
   async function act(path: string, body: unknown): Promise<boolean> {
     setError(null);
@@ -180,7 +185,7 @@ export default function Board({ venue }: { venue: string }) {
           <h1 className="bd-title">Tables</h1>
         </div>
         <div className="bd-headlinks">
-          <button type="button" className={`bd-alerts${alerts ? " on" : ""}`} aria-pressed={alerts} onClick={() => (alerts ? setAlerts(false) : void turnOnAlerts())}>{alerts ? "Alerts on" : "Turn on alerts"}</button>
+          <span className={`bd-alerts${sound ? " on" : ""}`} role="status">{sound ? "Alerts on" : "Touch the screen once for sound"}</span>
           <a className="bd-link" href="/staff/till">Till screen</a>
           <a className="bd-link" href="/staff">Guest cards</a>
         </div>

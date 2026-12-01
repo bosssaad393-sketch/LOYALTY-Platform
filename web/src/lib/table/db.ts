@@ -6,7 +6,8 @@ import { tapOnFor } from "../tap/client";
 import { payingNow, recentCardPayments, tabMoney } from "../tap/payments";
 import { payState } from "../tap/rules";
 import { redeemByGuest } from "../ledgerDb";
-import { awardTabPoints, cardNames, linkCard, pointsFor, rewardFor, venueRate } from "./points";
+import { cardNames, linkCard, pointsFor, rewardFor, venueRate } from "./points";
+import { rewardPaidTab } from "./visitOnPay";
 import {
   linesTotal, ORDER_STAFF_COLUMNS, orderPatch, priceCart, REWARD_KIND, salesReport, staffTable, tabCanClose, waitTable,
   type Cart, type MenuRow, type OrderAction, type OrderStatus, type RequestKind,
@@ -340,7 +341,8 @@ export async function closeTabCash(venueId: string, tabId: string, staffId: stri
   const { paidFils } = await tabMoney(venueId, tabId);
   const closed = must(await db().from("tabs").update({ status: "paid", paid_method: paidFils > 0 ? "mixed" : method, closed_at: now, closed_by: staffId }).eq("id", tabId).eq("venue_id", venueId).eq("status", "open").select("id")) as unknown[];
   if (!closed.length) return "not_found";
-  await awardTabPoints(venueId, tabId);
+  // Points for a points venue; at a visit-card venue the paid bill counts the guest's visit by itself.
+  await rewardPaidTab(venueId, tabId, staffId);
   return "ok";
 }
 

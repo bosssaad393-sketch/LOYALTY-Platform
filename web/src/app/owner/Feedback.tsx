@@ -5,7 +5,7 @@ import { Loading, LoadError, PageHead, useGet } from "./ui";
 import type { Call } from "./types";
 import { useT } from "@/lib/uiLang";
 
-type Item = { id: string; rating: number; message: string; firstName: string | null; createdAt: string };
+type Item = { id: string; rating: number; message: string; firstName: string | null; createdAt: string; table?: string | null };
 type View = { count: number; average: number | null; low: number; items: Item[] };
 type GReview = { author: string; authorUrl: string | null; rating: number; text: string; when: string };
 type GView =
@@ -105,7 +105,7 @@ function MemberFeedback({ call }: { call: Call }) {
                   <li key={i.id} className="ow-item">
                     <span className="ow-item-main">
                       <b dir="auto">{i.message || t("No message, rating only.")}</b>
-                      <small>{i.firstName ?? t("A member")} · {ago(i.createdAt, t)}</small>
+                      <small>{i.firstName ?? t("A guest")}{i.table ? ` · ${t("Table {label}", { label: i.table })}` : ""} · {ago(i.createdAt, t)}</small>
                     </span>
                     <span className="ow-item-side"><Stars rating={i.rating} /></span>
                   </li>

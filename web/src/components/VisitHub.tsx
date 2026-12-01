@@ -36,6 +36,7 @@ const IC = {
   wifi: "M2.5 9.5a14 14 0 0 1 19 0M5.5 13a9.5 9.5 0 0 1 13 0M8.6 16.4a5 5 0 0 1 6.8 0M12 19.6h.01",
   book: "M7 3v3M17 3v3M4.5 9.5h15M6 5h12a1.5 1.5 0 0 1 1.5 1.5v12A1.5 1.5 0 0 1 18 20H6a1.5 1.5 0 0 1-1.5-1.5v-12A1.5 1.5 0 0 1 6 5zM9 14l2 2 4-4",
   call: "M6.6 3.5h2.3a1 1 0 0 1 1 .8l.7 3.2a1 1 0 0 1-.5 1.1l-1.6.9a11.5 11.5 0 0 0 5.5 5.5l.9-1.6a1 1 0 0 1 1.1-.5l3.2.7a1 1 0 0 1 .8 1v2.3a2 2 0 0 1-2.2 2A16.5 16.5 0 0 1 4.6 5.7a2 2 0 0 1 2-2.2z",
+  note: "M5 5h14a1.5 1.5 0 0 1 1.5 1.5v8A1.5 1.5 0 0 1 19 16h-6.5L8 19.5V16H5a1.5 1.5 0 0 1-1.5-1.5v-8A1.5 1.5 0 0 1 5 5zM8 9.5h8M8 12.5h5",
   insta: "M7 3h10a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4zm5 5.2a3.8 3.8 0 1 0 0 7.6 3.8 3.8 0 0 0 0-7.6zM17.3 6.7h.01",
 };
 
@@ -66,7 +67,7 @@ const shortDate = (iso: string, ar: boolean) =>
 // Runs before the first paint: a guest who has already seen the opening in this visit to the site gets the page at once.
 const OPENING = `try{var s=sessionStorage,d=document.documentElement;if(s.getItem("hubSeen"))d.setAttribute("data-hub-seen","");else{s.setItem("hubSeen","1");setTimeout(function(){d.setAttribute("data-hub-seen","")},3200)}}catch(e){}`;
 
-export default async function VisitHub({ venue, branchSlug, tableLabel, orderHref, callsToken, bill }: { /** The table's open tab, when it has one: a link to everything ordered so far and its total. */ bill?: { href: string; totalFils: number; /** Every dish on the open bill, cancelled rounds left out. */ lines?: { nameEn: string; nameAr: string | null; qty: number }[] }; venue: Venue; branchSlug?: string; /** Opened from a table's QR code: the table is named at the top. */ tableLabel?: string; /** The table's code, when the venue lets guests call the waiter from the table (0031). */ callsToken?: string; /** The table's own ordering page, when the venue lets guests order from the table (0030). */ orderHref?: string }) {
+export default async function VisitHub({ venue, branchSlug, tableLabel, orderHref, callsToken, bill, tableToken }: { /** The table's own code, when opened from a table: feedback then says which table it came from. */ tableToken?: string; /** The table's open tab, when it has one: a link to everything ordered so far and its total. */ bill?: { href: string; totalFils: number; /** Every dish on the open bill, cancelled rounds left out. */ lines?: { nameEn: string; nameAr: string | null; qty: number }[] }; venue: Venue; branchSlug?: string; /** Opened from a table's QR code: the table is named at the top. */ tableLabel?: string; /** The table's code, when the venue lets guests call the waiter from the table (0031). */ callsToken?: string; /** The table's own ordering page, when the venue lets guests order from the table (0030). */ orderHref?: string }) {
   const locale = await getLocale();
   const ar = locale === "ar";
   const t = await getTranslations("hub");
@@ -112,6 +113,8 @@ export default async function VisitHub({ venue, branchSlug, tableLabel, orderHre
   }
   if (canBook) rows.push(<Row key="book" href={`/book/${encodeURIComponent(venue.slug)}`} icon={IC.book} title={t("book")} sub={t("bookSub")} />);
   if (here?.mapsUrl && !hide.includes("directions")) rows.push(<Row key="map" href={here.mapsUrl} external icon={IC.pin} title={t("directions")} sub={here.address ?? (own.length > 1 ? here.name : null)} />);
+  // A private note to the manager, before the public review (Saad, 2026-12-01).
+  rows.push(<Row key="feedback" href={`/feedback/${encodeURIComponent(venue.slug)}${tableToken ? `?t=${encodeURIComponent(tableToken)}` : ""}`} icon={IC.note} title={t("feedback")} sub={t("feedbackSub")} />);
   if (review && !hide.includes("review")) rows.push(<Row key="review" href={review} external icon={IC.star} title={t("review")} sub={t("reviewSub")} />);
   if (wifi.name && !hide.includes("wifi")) {
     rows.push(

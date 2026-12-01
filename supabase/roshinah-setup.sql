@@ -1,5 +1,5 @@
 -- Al Roshinah: the whole database in one file.
--- Made by web/scripts/make-roshinah-setup.py, run from the repository root (do not edit by hand): migrations 0001 to 0039 in order, then the two seeds.
+-- Made by web/scripts/make-roshinah-setup.py, run from the repository root (do not edit by hand): migrations 0001 to 0040 in order, then the two seeds.
 -- Run ONCE on Al Roshinah's OWN new, EMPTY Supabase project (SQL editor, or as one migration). Not a second time:
 -- the earliest parts stop with "already exists" on a database that has them.
 -- Checked by web/tests/roshinahSetup.test.ts, which runs this exact file on a real Postgres engine and walks a guest
@@ -2109,6 +2109,19 @@ alter table tabs add constraint tabs_paid_method_check check (paid_method in ('c
 -- Safe to run twice. Run after 0038, on the client's OWN database, after a backup.
 
 alter table orders add column if not exists cancel_reason text check (cancel_reason is null or length(cancel_reason) between 1 and 200);
+
+-- ===================================================================================================
+-- 0040_feedback_from_tables.sql
+-- ===================================================================================================
+-- 0040: any guest at a table can send the manager a private rating and a note, not only card holders.
+--
+-- * feedback.card_id may be empty: a guest without a card.
+-- * feedback.table_label: the table the note was sent from, as printed on its card ("7", "O-12"), when known.
+-- Feedback stays private: it is shown only in the owner's dashboard, never to other guests.
+-- Safe to run twice. Run after 0039, on the client's OWN database, after a backup.
+
+alter table feedback alter column card_id drop not null;
+alter table feedback add column if not exists table_label text check (table_label is null or length(table_label) <= 20);
 
 -- ===================================================================================================
 -- roshinah.sql

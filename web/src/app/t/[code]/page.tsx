@@ -58,7 +58,7 @@ export default async function TablePage({ params, searchParams }: PageProps<"/t/
       const calls = ordering || (await tableCallsOn(venue.id));
       const bill = ordering ? await tableView(table, cardId, sentOrders).catch(() => null) : null;
       const open = bill && bill.rounds.some((r) => r.status !== "cancelled");
-      return <NextIntlClientProvider><VisitHub venue={venue} tableLabel={table.label} callsToken={calls ? token : undefined} orderHref={ordering ? `/t/${encodeURIComponent(token)}?view=menu` : undefined} bill={open ? { href: `/t/${encodeURIComponent(token)}?view=bill#tb-rounds`, totalFils: bill.totalFils, lines: bill.rounds.filter((r) => r.status !== "cancelled").flatMap((r) => r.lines.map((l) => ({ nameEn: l.nameEn, nameAr: l.nameAr, qty: l.qty }))) } : undefined} /></NextIntlClientProvider>;
+      return <NextIntlClientProvider><VisitHub venue={venue} tableLabel={table.label} tableToken={token} callsToken={calls ? token : undefined} orderHref={ordering ? `/t/${encodeURIComponent(token)}?view=menu` : undefined} bill={open ? { href: `/t/${encodeURIComponent(token)}?view=bill#tb-rounds`, totalFils: bill.totalFils, lines: bill.rounds.filter((r) => r.status !== "cancelled").flatMap((r) => r.lines.map((l) => ({ nameEn: l.nameEn, nameAr: l.nameAr, qty: l.qty }))) } : undefined} /></NextIntlClientProvider>;
     }
   }
 

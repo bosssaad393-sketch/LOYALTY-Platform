@@ -48,6 +48,8 @@ export const LIMITS = {
   loginPerCaller: (headers: Headers): Limit => ({ bucket: `login:${callerBucket(headers)}`, max: 20, windowSeconds: 15 * 60 }),
   /** Feedback from one loyalty card: a guest rates a visit, not every minute. */
   feedbackPerCard: (cardId: string): Limit => ({ bucket: `feedback:${cardId}`, max: 3, windowSeconds: 24 * 60 * 60 }),
+  /** Notes from guests without a card, for the whole venue: enough for a full house, too few to bury the owner's list. */
+  feedbackPerVenue: (venueId: string): Limit => ({ bucket: `feedback-open:${venueId}`, max: 120, windowSeconds: 60 * 60 }),
   /** Card lookups by one signed-in till person (typed codes and scans). */
   cardLookupPerStaff: (staffId: string): Limit => ({ bucket: `lookup:${staffId}`, max: 240, windowSeconds: 10 * 60 }),
   /** Table requests from one address: a person books a table or two, not a list. */

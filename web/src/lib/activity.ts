@@ -25,6 +25,8 @@ export const ACTIVITY_TEXT: Record<string, string> = {
   tills_switch: "Switched the trusted tills rule on or off",
   pin_locked: "Sign-in was paused after too many wrong PINs",
   guests_exported: "Downloaded the guest list",
+  orders_exported: "Downloaded the orders log",
+  tab_visit_failed: "A paid bill could not count the guest's visit",
   guest_erased: "Erased a guest",
   auto_message_changed: "Changed an automatic message",
   links_changed: "Changed the venue's links",
@@ -68,6 +70,7 @@ export function activityView(row: ActivityRow, staffNames: Map<string, string>, 
   const table = where ? [where, PAID[String(d.method)] ?? null, typeof d.total === "string" ? d.total : null, took, CALL[String(d.kind)] ?? null, why].filter(Boolean).join(" · ") : null;
   const extra = table ?? (row.action === "visit" && Number(d.vouchers_issued) > 0 ? "A gift was unlocked"
     : row.action === "guests_exported" ? `${Number(d.rows) || 0} guests`
+    : row.action === "orders_exported" ? `${Number(d.rows) || 0} orders`
     : typeof d.name === "string" ? d.name
     : typeof d.title === "string" ? d.title : null);
   return {

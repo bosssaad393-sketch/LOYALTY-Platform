@@ -6,7 +6,7 @@ import { useTranslations } from "next-intl";
 type State = { kind: "idle" | "busy" | "done" } | { kind: "bad"; text: string };
 
 /** Members only (the page shows it only to a phone that remembers this venue's card; the route checks again). */
-export default function FeedbackForm({ venue, reviewUrl = null }: { venue: string; reviewUrl?: string | null }) {
+export default function FeedbackForm({ venue, reviewUrl = null, table }: { venue: string; reviewUrl?: string | null; /** The table's code, when sent from a table's page. */ table?: string }) {
   const t = useTranslations("door");
   const [rating, setRating] = useState(0);
   const [message, setMessage] = useState("");
@@ -17,7 +17,7 @@ export default function FeedbackForm({ venue, reviewUrl = null }: { venue: strin
     if (!rating) return setState({ kind: "bad", text: t("fbPick") });
     setState({ kind: "busy" });
     try {
-      const r = await fetch("/api/feedback", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ venue, rating, message }) });
+      const r = await fetch("/api/feedback", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ venue, rating, message, ...(table ? { table } : {}) }) });
       if (r.ok) return setState({ kind: "done" });
       setState({ kind: "bad", text: r.status === 429 ? t("fbLimit") : r.status === 403 ? t("fbMembers") : t("fbError") });
     } catch {

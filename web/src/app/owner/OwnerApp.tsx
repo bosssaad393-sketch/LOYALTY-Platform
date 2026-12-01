@@ -38,7 +38,7 @@ const TABS: { id: Tab; label: string; ownerOnly?: boolean; pointsOnly?: boolean;
   { id: "orders", label: tx("Orders"), pointsOnly: true },
   { id: "bookings", label: tx("Bookings"), visitOnly: true },
   { id: "guests", label: tx("Profiles") },
-  { id: "feedback", label: tx("Feedback"), notVisit: true },
+  { id: "feedback", label: tx("Feedback") },
   { id: "rules", label: tx("Rules") },
   { id: "offers", label: tx("Offers") },
   { id: "branches", label: tx("Branches"), visitOnly: true },
@@ -179,7 +179,7 @@ function OwnerScreen({ initialMe, initialTab = "overview", brand, sample = null,
               {current === "service" && !stampVenue && <Service call={call} menuOnly={visitVenue} isOwner={isOwner} />}
               {current === "orders" && !stampVenue && <Orders call={call} />}
               {current === "guests" && <Guests call={call} isOwner={isOwner} visitVenue={visitVenue} />}
-              {current === "feedback" && !visitVenue && <Feedback call={call} stampVenue={stampVenue} />}
+              {current === "feedback" && <Feedback call={call} stampVenue={stampVenue} />}
               {current === "rules" && <Rules call={call} isOwner={isOwner} visitVenue={visitVenue} />}
               {current === "offers" && <Offers call={call} isOwner={isOwner} venue={venue} composeSignal={compose} visitVenue={visitVenue} />}
               {current === "assistant" && isOwner && !stampVenue && <Assistant call={call} />}
