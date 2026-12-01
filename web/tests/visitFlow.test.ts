@@ -64,12 +64,18 @@ beforeAll(async () => {
 });
 
 describe("a guest joins", () => {
-  const form = { venue: "roshinah", name: "Maryam Test", mobile: "+973 3600 0001", email: "maryam@example.test", birthday: "07/03", terms: true, news: true, branch: "sanad" };
+  const form = { venue: "roshinah", name: "Maryam Test", mobile: "+973 3600 0001", email: "maryam@example.test", birthday: "07/03", birthYear: "1994", terms: true, news: true, branch: "sanad" };
 
   it("needs the fields this venue asks for, and a real date when a birthday is given", async () => {
     expect((await (await join(post({ ...form, email: "" }))).json()).code).toBe("email_required");
     expect((await (await join(post({ ...form, mobile: "" }))).json()).code).toBe("contact_required");
     expect((await (await join(post({ ...form, birthday: "31/02" }))).json()).code).toBe("bad_birthday");
+    // The year of birth must be given here; a year that cannot be right, or 29 February in a year without one, is refused.
+    expect((await (await join(post({ ...form, birthYear: "" }))).json()).code).toBe("birthyear_required");
+    expect((await (await join(post({ ...form, birthYear: undefined }))).json()).code).toBe("birthyear_required");
+    expect((await (await join(post({ ...form, birthYear: "1800" }))).json()).code).toBe("bad_birthday");
+    expect((await (await join(post({ ...form, birthday: "29/02", birthYear: "1995" }))).json()).code).toBe("bad_birthday");
+    expect(await db().from("members").select("id").then((r) => (r.data ?? []).filter((m) => (m as { email?: string }).email === form.email))).toHaveLength(0);
     expect((await join(post({ ...form, terms: false }))).status).toBe(400);
   });
 
@@ -81,10 +87,14 @@ describe("a guest joins", () => {
     code = card!.code as string;
     qr = qrMessage("roshinah", code, cardId);
     expect(card!.joined_branch).toBe(SANAD);
-    const { data: member } = await db().from("members").select("birth_day, birth_month, email").eq("id", card!.member_id).single();
-    expect(member).toMatchObject({ birth_day: 7, birth_month: 3, email: "maryam@example.test" });
+    const { data: member } = await db().from("members").select("birth_day, birth_month, birth_year, email").eq("id", card!.member_id).single();
+    expect(member).toMatchObject({ birth_day: 7, birth_month: 3, birth_year: 1994, email: "maryam@example.test" });
     const noBirthday = await join(post({ ...form, mobile: "+973 3600 0002", email: "b@example.test", birthday: "" }));
     expect(noBirthday.status).toBe(200);
+    // No day and month: the year alone is still kept.
+    const { data: yearOnly } = await db().from("members").select("birth_day, birth_year").eq("email", "b@example.test").single();
+    expect(yearOnly).toMatchObject({ birth_year: 1994 });
+    expect(yearOnly!.birth_day ?? null).toBeNull();
   });
 
   it("cannot join twice with the same mobile or email", async () => {

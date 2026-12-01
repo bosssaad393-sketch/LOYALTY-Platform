@@ -12,7 +12,7 @@ import type { Call, Note } from "./types";
 type Rec = {
   cardId: string; code: string; name: string; stage: GuestStage; tags: string[];
   visits: number; points: number; lastVisit: string | null; joined: string; joinedAt: string | null;
-  birthday: { day: number; month: number } | null; offers: boolean; wallet: "apple" | "google" | null;
+  birthday: { day: number; month: number } | null; birthYear?: number | null; offers: boolean; wallet: "apple" | "google" | null;
   everyDays: number | null; giftsReady: number; giftsUsed: number; spentFils: number; bills: number;
   usualPlace: string | null; usualWeekday: number | null; favourite: string | null;
   notesReady: boolean; events: GuestEvent[];
@@ -63,6 +63,7 @@ export default function GuestRecord({ call, cardId, visitVenue, onChanged }: { c
     ...(rec.bills > 0 ? [[t("Spent"), t("{money} over {n} bills", { money: filsMoney(rec.spentFils), n: n(rec.bills) })] as [string, string], [t("Average bill"), filsMoney(Math.round(rec.spentFils / rec.bills))] as [string, string]] : []),
     ...(rec.favourite ? [[t("Orders most"), rec.favourite] as [string, string]] : []),
     [t("Birthday"), rec.birthday ? birthday(rec.birthday) : t("Not given")],
+    ...(rec.birthYear ? [[t("Year of birth"), String(rec.birthYear)] as [string, string]] : []),
     [t("Offers on their card"), rec.offers ? t("Agreed") : t("Did not agree")],
     [t("Card saved in"), rec.wallet === "apple" ? "Apple Wallet" : rec.wallet === "google" ? "Google Wallet" : t("Not saved to a wallet")],
   ];

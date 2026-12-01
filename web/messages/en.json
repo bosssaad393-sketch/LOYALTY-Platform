@@ -25,7 +25,10 @@
     "day": "Day",
     "month": "Month",
     "birthdayHint": "For a birthday greeting on your card. Day and month are enough.",
-    "birthdayHalf": "Choose both the day and the month, or leave both empty."
+    "birthdayHalf": "Choose both the day and the month, or leave both empty.",
+    "birthYear": "Year of birth",
+    "year": "Year",
+    "birthdayHintYear": "The year is needed. Add the day and month for a birthday greeting on your card."
   },
   "joinErrors": {
     "incomplete": "Please fill in your name and mobile number, and accept the terms.",
@@ -38,7 +41,8 @@
     "already_member": "You already have a card here. Open it from your Wallet or saved link, or ask staff to show it again.",
     "too_many": "Too many sign-ups from here. Please wait a few minutes and try again.",
     "email_required": "Please add your email address.",
-    "bad_birthday": "That date of birth doesn't look right."
+    "bad_birthday": "That date of birth doesn't look right.",
+    "birthyear_required": "Please choose your year of birth."
   },
   "table": {
     "money": "BHD {amount}",

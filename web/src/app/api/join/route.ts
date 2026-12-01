@@ -2,7 +2,7 @@ import { z } from "zod";
 import { getVenue } from "@/lib/supabase";
 import { cardByInvite, createCard, hasCardAt } from "@/lib/cards";
 import { allowed, LIMITS } from "@/lib/rateLimitDb";
-import { joinFields, parseBirthday } from "@/lib/joinFields";
+import { joinFields, parseBirthday, parseBirthYear } from "@/lib/joinFields";
 import { listBranches } from "@/lib/branchesDb";
 import { fullMobile } from "@/lib/dialCodes";
 
@@ -18,6 +18,8 @@ const JoinInput = z
     news: z.boolean().default(false),
     // Optional: "YYYY-MM-DD", "DD/MM" or "DD/MM/YYYY". Only kept by venues that ask for it.
     birthday: z.string().trim().max(10).optional().default(""),
+    // The year of birth, for venues that ask for it ("birthyear" in join_fields): there it must be given.
+    birthYear: z.union([z.string().trim().max(4), z.number().int()]).optional(),
     // The branch whose QR the guest scanned (its slug), for the owner's numbers. Unknown = ignored.
     branch: z.string().regex(/^[a-z0-9-]{1,40}$/).optional(),
     // The invite code of the member whose link the guest opened (bring a friend). Unknown = ignored.
@@ -29,7 +31,7 @@ export async function POST(request: Request) {
   if (!parsed.success) {
     return Response.json({ code: "incomplete", error: "Please fill in your name and mobile number, and accept the terms." }, { status: 400 });
   }
-  const { venue: slug, name, mobile, dial, email, news, birthday, branch, invite } = parsed.data;
+  const { venue: slug, name, mobile, dial, email, news, birthday, birthYear, branch, invite } = parsed.data;
 
   if (!mobile && !email) {
     return Response.json({ code: "contact_required", error: "Please add your mobile number." }, { status: 400 });
@@ -57,8 +59,15 @@ export async function POST(request: Request) {
     const strict = Array.isArray(venue.join_fields) && venue.join_fields.length > 0;
     if (strict && fields.includes("mobile") && !mobile) return Response.json({ code: "contact_required", error: "Please add your mobile number." }, { status: 400 });
     if (strict && fields.includes("email") && !email) return Response.json({ code: "email_required", error: "Please add your email address." }, { status: 400 });
-    const born = fields.includes("birthday") ? parseBirthday(birthday) : null;
-    if (born === "bad") return Response.json({ code: "bad_birthday", error: "That date of birth doesn't look right." }, { status: 400 });
+    const badDate = () => Response.json({ code: "bad_birthday", error: "That date of birth doesn't look right." }, { status: 400 });
+    // A venue that asks for the year of birth needs it from every guest; the day and month stay optional.
+    const year = fields.includes("birthyear") ? parseBirthYear(birthYear) : null;
+    if (year === "bad") return badDate();
+    if (fields.includes("birthyear") && year === null) return Response.json({ code: "birthyear_required", error: "Please choose your year of birth." }, { status: 400 });
+    // With a year, the day and month are read as a full date: 29 February in a year without one, or a day still to come, is refused.
+    const dayMonth = fields.includes("birthday") ? parseBirthday(birthday) : null;
+    const born = dayMonth && dayMonth !== "bad" && year !== null && dayMonth.year === null ? parseBirthday(`${dayMonth.day}/${dayMonth.month}/${year}`) : dayMonth;
+    if (born === "bad") return badDate();
     const branchId = branch ? (await listBranches(venue.id)).find((b) => b.slug === branch && b.kind === "branch")?.id ?? null : null;
     const mail = email ? email.toLowerCase() : undefined;
     // One card per guest per venue, so points never split over two cards. Same answer for mobile or email: it does not
@@ -67,7 +76,7 @@ export async function POST(request: Request) {
       return Response.json({ code: "already_member", error: "You already have a card here. Open it from your Wallet or saved link, or ask staff to show it again." }, { status: 409 });
     }
     const invitedBy = invite ? await cardByInvite(venue.id, invite) : null;
-    const card = await createCard(venue, { name, phone, email: mail, news, birthday: born, branchId, invitedBy });
+    const card = await createCard(venue, { name, phone, email: mail, news, birthday: born, birthYear: year, branchId, invitedBy });
     return Response.json({ cardId: card.id });
   } catch (err) {
     console.error("join failed", err);

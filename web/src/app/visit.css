@@ -62,6 +62,8 @@
 .jb > legend { padding: 0; margin-block-end: 6px; }
 .jb-opt { color: var(--dim); font-weight: 400; }
 .jb-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr); gap: 10px; }
+.jb-row.jb-3 { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1.15fr); gap: 8px; }
+.jb-row.jb-1 { grid-template-columns: minmax(0, 1fr); }
 .jb-cell { position: relative; display: block; }
 .jb-cell select.in { width: 100%; padding-inline-end: 34px; cursor: pointer; }
 .jb-cell::after { content: ""; position: absolute; inset-inline-end: 15px; top: 50%; width: 8px; height: 8px; border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted); transform: translateY(-70%) rotate(45deg); pointer-events: none; }

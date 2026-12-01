@@ -782,6 +782,7 @@ export const AR: Record<string, string> = {
   "Saved. It goes out with the next daily run.": "تم الحفظ. ستُرسل مع الدفعة اليومية القادمة.",
   "Saved. This message is off.": "تم الحفظ. هذه الرسالة متوقفة.",
   "Birthday": "عيد الميلاد",
+  "Year of birth": "سنة الميلاد",
   "We miss you": "اشتقنا لك",
   "On the guest's birthday, for guests who gave their date of birth when joining.": "في يوم ميلاد الضيف، للضيوف الذين أدخلوا تاريخ ميلادهم عند الانضمام.",
   "When a guest has not visited for the number of days below. One message per quiet spell.": "عندما لا يزورنا الضيف لعدد الأيام أدناه. رسالة واحدة لكل فترة غياب.",

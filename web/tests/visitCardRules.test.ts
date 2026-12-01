@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { PGlite } from "@electric-sql/pglite";
-import { joinFields, parseBirthday } from "@/lib/joinFields";
+import { joinFields, parseBirthday, parseBirthYear } from "@/lib/joinFields";
 import { passVoucher, redeemableHere, sortVouchers, voucherState, type CardVoucher } from "@/lib/vouchers";
 import { DEFAULT_MESSAGES, bahrainDate, dueBirthdays, dueWinbacks, liveNotice, type AutoGuest } from "@/lib/autoMessages";
 import { MAX_PASS_LOCATIONS, passLocations, toBranch, workingBranch, type Branch } from "@/lib/branches";
@@ -14,6 +14,17 @@ describe("join fields and birthday", () => {
     expect(joinFields(null)).toEqual(["mobile"]);
     expect(joinFields([])).toEqual(["mobile"]);
     expect(joinFields(["birthday", "EMAIL", "mobile", "passport"])).toEqual(["mobile", "email", "birthday"]);
+    expect(joinFields(["birthyear", "mobile"])).toEqual(["mobile", "birthyear"]);
+  });
+
+  it("reads a year of birth from the last hundred years only", () => {
+    const now = new Date("2026-12-01T10:00:00Z");
+    expect(parseBirthYear("", now)).toBeNull();
+    expect(parseBirthYear(undefined, now)).toBeNull();
+    expect(parseBirthYear("1994", now)).toBe(1994);
+    expect(parseBirthYear(2026, now)).toBe(2026);
+    expect(parseBirthYear(1926, now)).toBe(1926);
+    for (const bad of ["1925", "2027", "94", "19940", "abcd", "19.4"]) expect(parseBirthYear(bad, now)).toBe("bad");
   });
 
   it("reads a birthday in the three shapes, and leaves it out when empty", () => {
@@ -153,7 +164,7 @@ describe("Al Roshinah seed (supabase/seeds/roshinah.sql)", () => {
     await db.exec(seed);
     await db.exec(seed);
     const q = async <T>(sql: string) => (await db.query<T>(sql)).rows;
-    expect(await q("select card_mode, join_fields from venues where slug = 'roshinah'")).toEqual([{ card_mode: "visits", join_fields: ["mobile", "email", "birthday"] }]);
+    expect(await q("select card_mode, join_fields from venues where slug = 'roshinah'")).toEqual([{ card_mode: "visits", join_fields: ["mobile", "email", "birthday", "birthyear"] }]);
     expect(await q("select slug, kind, active from branches order by sort")).toEqual([
       { slug: "sanad", kind: "branch", active: true }, { slug: "zallaq", kind: "branch", active: false }, { slug: "asmak", kind: "partner", active: true },
     ]);

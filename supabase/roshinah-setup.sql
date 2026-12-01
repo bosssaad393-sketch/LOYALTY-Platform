@@ -2096,7 +2096,7 @@ end $$;
 insert into venues (slug, name, brand, points_per_bhd, reward_goal, reward_text, card_mode, join_fields)
 values ('roshinah', 'Al Roshinah',
         '{"background":"#013220","label":"#C9A96E","text":"#FAF8F3"}'::jsonb,
-        2, 500, 'Gifts chosen by Al Roshinah', 'visits', array['mobile','email','birthday'])
+        2, 500, 'Gifts chosen by Al Roshinah', 'visits', array['mobile','email','birthday','birthyear'])
 on conflict (slug) do update set name = excluded.name, brand = excluded.brand, card_mode = excluded.card_mode, join_fields = excluded.join_fields;
 
 -- Branches. Zallaq is switched off until it goes live; Asmak Al Roshinah is a partner counter (redeems vouchers only).

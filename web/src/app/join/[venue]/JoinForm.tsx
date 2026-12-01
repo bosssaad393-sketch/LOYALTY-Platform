@@ -1,18 +1,20 @@
 "use client";
 
 import { useState, type CSSProperties } from "react";
-import type { JoinField } from "@/lib/joinFields";
+import { BIRTH_YEAR_SPAN, type JoinField } from "@/lib/joinFields";
 import { birthdayValue, daysIn } from "@/lib/joinBirthday";
 import VenueMark from "@/components/VenueMark";
 import { DEFAULT_DIAL, DIAL_CODES } from "@/lib/dialCodes";
 
 // Guests join with name + mobile by default (Saad, 2026-11-22). A venue may also ask for email and a date of birth
-// (venues.join_fields, migration 0022); a venue that sets nothing gets exactly the old form.
-type FieldName = "name" | "mobile" | "email" | "birthday" | "terms";
+// (venues.join_fields, migration 0022); a venue that sets nothing gets exactly the old form. A venue may also require
+// the year of birth ("birthyear", Saad 2026-12-01): the day and month next to it stay optional.
+type FieldName = "name" | "mobile" | "email" | "birthday" | "birthyear" | "terms";
 /** Which fields an answer from the server is about, so they can be marked and the first one focused. */
 export function fieldsFor(code: string | undefined, form: { name: string; mobile: string; email: string; terms: boolean }): FieldName[] {
   if (code === "bad_email" || code === "email_required") return ["email"];
   if (code === "bad_birthday") return ["birthday"];
+  if (code === "birthyear_required") return ["birthyear"];
   if (code === "bad_mobile") return ["mobile"];
   if (code === "contact_required") return ["mobile"];
   if (code === "incomplete") return [...(form.name.trim() ? [] : ["name" as const]), ...(form.terms ? [] : ["terms" as const])];
@@ -31,11 +33,15 @@ export default function JoinForm({ venue, venueName, fields = ["mobile"], branch
   const locale = useLocale();
   const [day, setDay] = useState("");
   const [month, setMonth] = useState("");
+  const [year, setYear] = useState("");
   // The country of the mobile number: Bahrain first, the guest changes it when their number is from elsewhere.
   const [iso, setIso] = useState(DEFAULT_DIAL.iso);
   const dial = DIAL_CODES.find((c) => c.iso === iso) ?? DEFAULT_DIAL;
   const askEmail = fields.includes("email");
   const askBirthday = fields.includes("birthday");
+  const askYear = fields.includes("birthyear");
+  // Newest first, starting this year: the server refuses anything outside the same hundred years.
+  const thisYear = new Date().getFullYear();
   const errors = useTranslations("joinErrors");
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -57,6 +63,12 @@ export default function JoinForm({ venue, venueName, fields = ["mobile"], branch
       (el.elements.namedItem(day ? "bmonth" : "bday") as HTMLElement | null)?.focus();
       return;
     }
+    if (askYear && !year) {
+      setError(errors("birthyear_required"));
+      setBad(["birthyear"]);
+      (el.elements.namedItem("byear") as HTMLElement | null)?.focus();
+      return;
+    }
     setBusy(true);
     setError("");
     setBad([]);
@@ -70,6 +82,7 @@ export default function JoinForm({ venue, venueName, fields = ["mobile"], branch
         dial: dial.code,
         ...(askEmail ? { email: form.get("email") } : {}),
         ...(askBirthday ? { birthday } : {}),
+        ...(askYear ? { birthYear: year } : {}),
         ...(branch ? { branch } : {}),
         ...(invite ? { invite } : {}),
         terms: form.get("terms") === "on",
@@ -86,7 +99,7 @@ export default function JoinForm({ venue, venueName, fields = ["mobile"], branch
     // Mark the fields the answer is about and put the cursor in the first one, so the guest fixes it in one tap.
     const marked = fieldsFor(body.code, { name: String(form.get("name") ?? ""), mobile: String(form.get("mobile") ?? ""), email: String(form.get("email") ?? ""), terms: form.get("terms") === "on" });
     setBad(marked);
-    const focus = marked[0] === "birthday" ? "bday" : marked[0];
+    const focus = marked[0] === "birthday" ? "bday" : marked[0] === "birthyear" ? "byear" : marked[0];
     if (focus) (el.elements.namedItem(focus) as HTMLElement | null)?.focus();
   }
 
@@ -126,11 +139,11 @@ export default function JoinForm({ venue, venueName, fields = ["mobile"], branch
           <input className="in" name="email" type="email" dir="ltr" inputMode="email" autoComplete="email" autoCapitalize="off" spellCheck={false} placeholder={t("emailPlaceholder")} required maxLength={120} onChange={() => clear("email")} {...mark("email")} />
         </label>
       )}
-      {askBirthday && (
+      {(askBirthday || askYear) && (
         <fieldset className="field jb">
-          <legend className="lbl">{t("birthday")} <span className="jb-opt">{t("optional")}</span></legend>
-          <div className="jb-row">
-            <label className="jb-cell">
+          <legend className="lbl">{askBirthday ? t("birthday") : t("birthYear")}{!askYear && <> <span className="jb-opt">{t("optional")}</span></>}</legend>
+          <div className={`jb-row${askBirthday && askYear ? " jb-3" : askYear ? " jb-1" : ""}`}>
+            {askBirthday && <><label className="jb-cell">
               <span className="sr-only">{t("day")}</span>
               <select className="in" name="bday" autoComplete="bday-day" value={day} onChange={(e) => { setDay(e.target.value); clear("birthday"); }} {...mark("birthday")}>
                 <option value="">{t("day")}</option>
@@ -143,9 +156,18 @@ export default function JoinForm({ venue, venueName, fields = ["mobile"], branch
                 <option value="">{t("month")}</option>
                 {MONTHS.map((m) => <option key={m} value={m}>{monthName(m, locale)}</option>)}
               </select>
-            </label>
+            </label></>}
+            {askYear && (
+              <label className="jb-cell">
+                <span className="sr-only">{t("year")}</span>
+                <select className="in" name="byear" autoComplete="bday-year" required value={year} onChange={(e) => { setYear(e.target.value); clear("birthyear"); clear("birthday"); }} {...mark("birthyear")}>
+                  <option value="">{t("year")}</option>
+                  {Array.from({ length: BIRTH_YEAR_SPAN + 1 }, (_, i) => <option key={i} value={thisYear - i}>{thisYear - i}</option>)}
+                </select>
+              </label>
+            )}
           </div>
-          <span className="jb-hint">{t("birthdayHint")}</span>
+          {askBirthday && <span className="jb-hint">{askYear ? t("birthdayHintYear") : t("birthdayHint")}</span>}
         </fieldset>
       )}
       <label className="check">

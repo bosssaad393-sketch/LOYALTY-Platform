@@ -9,7 +9,7 @@ export type CardView = { card: Card; venue: Venue; memberName: string; stamps?: 
 /** Creates a member and their card at a venue. Retries if the 4-digit code is already taken. */
 export async function createCard(
   venue: Venue,
-  input: { name: string; phone?: string; email?: string; news: boolean; birthday?: { day: number; month: number; year: number | null } | null; branchId?: string | null; /** 0027: the card whose invite link this guest joined with. */ invitedBy?: string | null },
+  input: { name: string; phone?: string; email?: string; news: boolean; birthday?: { day: number; month: number; year: number | null } | null; /** The year of birth alone, when the guest gave no day and month. */ birthYear?: number | null; branchId?: string | null; /** 0027: the card whose invite link this guest joined with. */ invitedBy?: string | null },
 ): Promise<Card> {
   const { data: member, error: mErr } = await db()
     .from("members")
@@ -19,7 +19,7 @@ export async function createCard(
       email: input.email || null,
       consent_terms: new Date().toISOString(),
       consent_news: input.news,
-      ...(input.birthday ? { birth_day: input.birthday.day, birth_month: input.birthday.month, birth_year: input.birthday.year } : {}),
+      ...(input.birthday ? { birth_day: input.birthday.day, birth_month: input.birthday.month, birth_year: input.birthday.year ?? input.birthYear ?? null } : input.birthYear ? { birth_year: input.birthYear } : {}),
     })
     .select("id")
     .single();

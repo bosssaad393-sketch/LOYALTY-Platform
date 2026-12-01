@@ -17,6 +17,8 @@ export type GuestRecord = {
   visits: number; points: number; lastVisit: string | null; joined: string; joinedAt: string | null;
   /** Day and month only: a venue greets a birthday, it does not need the year. */
   birthday: { day: number; month: number } | null;
+  /** Given when joining at a venue that asks for it ("birthyear" in join_fields). */
+  birthYear: number | null;
   /** Agreed to news and offers on their card. */
   offers: boolean;
   wallet: "apple" | "google" | null;
@@ -33,11 +35,11 @@ export type GuestRecord = {
 /** Everything about one guest of this venue, or null when the card is not this venue's. Contact details stay out. */
 export async function guestRecord(venueId: string, cardId: string): Promise<GuestRecord | null> {
   let got = await db().from("cards")
-    .select("id, code, points, visits, last_visit, created_at, joined_branch, wallet_platform, tags, members(name, deleted_at, consent_news, birth_day, birth_month)")
+    .select("id, code, points, visits, last_visit, created_at, joined_branch, wallet_platform, tags, members(name, deleted_at, consent_news, birth_day, birth_month, birth_year)")
     .eq("id", cardId).eq("venue_id", venueId).maybeSingle();
   if (missing(got.error)) {
     got = await db().from("cards")
-      .select("id, code, points, visits, last_visit, created_at, joined_branch, wallet_platform, members(name, deleted_at, consent_news, birth_day, birth_month)")
+      .select("id, code, points, visits, last_visit, created_at, joined_branch, wallet_platform, members(name, deleted_at, consent_news, birth_day, birth_month, birth_year)")
       .eq("id", cardId).eq("venue_id", venueId).maybeSingle();
   }
   if (got.error) throw got.error;
@@ -91,6 +93,7 @@ export async function guestRecord(venueId: string, cardId: string): Promise<Gues
     stage: guestStage({ visits, lastVisit, joined }),
     visits, points: Number(card.points) || 0, lastVisit, joined, joinedAt: place(card.joined_branch),
     birthday: day >= 1 && month >= 1 ? { day, month } : null,
+    birthYear: Number(member.birth_year) >= 1900 ? Number(member.birth_year) : null,
     offers: member.consent_news === true,
     wallet: card.wallet_platform === "apple" || card.wallet_platform === "google" ? card.wallet_platform : null,
     everyDays: daysBetweenVisits(visitTimes),

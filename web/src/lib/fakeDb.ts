@@ -130,7 +130,7 @@ const store: Record<string, Row[]> = (globalThis as { __fakeDb?: Record<string, 
       reward_text: "A dessert on the house",
       instagram_url: VISITS ? process.env.SAMPLE_INSTAGRAM_URL ?? null : "https://www.instagram.com/calabos04",
       card_mode: VISITS ? "visits" : null,
-      join_fields: VISITS ? ["mobile", "email", "birthday"] : null,
+      join_fields: VISITS ? ["mobile", "email", "birthday", "birthyear"] : null,
       visit_gap_minutes: 180,
       visit_cap_per_staff: 250,
       // Sample: table requests are switched on for a visit-card sample, so the page and the owner's list can be seen.
