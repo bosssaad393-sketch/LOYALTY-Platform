@@ -1,0 +1,98 @@
+/**
+ * The till screen's view of GET /api/staff/board: every table as a tile, in floor order, with its state at a glance.
+ * Pure functions only (no fetch, no React), so tests/tillScreen.test.ts can check them.
+ */
+
+export type BoardLine = { name: string; qty: number; note: string | null };
+export type BoardOrder = { id: string; table: string; status: "new" | "accepted" | "ready"; source: string; at: string; acceptedAt: string | null; readyMinutes: number | null; lines: BoardLine[] };
+export type BoardCall = { id: string; table: string; kind: string; at: string; reward?: string; guest?: string | null };
+export type BoardTab = { id: string; table: string; openedAt: string; totalFils: number; paidFils: number; balanceFils: number; paying: boolean; pointsTo: string | null; canClose: boolean; lines?: { name: string; qty: number; priceFils: number }[] };
+export type BoardCardPaid = { id: string; table: string; amountFils: number; method: string | null; at: string; closed: boolean };
+export type BoardServed = { id: string; table: string; at: string; lines: BoardLine[] };
+export type BoardTable = { id: string; label: string };
+export type BoardData = {
+  now: string;
+  tables: BoardTable[];
+  calls: BoardCall[];
+  orders: BoardOrder[];
+  tabs: BoardTab[];
+  cardPaid: BoardCardPaid[];
+  guestCancelled?: { id: string; table: string; at: string; lines: { name: string; qty: number }[] }[];
+  /** Rounds already served on open tabs (added for the till; older servers leave it out). */
+  served?: BoardServed[];
+};
+
+/** A label starting with "O-" is an outside table (Al Roshinah: "O-1".."O-30"). */
+export const isOutside = (label: string) => /^o-/i.test(label.trim());
+
+/** 1, 2, 10 (not 1, 10, 2); then letters. Same order for "O-2" and "O-10". */
+const byLabel = (a: string, b: string) => a.localeCompare(b, "en", { numeric: true, sensitivity: "base" });
+
+/** Inside tables first, then outside, each in numeric order. */
+export function sortTables<T extends { label: string }>(tables: readonly T[]): T[] {
+  return [...tables].sort((a, b) => Number(isOutside(a.label)) - Number(isOutside(b.label)) || byLabel(a.label, b.label));
+}
+
+export type TableGroup<T> = { key: "inside" | "outside" | "all"; tables: T[] };
+
+/**
+ * Inside and Outside when the venue has "O-" tables; otherwise one group ("all") with every table, so a venue that names
+ * its tables differently never sees an empty or wrong heading. Empty groups are left out.
+ */
+export function groupTables<T extends { label: string }>(tables: readonly T[]): TableGroup<T>[] {
+  const sorted = sortTables(tables);
+  const outside = sorted.filter((t) => isOutside(t.label));
+  if (outside.length === 0) return sorted.length ? [{ key: "all", tables: sorted }] : [];
+  const inside = sorted.filter((t) => !isOutside(t.label));
+  return [...(inside.length ? [{ key: "inside" as const, tables: inside }] : []), { key: "outside" as const, tables: outside }];
+}
+
+/**
+ * The loudest thing on the table wins: a round not served yet, then an open bill, then free. The till has no accept or
+ * ready step (owner's choice, 2026-12-01): a round is new until it is served or cancelled.
+ */
+export type TileState = "new" | "open" | "free";
+
+export type Tile = {
+  id: string;
+  label: string;
+  state: TileState;
+  /** Rounds sent and not served yet (any of new, accepted, ready: older rounds may still carry those steps). */
+  newRounds: number;
+  /** Open calls on the table, oldest first (waiter, bill, coal, cash, reward). */
+  calls: string[];
+  /** The open tab's total, or null when nothing is open. */
+  totalFils: number | null;
+  /** Something staff should do now: a round to serve or a call. */
+  attention: boolean;
+};
+
+export function tileFor(table: BoardTable, data: Pick<BoardData, "orders" | "calls" | "tabs">): Tile {
+  const newRounds = data.orders.filter((o) => o.table === table.label).length;
+  const calls = data.calls.filter((c) => c.table === table.label).map((c) => c.kind);
+  const tab = data.tabs.find((t) => t.table === table.label);
+  const state: TileState = newRounds > 0 ? "new" : tab ? "open" : "free";
+  return { id: table.id, label: table.label, state, newRounds, calls, totalFils: tab ? tab.totalFils : null, attention: newRounds > 0 || calls.length > 0 };
+}
+
+export type TillFilter = "all" | "attention" | "open";
+
+export const matchesFilter = (tile: Tile, filter: TillFilter) =>
+  filter === "all" ? true : filter === "attention" ? tile.attention : tile.totalFils !== null;
+
+export function filterCounts(tiles: readonly Tile[]): Record<TillFilter, number> {
+  return { all: tiles.length, attention: tiles.filter((t) => t.attention).length, open: tiles.filter((t) => t.totalFils !== null).length };
+}
+
+/** Every alert the till rings for, by id (same set as the board): calls, new rounds, card payments, rounds a guest took back. */
+export function alertIds(data: BoardData): string[] {
+  return [
+    ...data.calls.map((c) => c.id),
+    ...data.orders.filter((o) => o.status === "new").map((o) => o.id),
+    ...(data.cardPaid ?? []).map((p) => p.id),
+    ...(data.guestCancelled ?? []).map((c) => `x:${c.id}`),
+  ];
+}
+
+/** The ids in `now` that were not in `seen`. */
+export const freshIds = (seen: ReadonlySet<string>, now: readonly string[]) => now.filter((id) => !seen.has(id));

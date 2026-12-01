@@ -26,7 +26,7 @@ type Guest = {
   verified?: boolean;
 };
 /** Where this phone works, remembered between shifts (visit venues with several places). */
-const BRANCH_KEY = "orbyn-staff-branch";
+export const BRANCH_KEY = "orbyn-staff-branch";
 const readSaved = () => { try { return localStorage.getItem(BRANCH_KEY); } catch { return null; } };
 const save = (id: string | null) => { try { if (id) localStorage.setItem(BRANCH_KEY, id); else localStorage.removeItem(BRANCH_KEY); } catch { /* private mode */ } };
 
@@ -257,6 +257,7 @@ function StaffScreen({ initialMe, brand, stampVenue = false, visitVenue = false,
         )}
         <div className="st-actions">
           {(tableBoard ?? (!stampVenue && !visitVenue)) && <a className="chip" href="/staff/board">{t("Table board")}</a>}
+          {(tableBoard ?? (!stampVenue && !visitVenue)) && <a className="chip" href="/staff/till">{t("Till screen")}</a>}
           <LangToggle />
           <button className="chip" type="button" onClick={lock}>{t("Lock")}</button>
         </div>

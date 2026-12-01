@@ -181,6 +181,7 @@ export default function Board({ venue }: { venue: string }) {
         </div>
         <div className="bd-headlinks">
           <button type="button" className={`bd-alerts${alerts ? " on" : ""}`} aria-pressed={alerts} onClick={() => (alerts ? setAlerts(false) : void turnOnAlerts())}>{alerts ? "Alerts on" : "Turn on alerts"}</button>
+          <a className="bd-link" href="/staff/till">Till screen</a>
           <a className="bd-link" href="/staff">Guest cards</a>
         </div>
       </header>

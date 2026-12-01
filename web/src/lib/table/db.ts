@@ -250,6 +250,10 @@ export async function readBoard(venueId: string) {
     guestCancelled: orders
       .filter((o) => o.status === "cancelled" && takenAt.has(o.id))
       .map((o) => ({ id: o.id, table: label(o.table_id), at: takenAt.get(o.id)!, lines: lines.filter((l) => l.order_id === o.id).map((l) => ({ name: l.name_en, qty: l.qty })) })),
+    // Rounds already served on open tabs, so the till screen can show a table's whole evening. The board does not read it.
+    served: orders
+      .filter((o) => o.status === "served")
+      .map((o) => ({ id: o.id, table: label(o.table_id), at: o.created_at, lines: lines.filter((l) => l.order_id === o.id).map((l) => ({ name: l.name_en, qty: l.qty, note: l.note })) })),
     tabs: tabs.map((t) => {
       const own = orders.filter((o) => o.tab_id === t.id);
       const m = money.get(t.id);
