@@ -4,7 +4,7 @@ import { useState } from "react";
 import { filsMoney } from "@/lib/format";
 import type { GuestEvent, GuestStage } from "@/lib/guestCrm";
 import { tx } from "@/lib/uiArabic";
-import { useT } from "@/lib/uiLang";
+import { useT, type T } from "@/lib/uiLang";
 import { ago, n } from "./format";
 import { Loading, LoadError, Msg, useGet } from "./ui";
 import type { Call, Note } from "./types";
@@ -21,6 +21,13 @@ type Rec = {
 export const STAGE_LABEL: Record<GuestStage, string> = {
   new: tx("New"), regular: tx("Regular"), active: tx("Active"), quiet: tx("Gone quiet"), waiting: tx("Not visited yet"),
 };
+
+/** "BHD 19.100 over 1 bill" / "BHD 42.300 over 3 bills": what a guest spent, with the right plural. */
+export function spentText(t: T, fils: number, bills: number): string {
+  return bills === 1
+    ? t("{money} over 1 bill", { money: filsMoney(fils) })
+    : t("{money} over {n} bills", { money: filsMoney(fils), n: n(bills) });
+}
 
 /**
  * One guest, everything in one place: where they stand, the facts, the team's labels and notes, and the story of
@@ -60,7 +67,7 @@ export default function GuestRecord({ call, cardId, visitVenue, onChanged }: { c
     ...(visitVenue ? [[t("Gifts"), t("{ready} waiting · {used} used", { ready: n(rec.giftsReady), used: n(rec.giftsUsed) })] as [string, string]] : [[t("Balance"), n(rec.points)] as [string, string]]),
     ...(rec.usualPlace ? [[t("Usually at"), rec.usualPlace] as [string, string]] : []),
     ...(rec.usualWeekday !== null ? [[t("Usually comes on"), weekday(rec.usualWeekday)] as [string, string]] : []),
-    ...(rec.bills > 0 ? [[t("Spent"), t("{money} over {n} bills", { money: filsMoney(rec.spentFils), n: n(rec.bills) })] as [string, string], [t("Average bill"), filsMoney(Math.round(rec.spentFils / rec.bills))] as [string, string]] : []),
+    ...(rec.bills > 0 ? [[t("Spent"), spentText(t, rec.spentFils, rec.bills)] as [string, string], [t("Average bill"), filsMoney(Math.round(rec.spentFils / rec.bills))] as [string, string]] : []),
     ...(rec.favourite ? [[t("Orders most"), rec.favourite] as [string, string]] : []),
     [t("Birthday"), rec.birthday ? birthday(rec.birthday) : t("Not given")],
     ...(rec.birthYear ? [[t("Year of birth"), String(rec.birthYear)] as [string, string]] : []),

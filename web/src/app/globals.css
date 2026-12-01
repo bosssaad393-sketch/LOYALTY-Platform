@@ -771,6 +771,9 @@ textarea.ow-terms { min-height: 240px; font-size: var(--fs-md); line-height: 1.6
 .pf-facts dd { margin: 2px 0 0; color: var(--text); overflow-wrap: anywhere; }
 .pf-facts .pf-wide { grid-column: 1 / -1; }
 .pf-acts { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 16px; border-top: 1px solid var(--line); }
+.pf-more { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; margin-top: 20px; }
+.pf-more .ow-note { margin: 0; font-variant-numeric: tabular-nums; }
+.pf-erase { display: flex; margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--line); }
 @media (max-width: 640px) {
   .gr-filter { flex-wrap: nowrap; overflow-x: auto; margin-inline: -20px; padding-inline: 20px; scrollbar-width: none; }
   .gr-filter .ow-pill { flex: none; white-space: nowrap; }

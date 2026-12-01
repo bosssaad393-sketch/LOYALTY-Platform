@@ -3,11 +3,10 @@
 import { useState } from "react";
 import QrSvg from "@/components/QrSvg";
 import GuestOrders from "./GuestOrders";
-import GuestRecord, { STAGE_LABEL } from "./GuestRecord";
+import GuestRecord, { STAGE_LABEL, spentText } from "./GuestRecord";
 import GuestInsights from "./GuestInsights";
 import { GUEST_STAGES, type GuestStage } from "@/lib/guestCrm";
 import { PROFILE_SORTS, sortProfiles, type ProfileSort } from "@/lib/guestProfiles";
-import { filsMoney } from "@/lib/format";
 import { tx } from "@/lib/uiArabic";
 import { ago, n } from "./format";
 import { Confirm, Loading, LoadError, Msg, PageHead, Sheet, useDebounced, useGet } from "./ui";
@@ -15,6 +14,8 @@ import type { Call, Guest, Note } from "./types";
 import { useT } from "@/lib/uiLang";
 
 const SORT_LABEL: Record<ProfileSort, string> = { recent: tx("Last seen first"), visits: tx("Most visits first"), spent: tx("Biggest spenders first") };
+/** Profiles shown at first and added by each "Show more": 140 guests on one page made it about 31,000 px tall. */
+export const PROFILE_PAGE = 24;
 
 /**
  * Profiles: every guest as a small profile (visits, how often they come, their usual day, what they order most and
@@ -40,6 +41,11 @@ export default function Guests({ call, isOwner, visitVenue = false }: { call: Ca
   const anyBills = everyone.some((g) => (g.bills ?? 0) > 0);
   const weekday = (d: number) => new Date(Date.UTC(2023, 0, 1 + d)).toLocaleDateString(`${t.locale}-u-nu-latn`, { weekday: "long", timeZone: "UTC" });
   const count = (s: GuestStage) => everyone.filter((g) => g.stage === s).length;
+  // Paging: a new search, filter or sort starts again at the first PROFILE_PAGE profiles.
+  const view = `${dq}\u0000${stage}\u0000${sort}`;
+  const [page, setPage] = useState({ view, size: PROFILE_PAGE });
+  const size = page.view === view ? page.size : PROFILE_PAGE;
+  const shown = guests.slice(0, size);
 
   async function erase() {
     if (!target) return;
@@ -48,6 +54,8 @@ export default function Guests({ call, isOwner, visitVenue = false }: { call: Ca
     setBusy(false);
     const name = target.name;
     setTarget(null);
+    // Delete sits in the opened profile: close it so the result shows on the list.
+    setOpened(null);
     if (r.ok) { setNote({ kind: "ok", text: t("{name} was erased.", { name }) }); list.reload(); }
     else if (r.status !== 401) setNote({ kind: "bad", text: r.error });
   }
@@ -89,8 +97,9 @@ export default function Guests({ call, isOwner, visitVenue = false }: { call: Ca
           {guests.length === 0 ? (
             <p className="ow-note ow-panel">{dq || stage !== "all" ? t("No guest matches.") : t("No guests yet.")}</p>
           ) : (
+            <>
             <ul className="pf-list">
-              {guests.map((g) => (
+              {shown.map((g) => (
                 <li key={g.cardId} className="pf">
                   <div className="pf-head">
                     <button type="button" className="gr-open pf-name" onClick={() => setOpened(g)} aria-label={t("Open the record of {name}", { name: g.name })}>{g.name}</button>
@@ -98,13 +107,14 @@ export default function Guests({ call, isOwner, visitVenue = false }: { call: Ca
                     {(g.tags ?? []).map((x) => <span key={x} className="gr-label" dir="auto">{x}</span>)}
                     <span className="pf-code">{t("Code {code}", { code: g.code })}</span>
                   </div>
+                  {/* List cards leave out what is not known yet; the full record (GuestRecord) still says so. */}
                   <dl className="pf-facts">
                     <div><dt>{t("Visits")}</dt><dd>{n(g.visits)}</dd></div>
-                    <div><dt>{t("Comes about every")}</dt><dd>{g.everyDays == null ? t("Not known yet") : t("{n} days", { n: n(g.everyDays) })}</dd></div>
                     <div><dt>{t("Last visit")}</dt><dd>{ago(g.lastVisit, t)}</dd></div>
-                    <div><dt>{t("Usually comes on")}</dt><dd>{g.usualWeekday == null ? t("Not known yet") : weekday(g.usualWeekday)}</dd></div>
-                    <div className="pf-wide"><dt>{t("Orders most")}</dt><dd dir="auto">{g.favourite ?? t("Not known yet")}</dd></div>
-                    {(g.bills ?? 0) > 0 && <div><dt>{t("Spent")}</dt><dd>{t("{money} over {n} bills", { money: filsMoney(g.spentFils ?? 0), n: n(g.bills ?? 0) })}</dd></div>}
+                    {g.everyDays != null && <div><dt>{t("Comes about every")}</dt><dd>{t("{n} days", { n: n(g.everyDays) })}</dd></div>}
+                    {g.usualWeekday != null && <div><dt>{t("Usually comes on")}</dt><dd>{weekday(g.usualWeekday)}</dd></div>}
+                    {g.favourite && <div className="pf-wide"><dt>{t("Orders most")}</dt><dd dir="auto">{g.favourite}</dd></div>}
+                    {(g.bills ?? 0) > 0 && <div><dt>{t("Spent")}</dt><dd>{spentText(t, g.spentFils ?? 0, g.bills ?? 0)}</dd></div>}
                     {!visitVenue && <div><dt>{t("Balance")}</dt><dd>{n(g.points)}</dd></div>}
                   </dl>
                   <div className="pf-acts">
@@ -112,17 +122,30 @@ export default function Guests({ call, isOwner, visitVenue = false }: { call: Ca
                     <button type="button" className="ow-btn small" onClick={() => setShowing(g)} aria-label={t("Show the card of {name}", { name: g.name })}>{t("Show card")}</button>
                     <button type="button" className="ow-btn small" onClick={() => setOrdering(g)} aria-label={t("Orders of {name}", { name: g.name })}>{t("Orders")}</button>
                     {visitVenue && <button type="button" className="ow-btn small" onClick={() => setGifting(g)} aria-label={t("Gifts of {name}", { name: g.name })}>{t("Gifts")}</button>}
-                    {isOwner && <button type="button" className="ow-btn small" onClick={() => { setNote(null); setTarget(g); }} aria-label={t("Delete {name}", { name: g.name })}>{t("Delete")}</button>}
                   </div>
                 </li>
               ))}
             </ul>
+            {guests.length > PROFILE_PAGE && (
+              <div className="pf-more">
+                <p className="ow-note" aria-live="polite">{t("Showing {n} of {total}", { n: n(shown.length), total: n(guests.length) })}</p>
+                {shown.length < guests.length && (
+                  <button type="button" className="ow-btn" onClick={() => setPage({ view, size: size + PROFILE_PAGE })}>{t("Show more")}</button>
+                )}
+              </div>
+            )}
+            </>
           )}
         </section>
       )}
       {opened && (
         <Sheet eyebrow={t("Code {code}", { code: opened.code })} title={opened.name} onClose={() => setOpened(null)}>
           <GuestRecord call={call} cardId={opened.cardId} visitVenue={visitVenue} onChanged={list.reload} />
+          {isOwner && (
+            <div className="pf-erase">
+              <button type="button" className="ow-btn danger small" onClick={() => { setNote(null); setTarget(opened); }}>{t("Delete {name}", { name: opened.name })}</button>
+            </div>
+          )}
         </Sheet>
       )}
       {showing && (
