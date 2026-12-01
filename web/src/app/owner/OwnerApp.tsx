@@ -35,7 +35,7 @@ const TABS: { id: Tab; label: string; ownerOnly?: boolean; pointsOnly?: boolean;
   { id: "overview", label: tx("Overview") },
   { id: "service", label: tx("Tables and menu"), pointsOnly: true },
   { id: "bookings", label: tx("Bookings"), visitOnly: true },
-  { id: "guests", label: tx("Guests") },
+  { id: "guests", label: tx("Profiles") },
   { id: "feedback", label: tx("Feedback") },
   { id: "rules", label: tx("Rules") },
   { id: "offers", label: tx("Offers") },

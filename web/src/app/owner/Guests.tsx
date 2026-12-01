@@ -4,13 +4,22 @@ import { useState } from "react";
 import QrSvg from "@/components/QrSvg";
 import GuestOrders from "./GuestOrders";
 import GuestRecord, { STAGE_LABEL } from "./GuestRecord";
+import GuestInsights from "./GuestInsights";
 import { GUEST_STAGES, type GuestStage } from "@/lib/guestCrm";
+import { PROFILE_SORTS, sortProfiles, type ProfileSort } from "@/lib/guestProfiles";
+import { filsMoney } from "@/lib/format";
+import { tx } from "@/lib/uiArabic";
 import { ago, n } from "./format";
 import { Confirm, Loading, LoadError, Msg, PageHead, Sheet, useDebounced, useGet } from "./ui";
 import type { Call, Guest, Note } from "./types";
 import { useT } from "@/lib/uiLang";
 
-/** visitVenue: a visit-card venue (0022) has no points, so the balance column goes and the delete text names visits and gifts. */
+const SORT_LABEL: Record<ProfileSort, string> = { recent: tx("Last seen first"), visits: tx("Most visits first"), spent: tx("Biggest spenders first") };
+
+/**
+ * Profiles: every guest as a small profile (visits, how often they come, their usual day, what they order most and
+ * what they spent), with the full record one tap away. The figures for all guests together sit above the list.
+ * visitVenue: a visit-card venue (0022) has no points, so the balance column goes and the delete text names visits and gifts. */
 export default function Guests({ call, isOwner, visitVenue = false }: { call: Call; isOwner: boolean; visitVenue?: boolean }) {
   const [q, setQ] = useState("");
   const dq = useDebounced(q.trim(), 250);
@@ -21,12 +30,15 @@ export default function Guests({ call, isOwner, visitVenue = false }: { call: Ca
   const [ordering, setOrdering] = useState<Guest | null>(null);
   const [opened, setOpened] = useState<Guest | null>(null);
   const [stage, setStage] = useState<GuestStage | "all">("all");
+  const [sort, setSort] = useState<ProfileSort>("recent");
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<Note | null>(null);
   const t = useT();
 
   const everyone = list.data?.guests ?? [];
-  const guests = stage === "all" ? everyone : everyone.filter((g) => g.stage === stage);
+  const guests = sortProfiles(stage === "all" ? everyone : everyone.filter((g) => g.stage === stage), sort);
+  const anyBills = everyone.some((g) => (g.bills ?? 0) > 0);
+  const weekday = (d: number) => new Date(Date.UTC(2023, 0, 1 + d)).toLocaleDateString(`${t.locale}-u-nu-latn`, { weekday: "long", timeZone: "UTC" });
   const count = (s: GuestStage) => everyone.filter((g) => g.stage === s).length;
 
   async function erase() {
@@ -42,7 +54,8 @@ export default function Guests({ call, isOwner, visitVenue = false }: { call: Ca
 
   return (
     <>
-      <PageHead eyebrow={t("Members")} title={t("Guests")}>{t("{n} shown. Phone numbers and emails stay hidden here; export them only when you need to.", { n: n(guests.length) })}</PageHead>
+      <PageHead eyebrow={t("Members")} title={t("Profiles")}>{t("{n} shown. Phone numbers and emails stay hidden here; export them only when you need to.", { n: n(guests.length) })}</PageHead>
+      <GuestInsights call={call} visitVenue={visitVenue} />
       <div className="ow-bar-row">
         <form className="ow-search" role="search" onSubmit={(e) => e.preventDefault()}>
           <label>
@@ -50,6 +63,12 @@ export default function Guests({ call, isOwner, visitVenue = false }: { call: Ca
             <input className="ow-in" type="search" placeholder={t("Search by name, code or label")} value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off" />
           </label>
         </form>
+        <label className="pf-sort">
+          <span className="ow-sr">{t("Sort by")}</span>
+          <select className="ow-in ow-select" value={sort} onChange={(e) => setSort(e.target.value as ProfileSort)}>
+            {PROFILE_SORTS.filter((x) => x !== "spent" || anyBills).map((x) => <option key={x} value={x}>{t(SORT_LABEL[x])}</option>)}
+          </select>
+        </label>
         {isOwner && (
           <a className="ow-btn" href="/api/owner/export" download>{t("Export CSV")}</a>
         )}
@@ -66,39 +85,38 @@ export default function Guests({ call, isOwner, visitVenue = false }: { call: Ca
       {list.error && <LoadError text={list.error} onRetry={list.reload} />}
       {!list.data && !list.error && <Loading />}
       {list.data && (
-        <section className="ow-panel ow-flush" aria-label={t("Guests")}>
+        <section aria-label={t("Profiles")}>
           {guests.length === 0 ? (
-            <p className="ow-note ow-pad">{dq || stage !== "all" ? t("No guest matches.") : t("No guests yet.")}</p>
+            <p className="ow-note ow-panel">{dq || stage !== "all" ? t("No guest matches.") : t("No guests yet.")}</p>
           ) : (
-            <table className="ow-table">
-              <thead>
-                <tr>
-                  <th scope="col">{t("Guest")}</th>
-                  <th scope="col" className="ow-c-code">{t("Code")}</th>
-                  <th scope="col" className="ow-c-visits">{t("Visits")}</th>
-                  <th scope="col" className="ow-c-last">{t("Last visit")}</th>
-                  {!visitVenue && <th scope="col" className="ow-c-pts">{t("Balance")}</th>}
-                  <th scope="col" className="ow-c-act"><span className="ow-sr">{t("Actions")}</span></th>
-                </tr>
-              </thead>
-              <tbody>
-                {guests.map((g) => (
-                  <tr key={g.cardId}>
-                    <th scope="row" className="ow-c-name"><button type="button" className="gr-open" onClick={() => setOpened(g)} aria-label={t("Open the record of {name}", { name: g.name })}>{g.name}</button>{g.stage && g.stage !== "active" && <span className={`ow-tag gr-stage${g.stage === "quiet" || g.stage === "waiting" ? " quiet" : ""}`}>{t(STAGE_LABEL[g.stage])}</span>}{(g.tags ?? []).map((x) => <span key={x} className="gr-label" dir="auto">{x}</span>)}<small className="ow-c-meta">{t("Code {code} · visits: {n} · last visit {when}", { code: g.code, n: n(g.visits), when: ago(g.lastVisit, t) })}</small></th>
-                    <td className="ow-c-code">{g.code}</td>
-                    <td className="ow-c-visits">{n(g.visits)}</td>
-                    <td className="ow-c-last">{ago(g.lastVisit, t)}</td>
-                    {!visitVenue && <td className="ow-c-pts">{n(g.points)}</td>}
-                    <td className="ow-c-act">
-                      <button type="button" className="ow-btn small" onClick={() => setShowing(g)} aria-label={t("Show the card of {name}", { name: g.name })}>{t("Show card")}</button>
-                      <button type="button" className="ow-btn small" onClick={() => setOrdering(g)} aria-label={t("Orders of {name}", { name: g.name })}>{t("Orders")}</button>
-                      {visitVenue && <button type="button" className="ow-btn small" onClick={() => setGifting(g)} aria-label={t("Gifts of {name}", { name: g.name })}>{t("Gifts")}</button>}
-                      {isOwner && <button type="button" className="ow-btn small" onClick={() => { setNote(null); setTarget(g); }} aria-label={t("Delete {name}", { name: g.name })}>{t("Delete")}</button>}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <ul className="pf-list">
+              {guests.map((g) => (
+                <li key={g.cardId} className="pf">
+                  <div className="pf-head">
+                    <button type="button" className="gr-open pf-name" onClick={() => setOpened(g)} aria-label={t("Open the record of {name}", { name: g.name })}>{g.name}</button>
+                    {g.stage && <span className={`ow-tag gr-stage${g.stage === "quiet" || g.stage === "waiting" ? " quiet" : ""}`}>{t(STAGE_LABEL[g.stage])}</span>}
+                    {(g.tags ?? []).map((x) => <span key={x} className="gr-label" dir="auto">{x}</span>)}
+                    <span className="pf-code">{t("Code {code}", { code: g.code })}</span>
+                  </div>
+                  <dl className="pf-facts">
+                    <div><dt>{t("Visits")}</dt><dd>{n(g.visits)}</dd></div>
+                    <div><dt>{t("Comes about every")}</dt><dd>{g.everyDays == null ? t("Not known yet") : t("{n} days", { n: n(g.everyDays) })}</dd></div>
+                    <div><dt>{t("Last visit")}</dt><dd>{ago(g.lastVisit, t)}</dd></div>
+                    <div><dt>{t("Usually comes on")}</dt><dd>{g.usualWeekday == null ? t("Not known yet") : weekday(g.usualWeekday)}</dd></div>
+                    <div className="pf-wide"><dt>{t("Orders most")}</dt><dd dir="auto">{g.favourite ?? t("Not known yet")}</dd></div>
+                    {(g.bills ?? 0) > 0 && <div><dt>{t("Spent")}</dt><dd>{t("{money} over {n} bills", { money: filsMoney(g.spentFils ?? 0), n: n(g.bills ?? 0) })}</dd></div>}
+                    {!visitVenue && <div><dt>{t("Balance")}</dt><dd>{n(g.points)}</dd></div>}
+                  </dl>
+                  <div className="pf-acts">
+                    <button type="button" className="ow-btn small" onClick={() => setOpened(g)}>{t("Open profile")}</button>
+                    <button type="button" className="ow-btn small" onClick={() => setShowing(g)} aria-label={t("Show the card of {name}", { name: g.name })}>{t("Show card")}</button>
+                    <button type="button" className="ow-btn small" onClick={() => setOrdering(g)} aria-label={t("Orders of {name}", { name: g.name })}>{t("Orders")}</button>
+                    {visitVenue && <button type="button" className="ow-btn small" onClick={() => setGifting(g)} aria-label={t("Gifts of {name}", { name: g.name })}>{t("Gifts")}</button>}
+                    {isOwner && <button type="button" className="ow-btn small" onClick={() => { setNote(null); setTarget(g); }} aria-label={t("Delete {name}", { name: g.name })}>{t("Delete")}</button>}
+                  </div>
+                </li>
+              ))}
+            </ul>
           )}
         </section>
       )}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type CSSProperties } from "react";
+import { useState, type CSSProperties } from "react";
 import { spotMove } from "@/components/spotlight";
 import VisitsChart from "./Chart";
 import { greeting, longDate, n } from "./format";
@@ -8,12 +8,8 @@ import PointsSummary from "./PointsSummary";
 import SpendingPanel from "./SpendingPanel";
 import { RewardFields, RewardState, useRewardEditor } from "./RewardForm";
 import { Arrow, Count, Loading, LoadError, PageHead, Sheet, useGet } from "./ui";
-import { BUSY_WINDOW_DAYS, WEEKDAYS } from "@/lib/ownerInsights";
-import type { Call, Guest, Insights, Points, Rules, Summary, Tab } from "./types";
+import type { Call, Points, Rules, Summary, Tab } from "./types";
 import { useT } from "@/lib/uiLang";
-import { tx } from "@/lib/uiArabic";
-
-const WEEKDAY_EN = [tx("Sunday"), tx("Monday"), tx("Tuesday"), tx("Wednesday"), tx("Thursday"), tx("Friday"), tx("Saturday")];
 
 type SheetName = "points" | "reward" | null;
 
@@ -21,18 +17,15 @@ type OverviewProps = { call: Call; isOwner: boolean; onSendUpdate: () => void; s
 
 export default function Overview({ call, isOwner, onSendUpdate, stampVenue = false, visitVenue = false, onOpen }: OverviewProps) {
   const summary = useGet<Summary>(call, "/api/owner/summary");
-  // The top-guests list and the quick-action previews are extras: if one fails the rest of the page still works.
-  const guests = useGet<{ guests: Guest[] }>(call, "/api/owner/guests?top=3");
+  // The quick-action previews are extras: if one fails the rest of the page still works. Each guest's figures and
+  // the guest insights live under Profiles (2026-12-01): this page keeps the venue's own numbers.
   const week = useGet<Points>(call, "/api/owner/points?range=7d");
   const rules = useGet<Rules>(call, "/api/owner/rules");
-  const insights = useGet<Insights>(call, "/api/owner/insights");
-  const ins = insights.data;
   const [sheet, setSheet] = useState<SheetName>(null);
   const t = useT();
 
   const s = summary.data;
   const trend = s && s.visitsPrev7d > 0 ? Math.round(((s.visits7d - s.visitsPrev7d) / s.visitsPrev7d) * 100) : null;
-  const top = useMemo(() => (guests.data?.guests ?? []).slice(0, 3), [guests.data]);
   const fresh = s !== undefined && s !== null && s.members === 0;
   // Visit-card venues (0022): no points and no reward ladder, so their figures are visits and gifts.
   const vc = visitVenue ? s?.visitCard : undefined;
@@ -90,6 +83,7 @@ export default function Overview({ call, isOwner, onSendUpdate, stampVenue = fal
             {visitVenue ? (
               <div className="ow-do">
                 {isOwner && <Quick title={t("Send an update")} lead={t("A notice on every card of guests who agreed")} onClick={onSendUpdate} />}
+                <Quick title={t("Profiles")} lead={t("Each guest: visits, how often, what they order")} onClick={() => onOpen?.("guests")} />
                 <Quick title={t("Gifts")} lead={vc ? t("{n} waiting, {used} used so far", { n: n(vc.giftsWaiting), used: n(vc.giftsUsed) }) : t("What unlocks on a card, and where it is used")} onClick={() => onOpen?.("gifts")} />
                 <Quick title={t("Branches")} lead={t("Menu, directions and review link for each place")} onClick={() => onOpen?.("branches")} />
               </div>
@@ -97,6 +91,7 @@ export default function Overview({ call, isOwner, onSendUpdate, stampVenue = fal
             <div className="ow-do">
               {isOwner && <Quick title={t("Send an update")} lead={t("Today’s reward and bonus")} onClick={onSendUpdate} />}
               {isOwner && <Quick title={t("Change the reward")} lead={rules.data ? (rules.data.stampTiers ? t("Rewards at {steps} stamps", { steps: rules.data.stampTiers.map((x) => x.at).join(t.lang === "ar" ? "، " : ", ") }) : t("{reward}, at {n} points", { reward: rules.data.rewardText, n: n(rules.data.rewardGoal) })) : t("The reward, the goal and points per BHD")} onClick={() => setSheet("reward")} />}
+              <Quick title={t("Profiles")} lead={t("Each guest: visits, how often, what they order")} onClick={() => onOpen?.("guests")} />
               <Quick title={rules.data?.stampTiers ? t("Stamps given out") : t("Points given out")} lead={week.data ? t("{n} in the last 7 days", { n: n(week.data.issued) }) : t("Today, 7 days, 30 days or all time")} onClick={() => setSheet("points")} />
             </div>
             )}
@@ -111,60 +106,14 @@ export default function Overview({ call, isOwner, onSendUpdate, stampVenue = fal
               </ul>
             </section>
           )}
-          {top.length > 0 && (
-            <section className="ow-panel" aria-labelledby="ow-h-top">
-              <h2 className="ow-h" id="ow-h-top">{t("Top guests")}</h2>
-              <ol className="ow-list ow-ranked">
-                {top.map((g, i) => (
-                  <li key={g.cardId} className="ow-item">
-                    <span className="ow-rank" aria-hidden="true">{i + 1}</span>
-                    {visitVenue ? (
-                      <>
-                        <span className="ow-item-main"><b>{g.name}</b></span>
-                        <span className="ow-item-side ow-fig">{t("Visits: {n}", { n: n(g.visits) })}</span>
-                      </>
-                    ) : (
-                      <>
-                        <span className="ow-item-main"><b>{g.name}</b><small>{t("Visits: {n}", { n: n(g.visits) })}</small></span>
-                        <span className="ow-item-side ow-fig">{rules.data?.stampTiers ? t("{n} stamps", { n: n(g.points) }) : t("{n} pts", { n: n(g.points) })}</span>
-                      </>
-                    )}
-                  </li>
-                ))}
-              </ol>
-            </section>
-          )}
         </div>
       </div>
-
-      {ins && !fresh && s && (
-        <section className="ow-panel ow-insights" aria-labelledby="ow-h-ins">
-          <h2 className="ow-h" id="ow-h-ins">{t("Your guests")}</h2>
-          <ul className="ow-list">
-            <Fact label={t("Returning guests")} note={ins.returningRate === null ? t("No visits yet") : t("{n} of {total} guests who visited came back", { n: n(ins.returning), total: n(ins.visited) })} value={ins.returningRate === null ? "–" : `${ins.returningRate}%`} />
-            <Fact label={t("Not seen for 30 days or more")} note={t("Visited before, but not in the last 30 days")} value={n(ins.lapsed)} />
-            {!visitVenue && <Fact label={t("Near a reward")} note={t("Close to their next reward")} value={n(ins.nearReward)} />}
-            {!visitVenue && <Fact label={t("Reward ready")} note={t("Can claim it on the next visit")} value={n(ins.rewardReady)} />}
-            <Fact label={t("Busiest day")} note={ins.busiest ? t("{share}% of visits in the last {days} days", { share: ins.busiest.share, days: BUSY_WINDOW_DAYS }) : t("No visits in the last {days} days", { days: BUSY_WINDOW_DAYS })} value={ins.busiest ? t(WEEKDAY_EN[ins.busiest.weekday] ?? WEEKDAYS[ins.busiest.weekday]) : "–"} />
-          </ul>
-          {!ins.complete && <p className="ow-note">{t("Counted over the first 20,000 records, so these figures are a little low.")}</p>}
-        </section>
-      )}
 
       {!fresh && <SpendingPanel call={call} />}
 
       {sheet === "points" && <PointsSummary call={call} stampVenue={stampVenue} onClose={() => setSheet(null)} />}
       {sheet === "reward" && isOwner && <RewardSheet call={call} onSaved={rules.reload} onClose={() => setSheet(null)} />}
     </>
-  );
-}
-
-function Fact({ label, note, value }: { label: string; note: string; value: string }) {
-  return (
-    <li className="ow-item">
-      <span className="ow-item-main"><b>{label}</b><small>{note}</small></span>
-      <span className="ow-item-side ow-fig">{value}</span>
-    </li>
   );
 }
 

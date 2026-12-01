@@ -757,6 +757,20 @@ textarea.ow-terms { min-height: 240px; font-size: var(--fs-md); line-height: 1.6
 .gr-open:hover { text-decoration-color: var(--gold); }
 .ow-c-name .gr-stage, .ow-c-name .gr-label { margin-inline-start: 8px; vertical-align: 1px; }
 .gr-filter { margin-bottom: 16px; }
+/* ---- Profiles: one small profile per guest ---- */
+.pf-all { margin-bottom: 20px; }
+.pf-sort { flex: none; }
+.pf-sort select { min-width: 190px; }
+.pf-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); gap: 16px; }
+.pf { display: grid; gap: 16px; align-content: start; padding: 20px; border: 1px solid var(--line); border-radius: var(--r-md, 14px); background: var(--panel, transparent); }
+.pf-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pf-name { font: 600 var(--fs-lg, 18px)/1.25 var(--sans); }
+.pf-code { margin-inline-start: auto; font-size: var(--fs-sm); color: var(--dim); white-space: nowrap; }
+.pf-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 20px; margin: 0; }
+.pf-facts dt { font-size: var(--fs-sm); color: var(--dim); }
+.pf-facts dd { margin: 2px 0 0; color: var(--text); overflow-wrap: anywhere; }
+.pf-facts .pf-wide { grid-column: 1 / -1; }
+.pf-acts { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 16px; border-top: 1px solid var(--line); }
 @media (max-width: 640px) {
   .gr-filter { flex-wrap: nowrap; overflow-x: auto; margin-inline: -20px; padding-inline: 20px; scrollbar-width: none; }
   .gr-filter .ow-pill { flex: none; white-space: nowrap; }
