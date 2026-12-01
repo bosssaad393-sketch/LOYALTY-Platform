@@ -258,7 +258,7 @@ export default function Board({ venue }: { venue: string }) {
                   <div className="bd-row"><strong className="bd-table">Table {o.table}</strong><span className="bd-clock">{m} min</span></div>
                   {lines(o)}
                   <button type="button" className="btn bd-act primary" onClick={() => act("order", { orderId: o.id, action: "serve" })}>Served</button>
-                  {o.status !== "ready" && <Sure className="bd-quiet" label="Cancel this round" again="Tap again to cancel it" onSure={() => act("order", { orderId: o.id, action: "cancel" })} />}
+                  {o.status !== "ready" && <button type="button" className="bd-quiet" onClick={() => { const reason = (window.prompt("Why is this round cancelled? The owner sees this.") ?? "").trim(); if (reason.length >= 3) void act("order", { orderId: o.id, action: "cancel", reason }); }}>Cancel this round</button>}
                 </article>
               );
             })}

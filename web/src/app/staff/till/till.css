@@ -139,3 +139,16 @@
   .tl-scrim { padding: 0; align-items: stretch; }
   .tl-scan { max-height: none; height: 100dvh; border: 0; border-radius: 0; }
 }
+
+/* ---- Cancel with a reason, and moving a bill to another table ---- */
+.tl-why { display: grid; gap: 10px; margin-block-start: 10px; padding: 12px; border: 1px solid var(--line); border-radius: var(--r-sm); }
+.tl-whychips { display: flex; flex-wrap: wrap; gap: 8px; }
+.tl-chip { min-height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: inherit; font: inherit; font-size: 14px; cursor: pointer; }
+.tl-chip.on { border-color: var(--text); background: var(--text); color: var(--bg); }
+.tl-whyfield { display: grid; gap: 6px; }
+.tl-whyfield input, .tl-whyfield select { width: 100%; min-height: 48px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--r-sm); background: transparent; color: inherit; font: inherit; font-size: 16px; }
+.tl-whyfield select option { color: #111; }
+.tl-whyacts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.tl-danger { border-color: var(--bad); color: var(--bad); }
+.tl-movebtn { margin-block-start: 12px; }
+.tl-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

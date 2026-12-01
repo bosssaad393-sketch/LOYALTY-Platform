@@ -1,5 +1,5 @@
 -- Al Roshinah: the whole database in one file.
--- Made by web/scripts/make-roshinah-setup.py, run from the repository root (do not edit by hand): migrations 0001 to 0038 in order, then the two seeds.
+-- Made by web/scripts/make-roshinah-setup.py, run from the repository root (do not edit by hand): migrations 0001 to 0039 in order, then the two seeds.
 -- Run ONCE on Al Roshinah's OWN new, EMPTY Supabase project (SQL editor, or as one migration). Not a second time:
 -- the earliest parts stop with "already exists" on a database that has them.
 -- Checked by web/tests/roshinahSetup.test.ts, which runs this exact file on a real Postgres engine and walks a guest
@@ -2097,6 +2097,18 @@ end $$;
 
 alter table tabs drop constraint if exists tabs_paid_method_check;
 alter table tabs add constraint tabs_paid_method_check check (paid_method in ('cash', 'card', 'benefit', 'tap', 'mixed'));
+
+-- ===================================================================================================
+-- 0039_cancel_reason.sql
+-- ===================================================================================================
+-- 0039: why staff cancelled a round.
+--
+-- * orders.cancel_reason: the reason the staff member gave when cancelling (the till asks for one before it cancels).
+--   Empty for a round the guest took back themselves, and for rounds cancelled before this migration.
+-- The app works without the column: the round is still cancelled, and the reason is kept in the activity log.
+-- Safe to run twice. Run after 0038, on the client's OWN database, after a backup.
+
+alter table orders add column if not exists cancel_reason text check (cancel_reason is null or length(cancel_reason) between 1 and 200);
 
 -- ===================================================================================================
 -- roshinah.sql

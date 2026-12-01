@@ -12,7 +12,7 @@ export type ActivityItem = { id: string; what: string; who: string; branch: stri
 export type ActivityFilter = "all" | "visits" | "tables" | "gifts" | "settings";
 
 const VISITS = new Set(["Recorded a visit", "Added a stamp", "Gave a reward", "Added points"]);
-const TABLES = new Set(["Ordered from the table", "Took an order", "Served an order", "Cancelled an order", "Answered a table's call", "Closed a bill"]);
+const TABLES = new Set(["Ordered from the table", "Took an order", "Served an order", "Cancelled an order", "Answered a table's call", "Closed a bill", "Moved an order to another table"]);
 const GIFTS = new Set(["Used a guest's voucher", "Cancelled a voucher", "Added a gift", "Changed a gift"]);
 
 /** Which filter chip a line belongs to. Everything that is not a visit or a gift is team and settings. */

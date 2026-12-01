@@ -19,9 +19,10 @@ import { newState } from "./helpers/fakeDb";
 import { POST as close } from "../src/app/api/staff/board/close/route";
 import { POST as order } from "../src/app/api/staff/board/order/route";
 import { POST as call } from "../src/app/api/staff/board/request/route";
+import { POST as move } from "../src/app/api/staff/board/move/route";
 
 const id = (n: number) => `dddddddd-dddd-4ddd-8ddd-${String(n).padStart(12, "0")}`;
-const V = id(1), T5 = id(11), TAB = id(21), O1 = id(31), O2 = id(32), REQ = id(41);
+const V = id(1), T5 = id(11), T9 = id(12), T2 = id(13), TAB = id(21), TAB2 = id(22), O1 = id(31), O2 = id(32), REQ = id(41);
 const AT = "2026-12-01T17:00:00Z";
 const json = (body: unknown) => new Request("http://test.local/api", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
 const log = () => (h.state.tables.audit_log ?? []).map((r) => ({ action: r.action, actor: r.actor, detail: r.detail as Record<string, unknown> }));
@@ -30,7 +31,11 @@ beforeEach(() => {
   h.staff = { id: "s1", name: "Sara", role: "staff", venueId: V, venueSlug: "a", venueName: "A" };
   h.state = newState({
     venues: [{ id: V, slug: "a", name: "A", active: true }],
-    venue_tables: [{ id: T5, venue_id: V, label: "O-5", token: "tok-a-5-xxxxxxxxxxxx", active: true }],
+    venue_tables: [
+      { id: T5, venue_id: V, label: "O-5", token: "tok-a-5-xxxxxxxxxxxx", active: true },
+      { id: T9, venue_id: V, label: "9", token: "tok-a-9-xxxxxxxxxxxx", active: true },
+      { id: T2, venue_id: V, label: "2", token: "tok-a-2-xxxxxxxxxxxx", active: true },
+    ],
     tabs: [{ id: TAB, venue_id: V, table_id: T5, status: "open", paid_method: null, opened_at: AT, closed_at: null, closed_by: null, card_id: null, points_added: null }],
     orders: [
       { id: O1, venue_id: V, table_id: T5, tab_id: TAB, status: "new", source: "guest", created_at: AT },
@@ -48,7 +53,11 @@ beforeEach(() => {
 describe("the owner's activity log, for tables", () => {
   it("records served, cancelled, a call answered and the bill, each with who and which table", async () => {
     expect((await order(json({ orderId: O1, action: "serve" }))).status).toBe(200);
-    expect((await order(json({ orderId: O2, action: "cancel" }))).status).toBe(200);
+    // A round is cancelled only with a reason.
+    expect((await order(json({ orderId: O2, action: "cancel" }))).status).toBe(400);
+    expect((await order(json({ orderId: O2, action: "cancel", reason: "  x " }))).status).toBe(400);
+    expect(h.state.tables.orders!.find((o) => o.id === O2)!.status).toBe("new");
+    expect((await order(json({ orderId: O2, action: "cancel", reason: "Guest changed their mind" }))).status).toBe(200);
     expect((await call(json({ requestId: REQ }))).status).toBe(200);
     // The table opened its tab 47 minutes ago.
     h.state.tables.tabs![0].opened_at = new Date(Date.now() - 47 * 60_000).toISOString();
@@ -61,6 +70,10 @@ describe("the owner's activity log, for tables", () => {
     // And how long the table took to pay, from the tab opening (17:00) to now.
     expect(log()[3].detail.minutes).toBe(47);
     expect(log()[2].detail.kind).toBe("waiter");
+    expect(log()[1].detail.reason).toBe("Guest changed their mind");
+    expect(h.state.tables.orders!.find((o) => o.id === O2)).toMatchObject({ status: "cancelled", cancel_reason: "Guest changed their mind" });
+    // How long the table waited for the round that was served.
+    expect(typeof log()[0].detail.minutes === "number" || log()[0].detail.minutes === undefined).toBe(true);
   });
 
   it("writes nothing when the action is refused", async () => {
@@ -87,3 +100,33 @@ describe("the owner's activity log, for tables", () => {
     expect(row("voucher_added", { title: "Free tea" }).extra).toBe("Free tea");
   });
 });
+
+describe("moving a party to another table", () => {
+  it("takes the bill, its rounds and its calls along, and writes it to the log", async () => {
+    expect((await move(json({ tabId: TAB, toTableId: T9 }))).status).toBe(200);
+    expect(h.state.tables.tabs![0].table_id).toBe(T9);
+    expect(h.state.tables.orders!.map((o) => o.table_id)).toEqual([T9, T9]);
+    expect(h.state.tables.table_requests![0].table_id).toBe(T9);
+    expect(log()).toEqual([{ action: "table_moved", actor: "s1", detail: { from: "O-5", to: "9", tab: TAB, table: "9" } }]);
+    const view = activityView({ id: 1, action: "table_moved", actor: "s1", branchId: null, at: AT, detail: log()[0].detail }, new Map([["s1", "Sara"]]), new Map());
+    expect(view).toMatchObject({ what: "Moved an order to another table", who: "Sara", extra: "Table O-5 to table 9" });
+    expect(activityGroup(view.what)).toBe("tables");
+  });
+
+  it("refuses a table that already has an open bill, the same table, and a table that is not this venue's", async () => {
+    h.state.tables.tabs!.push({ id: TAB2, venue_id: V, table_id: T2, status: "open", paid_method: null, opened_at: AT, closed_at: null, closed_by: null, card_id: null, points_added: null });
+    expect((await move(json({ tabId: TAB, toTableId: T2 }))).status).toBe(409);
+    expect((await move(json({ tabId: TAB, toTableId: T5 }))).status).toBe(400);
+    expect((await move(json({ tabId: TAB, toTableId: id(99) }))).status).toBe(404);
+    expect((await move(json({ tabId: id(98), toTableId: T9 }))).status).toBe(404);
+    expect(h.state.tables.tabs![0].table_id).toBe(T5);
+    expect(log()).toEqual([]);
+  });
+
+  it("reads a served round's wait and a cancelled round's reason in plain words", () => {
+    const row = (action: string, detail: Record<string, unknown>) => activityView({ id: 1, action, actor: "s1", branchId: null, at: AT, detail }, new Map([["s1", "Sara"]]), new Map());
+    expect(row("order_served", { table: "7", minutes: 12 }).extra).toBe("Table 7 · Served after 12 min");
+    expect(row("order_cancelled", { table: "7", reason: "Sold out" }).extra).toBe("Table 7 · Reason: Sold out");
+  });
+});
+

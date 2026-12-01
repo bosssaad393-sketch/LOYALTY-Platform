@@ -6,7 +6,7 @@ import { filsMoney } from "../format";
 // cancelled, a call answered, a bill closed and how it was paid. Best effort: a log line that cannot be written never
 // stops the action it describes.
 
-export type TableAction = "order_placed" | "order_taken" | "order_served" | "order_cancelled" | "call_answered" | "bill_closed";
+export type TableAction = "order_placed" | "order_taken" | "order_served" | "order_cancelled" | "call_answered" | "bill_closed" | "table_moved";
 type Where = { tableId?: string; orderId?: string; tabId?: string; requestId?: string };
 type Raw = Record<string, unknown>;
 
@@ -30,7 +30,16 @@ export async function logTable(venueId: string, actor: string, action: TableActi
   try {
     let tableId = where.tableId ?? null;
     const detail: Raw = { ...extra };
-    if (where.orderId) { const o = await one("orders", where.orderId, venueId, "table_id"); tableId ??= o ? String(o.table_id) : null; detail.order = where.orderId; }
+    if (where.orderId) {
+      const o = await one("orders", where.orderId, venueId, "table_id, created_at, served_at");
+      tableId ??= o ? String(o.table_id) : null;
+      detail.order = where.orderId;
+      // How long the table waited for this round: from the order being sent to it being marked served.
+      if (action === "order_served") {
+        const sent = Date.parse(String(o?.created_at ?? "")), done = Date.parse(String(o?.served_at ?? "")) || Date.now();
+        if (Number.isFinite(sent) && done >= sent) detail.minutes = Math.round((done - sent) / 60_000);
+      }
+    }
     if (where.requestId) { const r = await one("table_requests", where.requestId, venueId, "table_id, kind"); tableId ??= r ? String(r.table_id) : null; if (r) detail.kind = String(r.kind); }
     if (where.tabId) {
       const t = await one("tabs", where.tabId, venueId, "table_id, opened_at, closed_at");

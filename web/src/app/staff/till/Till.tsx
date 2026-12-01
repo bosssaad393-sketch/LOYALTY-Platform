@@ -213,7 +213,9 @@ function TillScreen({ venue, role }: { venue: string; role: string }) {
           {picked && pickedTable && (
             <>
               <div className="tl-panelscrim" aria-hidden="true" onClick={closePanel} />
-              <TablePanel key={pickedTable.id} label={pickedTable.label} tile={picked} data={data} now={now} act={act} onClose={closePanel} />
+              <TablePanel key={pickedTable.id} label={pickedTable.label} tile={picked} data={data} now={now} act={act} onClose={closePanel}
+                free={tiles.filter((x) => x.state === "free" && x.calls.length === 0 && x.id !== pickedTable.id).map((x) => ({ id: x.id, label: x.label }))}
+                onMoved={(toId) => setSelected(toId)} />
             </>
           )}
           {!picked && <aside className="tl-hint"><p>{t("Tap a table to see its rounds and bill.")}</p></aside>}
@@ -235,8 +237,25 @@ function Lines({ lines }: { lines: BoardLine[] }) {
 }
 
 /** One table: its calls, every round on the open tab with what to do next, and the bill. The board's actions, unchanged. */
-function TablePanel({ label, tile, data, now, act, onClose }: { label: string; tile: Tile; data: BoardData; now: string; act: (path: string, body: unknown) => Promise<boolean>; onClose: () => void }) {
+/** Why a round is cancelled: the usual reasons as one tap, or the cashier's own words. The owner reads it in the activity log. */
+const CANCEL_REASONS = [tx("Guest changed their mind"), tx("Sold out"), tx("Entered by mistake"), tx("Guest left")];
+
+function TablePanel({ label, tile, data, now, act, onClose, free, onMoved }: { label: string; tile: Tile; data: BoardData; now: string; act: (path: string, body: unknown) => Promise<boolean>; onClose: () => void; /** Tables with nothing open, to move this bill to. */ free: { id: string; label: string }[]; onMoved: (toTableId: string) => void }) {
   const t = useT();
+  // Cancelling asks for a reason first (Saad, 2026-12-01). `cancelling` is the round being cancelled.
+  const [cancelling, setCancelling] = useState<string | null>(null);
+  const [reason, setReason] = useState("");
+  const [moving, setMoving] = useState(false);
+  const [moveTo, setMoveTo] = useState("");
+  const [busy, setBusy] = useState(false);
+  const why = reason.trim();
+  async function cancelRound(orderId: string) {
+    if (why.length < 3 || busy) return;
+    setBusy(true);
+    const ok = await act("order", { orderId, action: "cancel", reason: why });
+    setBusy(false);
+    if (ok) { setCancelling(null); setReason(""); }
+  }
   const calls = data.calls.filter((c) => c.table === label);
   const rounds = data.orders.filter((o) => o.table === label);
   const served = (data.served ?? []).filter((o) => o.table === label);
@@ -290,7 +309,23 @@ function TablePanel({ label, tile, data, now, act, onClose }: { label: string; t
               </div>
               <Lines lines={o.lines} />
               <button type="button" className="tl-btn tl-do tl-serve" onClick={() => act("order", { orderId: o.id, action: "serve" })}>{t("Served")}</button>
-              {o.status !== "ready" && <Sure className="tl-quiet" label={t("Cancel this round")} again={t("Tap again to cancel it")} onSure={() => act("order", { orderId: o.id, action: "cancel" })} />}
+              {o.status !== "ready" && cancelling !== o.id && <button type="button" className="tl-quiet" onClick={() => { setCancelling(o.id); setReason(""); }}>{t("Cancel this round")}</button>}
+              {cancelling === o.id && (
+                <form className="tl-why" onSubmit={(e) => { e.preventDefault(); void cancelRound(o.id); }}>
+                  <p className="tl-sub">{t("Why is it cancelled? The owner sees this.")}</p>
+                  <div className="tl-whychips">
+                    {CANCEL_REASONS.map((r) => <button key={r} type="button" className={`tl-chip${why === t(r) ? " on" : ""}`} aria-pressed={why === t(r)} onClick={() => setReason(t(r))}>{t(r)}</button>)}
+                  </div>
+                  <label className="tl-whyfield">
+                    <span className="tl-sr">{t("Reason")}</span>
+                    <input value={reason} maxLength={200} onChange={(e) => setReason(e.target.value)} placeholder={t("Or write the reason")} autoComplete="off" dir="auto" />
+                  </label>
+                  <div className="tl-whyacts">
+                    <button type="submit" className="tl-btn tl-danger" disabled={why.length < 3 || busy}>{t("Cancel the round")}</button>
+                    <button type="button" className="tl-btn" onClick={() => { setCancelling(null); setReason(""); }}>{t("Keep it")}</button>
+                  </div>
+                </form>
+              )}
             </article>
           );
         })}
@@ -326,6 +361,26 @@ function TablePanel({ label, tile, data, now, act, onClose }: { label: string; t
               <Sure className="tl-btn tl-close" disabled={!tab.canClose} label={t("Benefit")} again={t("Tap again to close the tab")} onSure={() => act("close", { tabId: tab.id, method: "benefit" })} />
             </div>
             {!tab.canClose && <p className="tl-sub">{t("A round is still open on this tab.")}</p>}
+
+            {/* The guests changed tables: the bill, its rounds and its calls go with them. */}
+            {!moving ? (
+              <button type="button" className="tl-quiet tl-movebtn" onClick={() => { setMoving(true); setMoveTo(""); }}>{t("Move to another table")}</button>
+            ) : (
+              <form className="tl-why" onSubmit={async (e) => { e.preventDefault(); if (!moveTo || busy) return; setBusy(true); const ok = await act("move", { tabId: tab.id, toTableId: moveTo }); setBusy(false); if (ok) { setMoving(false); onMoved(moveTo); } }}>
+                <label className="tl-whyfield">
+                  <span className="tl-sub">{t("Move this bill and its orders to")}</span>
+                  <select value={moveTo} onChange={(e) => setMoveTo(e.target.value)}>
+                    <option value="">{t("Choose a free table")}</option>
+                    {free.map((f) => <option key={f.id} value={f.id}>{t("Table {label}", { label: f.label })}</option>)}
+                  </select>
+                </label>
+                {free.length === 0 && <p className="tl-sub">{t("No table is free right now.")}</p>}
+                <div className="tl-whyacts">
+                  <button type="submit" className="tl-btn tl-do" disabled={!moveTo || busy}>{t("Move")}</button>
+                  <button type="button" className="tl-btn" onClick={() => setMoving(false)}>{t("Keep it here")}</button>
+                </div>
+              </form>
+            )}
           </section>
         )}
       </div>
