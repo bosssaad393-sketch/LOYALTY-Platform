@@ -3,6 +3,9 @@
 
 /** 0025 adds 'visit_count' (one chosen visit, see atVisit) and 'birthday' (every year, from the daily job). */
 export type VoucherTrigger = "first_visit" | "every_visit" | "manual" | "visit_count" | "birthday" | "friend";
+/** A venue keeps at most this many gifts (Saad, 2026-12-01): a short list the team can remember. Delete one to add another. */
+export const MAX_GIFTS = 3;
+
 export const VOUCHER_TRIGGERS: VoucherTrigger[] = ["first_visit", "visit_count", "birthday", "friend", "every_visit", "manual"];
 
 /**

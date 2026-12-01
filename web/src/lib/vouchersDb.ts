@@ -3,7 +3,7 @@ import { z } from "zod";
 import { db } from "./supabase";
 import type { Staff } from "./staffAuth";
 import { listBranches } from "./branchesDb";
-import { sortVouchers, VOUCHER_TRIGGERS, type CardVoucher, type VoucherTrigger } from "./vouchers";
+import { MAX_GIFTS, sortVouchers, VOUCHER_TRIGGERS, type CardVoucher, type VoucherTrigger } from "./vouchers";
 
 // Vouchers (migration 0022). The rules (once per guest, redeemed once, right branch, expiry) live in the database
 // functions ledger_visit, voucher_redeem and voucher_void; this file only calls them and reads the results.
@@ -137,7 +137,7 @@ export async function birthdayGifts(venueId: string, day: { day: number; month: 
 }
 
 /** Adds or changes a voucher of the SIGNED-IN person's venue. The branch must be one of that venue's. Audited. */
-export async function saveVoucher(staff: Staff, input: VoucherInput): Promise<Voucher | "not_found" | "bad_branch" | "no_visit_number"> {
+export async function saveVoucher(staff: Staff, input: VoucherInput): Promise<Voucher | "not_found" | "bad_branch" | "no_visit_number" | "too_many"> {
   if (input.trigger === "visit_count" && input.atVisit === null) return "no_visit_number";
   if (input.redeemBranchId && !(await listBranches(staff.venueId, { includeInactive: true })).some((b) => b.id === input.redeemBranchId)) return "bad_branch";
   const old = {
@@ -154,12 +154,31 @@ export async function saveVoucher(staff: Staff, input: VoucherInput): Promise<Vo
     await db().from("audit_log").insert({ venue_id: staff.venueId, actor: staff.id, action: "voucher_changed", detail: { voucher: input.id, title: input.title, active: input.active } });
     return toVoucher(saved as Raw);
   }
+  // A new gift only while there is room: MAX_GIFTS, counting the ones switched off (they still sit in the list).
+  if ((await countOf(db().from("vouchers").select("id", { count: "exact", head: true }).eq("venue_id", staff.venueId))) >= MAX_GIFTS) return "too_many";
   let made: Got = await db().from("vouchers").insert({ ...row, venue_id: staff.venueId }).select(VOUCHER_COLUMNS).single();
   if (noAtVisit(made.error)) made = await db().from("vouchers").insert({ ...old, venue_id: staff.venueId }).select(OLD_VOUCHER_COLUMNS).single();
   if (made.error) throw made.error;
   const data = made.data;
   await db().from("audit_log").insert({ venue_id: staff.venueId, actor: staff.id, action: "voucher_added", detail: { voucher: (data as { id: string }).id, title: input.title } });
   return toVoucher(data as Raw);
+}
+
+/**
+ * Deletes one gift of the SIGNED-IN person's venue for good. It comes off every guest's card with it (the database
+ * removes the copies guests hold, used ones included), so the answer says how many guests were still holding it:
+ * their Wallet cards should be refreshed. "not_found" for a gift of another venue or one already gone. Audited.
+ */
+export async function deleteVoucher(staff: Staff, voucherId: string): Promise<{ title: string; waiting: number } | "not_found"> {
+  const { data: mine, error: e0 } = await db().from("vouchers").select("id, title").eq("id", voucherId).eq("venue_id", staff.venueId).maybeSingle();
+  if (e0) throw e0;
+  if (!mine) return "not_found";
+  const waiting = await countOf(db().from("card_vouchers").select("id", { count: "exact", head: true }).eq("venue_id", staff.venueId).eq("voucher_id", voucherId).eq("status", "issued"));
+  const { error } = await db().from("vouchers").delete().eq("id", voucherId).eq("venue_id", staff.venueId);
+  if (error) throw error;
+  const title = String((mine as Raw).title ?? "");
+  await db().from("audit_log").insert({ venue_id: staff.venueId, actor: staff.id, action: "voucher_deleted", detail: { voucher: voucherId, title, waiting } });
+  return { title, waiting };
 }
 
 /**

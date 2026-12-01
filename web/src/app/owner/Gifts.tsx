@@ -2,9 +2,9 @@
 
 import { useState, type FormEvent } from "react";
 import type { Branch } from "@/lib/branches";
-import { VOUCHER_TRIGGERS, type VoucherTrigger } from "@/lib/vouchers";
+import { MAX_GIFTS, VOUCHER_TRIGGERS, type VoucherTrigger } from "@/lib/vouchers";
 import { n } from "./format";
-import { Loading, LoadError, Msg, PageHead, Sheet, useGet } from "./ui";
+import { Confirm, Loading, LoadError, Msg, PageHead, Sheet, useGet } from "./ui";
 import type { Call, Note } from "./types";
 import { useT } from "@/lib/uiLang";
 import { tx } from "@/lib/uiArabic";
@@ -36,6 +36,9 @@ export default function Gifts({ call, isOwner }: { call: Call; isOwner: boolean 
   const places = useGet<{ branches: Branch[] }>(call, "/api/owner/branches");
   const [editing, setEditing] = useState<Gift | "new" | null>(null);
   const [note, setNote] = useState<Note | null>(null);
+  const [target, setTarget] = useState<Gift | null>(null);
+  const [busy, setBusy] = useState(false);
+  const full = (gifts.data?.vouchers.length ?? 0) >= MAX_GIFTS;
   const branches = places.data?.branches ?? [];
   const where = (id: string | null) => {
     if (!id) return t("Any branch");
@@ -57,6 +60,17 @@ export default function Gifts({ call, isOwner }: { call: Call; isOwner: boolean 
     setNote(null);
     const r = await call<{ vouchers: Gift[] }>("/api/owner/vouchers/photo", "DELETE", { id });
     if (r.ok) { gifts.setData(r.data); setNote({ kind: "ok", text: t("Photo removed.") }); } else if (r.status !== 401) setNote({ kind: "bad", text: t(r.error) });
+  }
+
+  async function remove() {
+    if (!target) return;
+    const g = target;
+    setBusy(true);
+    const r = await call<{ deleted: boolean }>("/api/owner/vouchers", "DELETE", { id: g.id });
+    setBusy(false);
+    setTarget(null);
+    if (r.ok) { gifts.reload(); setNote({ kind: "ok", text: t("Deleted {name}. It is off every guest's card.", { name: g.title }) }); }
+    else if (r.status !== 401) setNote({ kind: "bad", text: t(r.error) });
   }
 
   return (
@@ -99,6 +113,7 @@ export default function Gifts({ call, isOwner }: { call: Call; isOwner: boolean 
                     <input className="ow-sr" type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => { void photo(g.id, e.target.files?.[0]); e.target.value = ""; }} />
                   </label>
                   {g.imageUrl && <button className="ow-btn small" type="button" onClick={() => dropPhoto(g.id)}>{t("Remove photo")}</button>}
+                  <button className="ow-btn small" type="button" onClick={() => { setNote(null); setTarget(g); }} aria-label={t("Delete {name}", { name: g.title })}>{t("Delete gift")}</button>
                 </div>
               )}
             </section>
@@ -106,7 +121,17 @@ export default function Gifts({ call, isOwner }: { call: Call; isOwner: boolean 
         </div>
       )}
       {isOwner && gifts.data && (
-        <div className="ow-actions ow-head-act"><button type="button" className="ow-btn primary" onClick={() => { setNote(null); setEditing("new"); }}>{t("Add a gift")}</button></div>
+        full
+          ? <p className="ow-note ow-head-act">{t("You have {n} gifts, the most you can keep. Delete one to add another.", { n: MAX_GIFTS })}</p>
+          : <div className="ow-actions ow-head-act"><button type="button" className="ow-btn primary" onClick={() => { setNote(null); setEditing("new"); }}>{t("Add a gift")}</button></div>
+      )}
+      {target && (
+        <Confirm title={t("Delete {name}?", { name: target.title })} confirmLabel={busy ? t("Deleting…") : t("Delete for good")} cancelLabel={t("Not yet")} danger busy={busy} onConfirm={remove} onClose={() => setTarget(null)}>
+          <p className="ow-note ow-dialog-text">{target.counts.waiting > 0
+            ? t("{n} guests are holding this gift and have not used it. It comes off their cards and they can no longer use it. This cannot be undone.", { n: n(target.counts.waiting) })
+            : t("No guest is holding this gift right now. It is removed for good, with its record of who used it. This cannot be undone.")}</p>
+          <p className="ow-note ow-dialog-text">{t("To stop new guests getting it but let the ones who have it use it, press Edit and switch it off instead.")}</p>
+        </Confirm>
       )}
       {editing && (
         <GiftSheet call={call} gift={editing === "new" ? null : editing} branches={branches} onClose={() => setEditing(null)}
