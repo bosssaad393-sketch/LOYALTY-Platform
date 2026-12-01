@@ -19,10 +19,11 @@ export default async function TermsPage({ params }: PageProps<"/join/[venue]/ter
 
   // The venue's own terms when the owner saved them, otherwise the built-in clauses.
   const custom = await customTermsFor(venue.id);
-  const clauses = custom ? parseTerms(custom) : defaultClauses(n, venue.card_mode === "visits");
-  // The page's own words follow the guest's language; the clauses are shown as the venue wrote them.
+  // The page's own words follow the guest's language. The venue's own terms are shown as the venue wrote them;
+  // the built-in clauses come in Arabic for a guest reading in Arabic.
   const locale = await getLocale();
   const ar = locale === "ar";
+  const clauses = custom ? parseTerms(custom) : defaultClauses(n, venue.card_mode === "visits", ar);
 
   return (
     <main className="app" lang={locale} dir={directionOf(locale)}>

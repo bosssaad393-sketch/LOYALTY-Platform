@@ -26,8 +26,17 @@ export const TermsInput = z.object({
 export type Clause = [title: string, text: string];
 
 /** The built-in clauses shown when the owner has not written their own terms. */
-export function defaultClauses(venueName: string, visits = false): Clause[] {
+export function defaultClauses(venueName: string, visits = false, arabic = false): Clause[] {
   const n = venueName;
+  // The same built-in clauses in Arabic, for a guest reading the visit venue's pages in Arabic.
+  if (visits && arabic) return [
+    ["بطاقتك", `مكافآت ${n} تمنحك بطاقة رقمية شخصية برمز من أربعة أرقام. أظهر الرمز عند زيارتك ليتم تسجيل الزيارة.`],
+    ["بياناتك", "نحتفظ باسمك ورقم هاتفك وبريدك الإلكتروني وتاريخ ميلادك، إن قدمتها، فقط لتشغيل مكافآتك والتواصل معك بشأنها. لا نبيع بياناتك."],
+    ["الإشعارات", "تُرسل العروض إلى بطاقتك في المحفظة فقط إذا وافقت على استلامها، ويمكنك إيقافها في أي وقت."],
+    ["الهدايا", `الهدايا وموعد حصولك عليها ومكان استخدامها يحددها ${n} وقد تتغير. الهدايا ليست لها قيمة نقدية.`],
+    ["حذف بياناتك", `يمكنك أن تطلب من ${n} أو من Orbyn حذف بياناتك في أي وقت.`],
+    ["Powered by Orbyn", `نظام البطاقة مقدم إلى ${n} من Orbyn. بيانات الأعضاء ملك لـ ${n}.`],
+  ];
   // A visit-card venue (0022) has no points: its card counts visits and unlocks gifts.
   if (visits) return [
     ["Your card", `${n} Loyalty Rewards gives you a personal digital card with a 4-digit code. Show the code when you visit so your visit can be recorded.`],

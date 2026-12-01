@@ -196,7 +196,7 @@ export default async function VisitHub({ venue, branchSlug, tableLabel, orderHre
         {bill && (
           <a className="btn hub-bill" href={bill.href}>
             <span>{t("myBill")}</span>
-            <b dir="ltr">{filsMoney(bill.totalFils)}</b>
+            <b dir={ar ? "rtl" : "ltr"}>{ar ? `${(bill.totalFils / 1000).toFixed(3)} د.ب` : filsMoney(bill.totalFils)}</b>
           </a>
         )}
         <p className="hub-note">{mine ? t("myCardSub") : giftAhead ? t("getCardGift") : t("getCardFree")}</p>
