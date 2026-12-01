@@ -10,7 +10,7 @@ import { ACTIVITY_ACTIONS, activityView, type ActivityRow } from "@/lib/activity
 export async function GET() {
   return withOwner(async (staff) => {
     const { data, error } = await db().from("audit_log").select("id, action, actor, branch_id, created_at, detail")
-      .eq("venue_id", staff.venueId).in("action", ACTIVITY_ACTIONS).order("created_at", { ascending: false }).limit(200);
+      .eq("venue_id", staff.venueId).in("action", ACTIVITY_ACTIONS).order("created_at", { ascending: false }).limit(400);
     if (error) throw error;
     const [{ data: team }, branches] = await Promise.all([
       db().from("staff_users").select("id, name").eq("venue_id", staff.venueId),

@@ -1,4 +1,5 @@
 import { notifyStaff } from "@/lib/staffPush";
+import { logTable } from "@/lib/table/audit";
 import { clientKey, createRateLimiter } from "@/lib/rateLimit";
 import { fail } from "@/lib/staffApi";
 import { guestCardFrom } from "@/lib/table/points";
@@ -30,6 +31,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/table/[code
   const r = await placeOrder(table, parsed.data, { source: "guest" });
   if (!r.ok) return Response.json({ error: "unavailable", unavailable: r.unavailable }, { status: 409 });
   await notifyStaff(table.venueId);
+  await logTable(table.venueId, "guest", "order_placed", { tableId: table.id }, { items: parsed.data.items.reduce((n, i) => n + i.qty, 0) });
   const cookie = request.headers.get("cookie");
   const remember = rememberSentOrder(cookie, r.orderId);
   const sent = remember ? sentOrdersFrom(cookie).add(r.orderId) : new Set<string>();

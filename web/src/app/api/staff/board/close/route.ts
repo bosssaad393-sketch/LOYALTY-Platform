@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { fail, withStaff } from "@/lib/staffApi";
 import { closeTabCash, readBoard, TILL_METHODS } from "@/lib/table/db";
+import { logTable } from "@/lib/table/audit";
 
 const Input = z.object({ tabId: z.uuid(), method: z.enum(TILL_METHODS).optional() });
 
@@ -12,6 +13,7 @@ export async function POST(request: Request) {
     const r = await closeTabCash(staff.venueId, parsed.data.tabId, staff.id, parsed.data.method ?? "cash");
     if (r === "not_found") return fail("Tab not found.", 404);
     if (r === "unfinished") return fail("A round on this tab is still open. Finish or cancel it first.", 409);
+    await logTable(staff.venueId, staff.id, "bill_closed", { tabId: parsed.data.tabId }, { method: parsed.data.method ?? "cash" });
     return Response.json(await readBoard(staff.venueId));
   });
 }

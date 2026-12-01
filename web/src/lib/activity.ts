@@ -33,6 +33,12 @@ export const ACTIVITY_TEXT: Record<string, string> = {
   table_calls_switch: "Switched calling the waiter from the table on or off",
   booking_confirmed: "Confirmed a table request",
   booking_declined: "Declined a table request",
+  order_placed: "Ordered from the table",
+  order_taken: "Took an order",
+  order_served: "Served an order",
+  order_cancelled: "Cancelled an order",
+  call_answered: "Answered a table's call",
+  bill_closed: "Closed a bill",
   stamp: "Added a stamp",
   redeem: "Gave a reward",
   earn: "Added points",
@@ -44,10 +50,14 @@ export type ActivityView = { id: string; what: string; who: string; branch: stri
 
 export function activityView(row: ActivityRow, staffNames: Map<string, string>, branchNames: Map<string, string>): ActivityView {
   const d = row.detail ?? {};
-  const extra = row.action === "visit" && Number(d.vouchers_issued) > 0 ? "A gift was unlocked"
+  // Tables: "Table 5", then how a bill was paid and what it came to, or what a call was for.
+  const PAID: Record<string, string> = { cash: "Cash", card: "Card", benefit: "Benefit" };
+  const CALL: Record<string, string> = { waiter: "Waiter", bill: "Bill", cash: "Cash", coal: "Coal", reward: "Reward" };
+  const table = typeof d.table === "string" && d.table ? [`Table ${d.table}`, PAID[String(d.method)] ?? null, typeof d.total === "string" ? d.total : null, CALL[String(d.kind)] ?? null].filter(Boolean).join(" · ") : null;
+  const extra = table ?? (row.action === "visit" && Number(d.vouchers_issued) > 0 ? "A gift was unlocked"
     : row.action === "guests_exported" ? `${Number(d.rows) || 0} guests`
     : typeof d.name === "string" ? d.name
-    : typeof d.title === "string" ? d.title : null;
+    : typeof d.title === "string" ? d.title : null);
   return {
     id: String(row.id),
     what: ACTIVITY_TEXT[row.action] ?? row.action,

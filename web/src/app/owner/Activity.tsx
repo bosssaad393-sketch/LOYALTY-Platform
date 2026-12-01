@@ -9,19 +9,21 @@ import { tx } from "@/lib/uiArabic";
 
 /** GET /api/owner/activity: newest first, up to 200. `what` is one of ACTIVITY_TEXT in lib/activity.ts (English). */
 export type ActivityItem = { id: string; what: string; who: string; branch: string | null; at: string; extra: string | null };
-export type ActivityFilter = "all" | "visits" | "gifts" | "settings";
+export type ActivityFilter = "all" | "visits" | "tables" | "gifts" | "settings";
 
 const VISITS = new Set(["Recorded a visit", "Added a stamp", "Gave a reward", "Added points"]);
+const TABLES = new Set(["Ordered from the table", "Took an order", "Served an order", "Cancelled an order", "Answered a table's call", "Closed a bill"]);
 const GIFTS = new Set(["Used a guest's voucher", "Cancelled a voucher", "Added a gift", "Changed a gift"]);
 
 /** Which filter chip a line belongs to. Everything that is not a visit or a gift is team and settings. */
 export function activityGroup(what: string): Exclude<ActivityFilter, "all"> {
-  return VISITS.has(what) ? "visits" : GIFTS.has(what) ? "gifts" : "settings";
+  return VISITS.has(what) ? "visits" : TABLES.has(what) ? "tables" : GIFTS.has(what) ? "gifts" : "settings";
 }
 
 const FILTERS: { id: ActivityFilter; label: string }[] = [
   { id: "all", label: tx("All") },
   { id: "visits", label: tx("Visits") },
+  { id: "tables", label: tx("Tables and orders") },
   { id: "gifts", label: tx("Gifts") },
   { id: "settings", label: tx("Team and settings") },
 ];
@@ -49,7 +51,7 @@ export default function Activity({ call }: { call: Call }) {
 
   return (
     <>
-      <PageHead eyebrow={t("Owner only")} title={t("Activity")}>{t("Who recorded visits, used gifts and changed the team or settings. The last 200 actions, newest first, in Bahrain time.")}</PageHead>
+      <PageHead eyebrow={t("Owner only")} title={t("Activity")}>{t("Who recorded visits, served orders, closed bills, used gifts and changed the team or settings. The last 400 actions, newest first, in Bahrain time.")}</PageHead>
       <div className="ow-chips ow-above" role="group" aria-label={t("Show")}>
         {FILTERS.map((f) => (
           <button key={f.id} type="button" className="ow-pill" aria-pressed={filter === f.id} onClick={() => setFilter(f.id)}>{t(f.label)}</button>
