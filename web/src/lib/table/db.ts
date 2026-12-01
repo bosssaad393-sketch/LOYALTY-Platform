@@ -322,8 +322,15 @@ export async function handleRequest(venueId: string, requestId: string, staffId:
   return done.length > 0;
 }
 
-/** Marks the rest of a tab paid in cash and closes it, with any calls still open on it. Card first, then cash, is "mixed". */
-export async function closeTabCash(venueId: string, tabId: string, staffId: string): Promise<"ok" | "not_found" | "unfinished"> {
+/** How the cashier says the bill was paid at the till (0038): cash, the venue's card machine, or BenefitPay. */
+export const TILL_METHODS = ["cash", "card", "benefit"] as const;
+export type TillMethod = (typeof TILL_METHODS)[number];
+
+/**
+ * Marks the rest of a tab paid at the till and closes it, with any calls still open on it. `method` is what the
+ * cashier chose (cash when not said). A tab already part-paid online through the guest's phone is "mixed".
+ */
+export async function closeTabCash(venueId: string, tabId: string, staffId: string, method: TillMethod = "cash"): Promise<"ok" | "not_found" | "unfinished"> {
   const tab = must(await db().from("tabs").select("id").eq("id", tabId).eq("venue_id", venueId).eq("status", "open").maybeSingle());
   if (!tab) return "not_found";
   const orders = must(await db().from("orders").select("status").eq("tab_id", tabId).eq("venue_id", venueId)) as { status: string }[];
@@ -331,7 +338,7 @@ export async function closeTabCash(venueId: string, tabId: string, staffId: stri
   const now = new Date().toISOString();
   must(await db().from("table_requests").update({ handled_at: now, handled_by: staffId }).eq("tab_id", tabId).eq("venue_id", venueId).is("handled_at", null).select("id"));
   const { paidFils } = await tabMoney(venueId, tabId);
-  const closed = must(await db().from("tabs").update({ status: "paid", paid_method: paidFils > 0 ? "mixed" : "cash", closed_at: now, closed_by: staffId }).eq("id", tabId).eq("venue_id", venueId).eq("status", "open").select("id")) as unknown[];
+  const closed = must(await db().from("tabs").update({ status: "paid", paid_method: paidFils > 0 ? "mixed" : method, closed_at: now, closed_by: staffId }).eq("id", tabId).eq("venue_id", venueId).eq("status", "open").select("id")) as unknown[];
   if (!closed.length) return "not_found";
   await awardTabPoints(venueId, tabId);
   return "ok";

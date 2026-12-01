@@ -1,0 +1,64 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { FakeState } from "./helpers/fakeDb";
+import type { Staff } from "../src/lib/staffAuth";
+
+// Closing a bill at the till: the cashier says how it was paid (cash, card or BenefitPay, migration 0038).
+// Real route handler against the in-memory database. Invented data.
+
+const h = vi.hoisted(() => ({ state: undefined as unknown as FakeState, staff: null as Staff | null }));
+vi.mock("server-only", () => ({}));
+vi.mock("../src/lib/supabase", async () => {
+  const { makeDb } = await import("./helpers/fakeDb");
+  return { db: () => makeDb(h.state) };
+});
+vi.mock("../src/lib/staffAuth", () => ({ currentStaff: async () => h.staff }));
+
+import { newState } from "./helpers/fakeDb";
+import { POST as close } from "../src/app/api/staff/board/close/route";
+
+const id = (n: number) => `cccccccc-cccc-4ccc-8ccc-${String(n).padStart(12, "0")}`;
+const V = id(1), OTHER = id(2), T1 = id(11), TAB = id(21), TAB_OTHER = id(22), ORDER = id(31);
+const AT = "2026-12-01T17:00:00Z";
+const json = (body: unknown) => new Request("http://test.local/api", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+const tab = () => h.state.tables.tabs!.find((t) => t.id === TAB)!;
+
+beforeEach(() => {
+  h.staff = { id: "s1", name: "S", role: "staff", venueId: V, venueSlug: "a", venueName: "A" };
+  h.state = newState({
+    venues: [{ id: V, slug: "a", name: "A", active: true }, { id: OTHER, slug: "b", name: "B", active: true }],
+    venue_tables: [{ id: T1, venue_id: V, label: "1", token: "tok-a-1-xxxxxxxxxxxx", active: true }],
+    tabs: [
+      { id: TAB, venue_id: V, table_id: T1, status: "open", paid_method: null, opened_at: AT, closed_at: null, closed_by: null, card_id: null, points_added: null },
+      { id: TAB_OTHER, venue_id: OTHER, table_id: T1, status: "open", paid_method: null, opened_at: AT, closed_at: null, closed_by: null, card_id: null, points_added: null },
+    ],
+    orders: [{ id: ORDER, venue_id: V, table_id: T1, tab_id: TAB, status: "served", source: "guest", created_at: AT }],
+    order_items: [], table_requests: [], tab_payments: [], menu_categories: [], menu_items: [], audit_log: [],
+  });
+});
+
+describe("closing a bill at the till", () => {
+  for (const method of ["cash", "card", "benefit"] as const) {
+    it(`records ${method} and closes the tab`, async () => {
+      expect((await close(json({ tabId: TAB, method }))).status).toBe(200);
+      expect(tab()).toMatchObject({ status: "paid", paid_method: method, closed_by: "s1" });
+    });
+  }
+  it("is cash when no method is sent (the table board's button)", async () => {
+    expect((await close(json({ tabId: TAB }))).status).toBe(200);
+    expect(tab().paid_method).toBe("cash");
+  });
+  it("refuses a method it does not know, and changes nothing", async () => {
+    expect((await close(json({ tabId: TAB, method: "crypto" }))).status).toBe(400);
+    expect(tab().status).toBe("open");
+  });
+  it("cannot close another venue's tab, or a tab with a round not served yet", async () => {
+    expect((await close(json({ tabId: TAB_OTHER, method: "card" }))).status).toBe(404);
+    h.state.tables.orders![0].status = "new";
+    expect((await close(json({ tabId: TAB, method: "card" }))).status).toBe(409);
+    expect(tab().status).toBe("open");
+  });
+  it("needs a staff sign-in", async () => {
+    h.staff = null;
+    expect((await close(json({ tabId: TAB, method: "cash" }))).status).toBe(401);
+  });
+});

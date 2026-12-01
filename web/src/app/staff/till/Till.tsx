@@ -311,7 +311,13 @@ function TablePanel({ label, tile, data, now, act, onClose }: { label: string; t
             {tab.paidFils > 0 && <p className="tl-sub">{t("Paid by card {paid} · Left {left}", { paid: money(tab.paidFils), left: money(tab.balanceFils) })}</p>}
             <p className="tl-sub">{t("Open {n} min", { n: waited(tab.openedAt, now) })}{tab.paying ? ` · ${t("The guest has the card payment page open")}` : ""}</p>
             <p className="tl-sub">{tab.pointsTo ? t("Points go to {name}'s card when paid.", { name: tab.pointsTo }) : t("No guest card on this tab.")}</p>
-            <Sure className="tl-btn tl-close" disabled={!tab.canClose} label={tab.paidFils > 0 ? t("Rest paid in cash, close tab") : t("Cash paid, close tab")} again={t("Tap again to close the tab")} onSure={() => act("close", { tabId: tab.id })} />
+            {/* The cashier says how it was paid (Saad, 2026-12-01). Tap twice: closing a bill cannot be undone here. */}
+            <p className="tl-sub tl-paylabel">{tab.paidFils > 0 ? t("The rest was paid by") : t("Paid by")}</p>
+            <div className="tl-pay">
+              <Sure className="tl-btn tl-close" disabled={!tab.canClose} label={t("Cash")} again={t("Tap again to close the tab")} onSure={() => act("close", { tabId: tab.id, method: "cash" })} />
+              <Sure className="tl-btn tl-close" disabled={!tab.canClose} label={t("Card")} again={t("Tap again to close the tab")} onSure={() => act("close", { tabId: tab.id, method: "card" })} />
+              <Sure className="tl-btn tl-close" disabled={!tab.canClose} label={t("Benefit")} again={t("Tap again to close the tab")} onSure={() => act("close", { tabId: tab.id, method: "benefit" })} />
+            </div>
             {!tab.canClose && <p className="tl-sub">{t("A round is still open on this tab.")}</p>}
           </section>
         )}

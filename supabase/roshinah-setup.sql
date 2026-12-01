@@ -1,5 +1,5 @@
 -- Al Roshinah: the whole database in one file.
--- Made by web/scripts/make-roshinah-setup.py, run from the repository root (do not edit by hand): migrations 0001 to 0037 in order, then the two seeds.
+-- Made by web/scripts/make-roshinah-setup.py, run from the repository root (do not edit by hand): migrations 0001 to 0038 in order, then the two seeds.
 -- Run ONCE on Al Roshinah's OWN new, EMPTY Supabase project (SQL editor, or as one migration). Not a second time:
 -- the earliest parts stop with "already exists" on a database that has them.
 -- Checked by web/tests/roshinahSetup.test.ts, which runs this exact file on a real Postgres engine and walks a guest
@@ -2084,6 +2084,19 @@ begin
     revoke execute on function public.rls_auto_enable() from public, anon, authenticated;
   end if;
 end $$;
+
+-- ===================================================================================================
+-- 0038_paid_methods.sql
+-- ===================================================================================================
+-- 0038: how a tab was paid at the till, chosen by staff when they close it.
+--
+-- * tabs.paid_method gains 'card' (the venue's own card machine) and 'benefit' (BenefitPay), next to 'cash',
+--   'tap' (paid online through the guest's phone) and 'mixed' (part online, the rest at the till).
+-- The amount is not checked against any machine: it records what the cashier says they took.
+-- Safe to run twice. Run after 0037, on the client's OWN database, after a backup.
+
+alter table tabs drop constraint if exists tabs_paid_method_check;
+alter table tabs add constraint tabs_paid_method_check check (paid_method in ('cash', 'card', 'benefit', 'tap', 'mixed'));
 
 -- ===================================================================================================
 -- roshinah.sql

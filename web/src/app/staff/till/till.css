@@ -90,6 +90,9 @@
 .tl-billlines li { display: flex; justify-content: space-between; gap: 12px; }
 .tl-billlines li span:last-child { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .tl-close { width: 100%; margin-block-start: 4px; }
+.tl-pay { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.tl-pay .tl-close { margin: 0; padding-inline: 8px; }
+.tl-paylabel { margin-block: 8px 6px; }
 .tl-close.armed { border-color: var(--bad); color: var(--bad); }
 .tl-hint { display: none; }
 

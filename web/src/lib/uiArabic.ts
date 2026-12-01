@@ -147,6 +147,11 @@ export const AR: Record<string, string> = {
   "Show more": "عرض المزيد",
   "{money} over 1 bill": "{money} في فاتورة واحدة",
   "Open profile": "فتح الملف",
+  "Paid by": "طريقة الدفع",
+  "The rest was paid by": "الباقي دُفع عن طريق",
+  "Benefit": "بنفت",
+  "Cash": "نقداً",
+  "Card": "بطاقة",
   // ---- Till screen (/staff/till)
   "Till screen": "شاشة الكاشير",
   "Scan card": "مسح البطاقة",
