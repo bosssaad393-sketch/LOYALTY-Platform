@@ -66,7 +66,7 @@ const shortDate = (iso: string, ar: boolean) =>
 // Runs before the first paint: a guest who has already seen the opening in this visit to the site gets the page at once.
 const OPENING = `try{var s=sessionStorage,d=document.documentElement;if(s.getItem("hubSeen"))d.setAttribute("data-hub-seen","");else{s.setItem("hubSeen","1");setTimeout(function(){d.setAttribute("data-hub-seen","")},3200)}}catch(e){}`;
 
-export default async function VisitHub({ venue, branchSlug, tableLabel, orderHref, callsToken, bill }: { /** The table's open tab, when it has one: a link to everything ordered so far and its total. */ bill?: { href: string; totalFils: number }; venue: Venue; branchSlug?: string; /** Opened from a table's QR code: the table is named at the top. */ tableLabel?: string; /** The table's code, when the venue lets guests call the waiter from the table (0031). */ callsToken?: string; /** The table's own ordering page, when the venue lets guests order from the table (0030). */ orderHref?: string }) {
+export default async function VisitHub({ venue, branchSlug, tableLabel, orderHref, callsToken, bill }: { /** The table's open tab, when it has one: a link to everything ordered so far and its total. */ bill?: { href: string; totalFils: number; /** Every dish on the open bill, cancelled rounds left out. */ lines?: { nameEn: string; nameAr: string | null; qty: number }[] }; venue: Venue; branchSlug?: string; /** Opened from a table's QR code: the table is named at the top. */ tableLabel?: string; /** The table's code, when the venue lets guests call the waiter from the table (0031). */ callsToken?: string; /** The table's own ordering page, when the venue lets guests order from the table (0030). */ orderHref?: string }) {
   const locale = await getLocale();
   const ar = locale === "ar";
   const t = await getTranslations("hub");
@@ -99,6 +99,8 @@ export default async function VisitHub({ venue, branchSlug, tableLabel, orderHre
   const art = cardArt(venue.slug);
   const first = mine?.memberName.trim().split(/\s+/)[0] ?? "";
 
+  // The same dish ordered in two rounds is one line.
+  const billLines = [...(bill?.lines ?? []).reduce((m, l) => { const name = (ar && l.nameAr) || l.nameEn; m.set(name, (m.get(name) ?? 0) + l.qty); return m; }, new Map<string, number>())].map(([name, qty]) => ({ name, qty }));
   const canBook = await bookingsOn(venue.id);
   const hide = guestHidden();
   const rows: ReactNode[] = [];
@@ -193,6 +195,15 @@ export default async function VisitHub({ venue, branchSlug, tableLabel, orderHre
           )}
         </div>
         {callsToken && <TableCalls token={callsToken} words={{ waiter: t("callWaiter"), bill: t("askBill"), sent: t("callSent"), failed: t("callFailed") }} />}
+        {/* The bill itself, on the first page (Saad, 2026-12-01): what the table ordered and the total, without opening the menu. */}
+        {bill && billLines.length > 0 && (
+          <section className="hub-billbox" aria-label={t("yourBill")}>
+            <h2>{t("yourBill")}</h2>
+            <ul>
+              {billLines.map((l) => <li key={l.name}><b dir="ltr">{l.qty}×</b> <span dir="auto">{l.name}</span></li>)}
+            </ul>
+          </section>
+        )}
         {bill && (
           <a className="btn hub-bill" href={bill.href}>
             <span>{t("myBill")}</span>

@@ -557,3 +557,11 @@ html[style*="--venue-wordmark"] .tb-crest { content: var(--venue-wordmark); widt
 /* Saad, 2026-11-27: the Apple Wallet button under the card is beige, not black. */
 .btn.wallet.vp-wallet { background: #e9dfcb; border-color: #d6c8ab; color: #1c1a15; }
 .btn.wallet.vp-wallet:hover { background: #f1e9d8; border-color: #d6c8ab; }
+
+/* ---- Guest page: the table's bill, shown in full ---- */
+.hub-billbox { margin-block-start: 6px; padding: 14px 18px; border: 1px solid var(--line); border-radius: 16px; background: color-mix(in srgb, var(--bg) 55%, transparent); text-align: start; }
+.hub-billbox h2 { margin: 0 0 8px; font: 600 var(--fs-sm)/1.2 var(--sans); letter-spacing: 0.08em; text-transform: uppercase; color: var(--dim); }
+.hub-billbox ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.hub-billbox li { display: flex; gap: 10px; font-size: var(--fs-base); line-height: 1.35; }
+.hub-billbox li b { flex: none; min-width: 2.2em; font-variant-numeric: tabular-nums; color: var(--sand-soft, var(--gold2)); }
+.tb-back { margin-block-end: 4px; }

@@ -48,7 +48,9 @@ export default async function TablePage({ params, searchParams }: PageProps<"/t/
     // With the owner's switch on (0030) the guest page also offers ordering; a guest who is ordering or paying goes
     // straight back to the table. Otherwise the code only opens the guest page.
     const ordering = await tableOrdersOn(venue.id);
-    const midOrder = Boolean(q.view || q.pay || q.tap_id) || sentOrders.size > 0;
+    // "view=home" is the Back link from the ordering page: it always shows the guest page, even mid-order.
+    const home = q.view === "home";
+    const midOrder = !home && (Boolean(q.view || q.pay || q.tap_id) || sentOrders.size > 0);
     if (!ordering || !midOrder) {
       // Calling the waiter from this page is its own switch (0031); the ordering page has its own call buttons.
       // With ordering on, the table also calls the waiter and shows its bill from here (Saad, 2026-11-29): the bill is
@@ -56,7 +58,7 @@ export default async function TablePage({ params, searchParams }: PageProps<"/t/
       const calls = ordering || (await tableCallsOn(venue.id));
       const bill = ordering ? await tableView(table, cardId, sentOrders).catch(() => null) : null;
       const open = bill && bill.rounds.some((r) => r.status !== "cancelled");
-      return <NextIntlClientProvider><VisitHub venue={venue} tableLabel={table.label} callsToken={calls ? token : undefined} orderHref={ordering ? `/t/${encodeURIComponent(token)}?view=menu` : undefined} bill={open ? { href: `/t/${encodeURIComponent(token)}?view=bill#tb-rounds`, totalFils: bill.totalFils } : undefined} /></NextIntlClientProvider>;
+      return <NextIntlClientProvider><VisitHub venue={venue} tableLabel={table.label} callsToken={calls ? token : undefined} orderHref={ordering ? `/t/${encodeURIComponent(token)}?view=menu` : undefined} bill={open ? { href: `/t/${encodeURIComponent(token)}?view=bill#tb-rounds`, totalFils: bill.totalFils, lines: bill.rounds.filter((r) => r.status !== "cancelled").flatMap((r) => r.lines.map((l) => ({ nameEn: l.nameEn, nameAr: l.nameAr, qty: l.qty }))) } : undefined} /></NextIntlClientProvider>;
     }
   }
 

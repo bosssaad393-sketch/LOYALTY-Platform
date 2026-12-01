@@ -276,6 +276,15 @@ export default function TableApp({ token, label, venueName, venueSlug, menu: ini
 
   return (
     <>
+      {/* A visit venue's table code opens a guest page first (card, menu, review): this goes back to it. */}
+      {plain && (
+        <div className="hub-bar tb-back">
+          <a className="hub-back" href={`/t/${encodeURIComponent(token)}?view=home`}>
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M15 6l-6 6 6 6" /></svg>
+            {t("back")}
+          </a>
+        </div>
+      )}
       <header className="tb-head rv" style={{ "--i": 0 } as CSSProperties}>
         {/* eslint-disable-next-line @next/next/no-img-element -- small static brand mark; hidden when the client has no crest file */}
         <img className="tb-crest" src={`/venues/${venueSlug}/crest.png`} alt={venueName} width={64} height={64} onError={(e) => { e.currentTarget.style.display = "none"; }} />

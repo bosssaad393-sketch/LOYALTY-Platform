@@ -47,6 +47,7 @@
   "table": {
     "money": "BHD {amount}",
     "tableLabel": "Table {label}",
+    "back": "Back",
     "callsLabel": "Bill and points",
     "calls": {
       "redeem": "Redeem points",
@@ -293,6 +294,7 @@
     "callSent": "We have been told. Someone is on the way.",
     "callFailed": "That did not go through. Please wave to a member of staff.",
     "myBill": "See my bill",
+    "yourBill": "Your bill so far",
     "talk": "Talk to {name}",
     "talkSub": "Our voice assistant. Ask about the menu or a table.",
     "talkConnecting": "Connecting…",
