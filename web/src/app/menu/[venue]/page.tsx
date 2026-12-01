@@ -59,7 +59,7 @@ export default async function MenuPage({ params }: PageProps<"/menu/[venue]">) {
             sections={menu.map((c) => ({
               id: c.id,
               name: name(c),
-              dishes: c.items.map((i) => ({ id: i.id, name: name(i), note: (ar && i.noteAr) || i.noteEn, price: t("money", { amount: filsText(i.priceFils) }), photo: i.imageUrl, thumb: menuThumb(i.imageUrl), off: !i.available })),
+              dishes: c.items.map((i) => ({ id: i.id, name: name(i), note: ar ? i.noteAr : i.noteEn, price: t("money", { amount: filsText(i.priceFils) }), photo: i.imageUrl, thumb: menuThumb(i.imageUrl), off: !i.available })),
             }))}
           />
           <p className="foot">{[venue.name, poweredBy()].filter(Boolean).join(" · ")}</p>
@@ -92,7 +92,7 @@ export default async function MenuPage({ params }: PageProps<"/menu/[venue]">) {
             <h2 className="tb-cat-h" id={`mh-${c.id}`}>{name(c)}</h2>
             <ul className="tb-items">
               {c.items.map((i, k) => {
-                const note = (ar && i.noteAr) || i.noteEn;
+                const note = ar ? i.noteAr : i.noteEn;
                 return (
                   <li key={i.id} className={`tb-item rv${i.available ? "" : " off"}`} style={{ "--i": 2 + Math.min(k, 6) } as CSSProperties}>
                     {/* eslint-disable-next-line @next/next/no-img-element -- menu photos come from the venue's own storage */}

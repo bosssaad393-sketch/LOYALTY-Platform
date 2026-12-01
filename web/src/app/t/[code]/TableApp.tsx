@@ -410,7 +410,7 @@ export default function TableApp({ token, label, venueName, venueSlug, menu: ini
           <ul className="tb-items">
             {c.items.map((i, k) => {
               const n = qty[i.id] ?? 0;
-              const note = (ar && i.noteAr) || i.noteEn;
+              const note = ar ? i.noteAr : i.noteEn;
               return (
                 <li key={i.id} className={`tb-item rv${i.available ? "" : " off"}${n > 0 ? " picked" : ""}`} style={{ "--i": 2 + Math.min(k, 6) } as CSSProperties}>
                   <div className="tb-item-main">
