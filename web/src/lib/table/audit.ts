@@ -33,10 +33,15 @@ export async function logTable(venueId: string, actor: string, action: TableActi
     if (where.orderId) { const o = await one("orders", where.orderId, venueId, "table_id"); tableId ??= o ? String(o.table_id) : null; detail.order = where.orderId; }
     if (where.requestId) { const r = await one("table_requests", where.requestId, venueId, "table_id, kind"); tableId ??= r ? String(r.table_id) : null; if (r) detail.kind = String(r.kind); }
     if (where.tabId) {
-      const t = await one("tabs", where.tabId, venueId, "table_id");
+      const t = await one("tabs", where.tabId, venueId, "table_id, opened_at, closed_at");
       tableId ??= t ? String(t.table_id) : null;
       detail.tab = where.tabId;
-      if (action === "bill_closed") detail.total = filsMoney(await tabTotalFils(venueId, where.tabId));
+      if (action === "bill_closed") {
+        detail.total = filsMoney(await tabTotalFils(venueId, where.tabId));
+        // How long the table took to pay: from its first order (the tab opening) to the bill being closed.
+        const opened = Date.parse(String(t?.opened_at ?? "")), closed = Date.parse(String(t?.closed_at ?? "")) || Date.now();
+        if (Number.isFinite(opened) && closed >= opened) detail.minutes = Math.round((closed - opened) / 60_000);
+      }
     }
     if (tableId) { const t = await one("venue_tables", tableId, venueId, "label"); if (t) detail.table = String(t.label); }
     await db().from("audit_log").insert({ venue_id: venueId, actor, action, detail });

@@ -175,6 +175,7 @@ export const AR: Record<string, string> = {
   "Time now": "الوقت الآن",
   "Alerts on": "التنبيهات مفعّلة",
   "Turn on alerts": "تفعيل التنبيهات",
+  "Touch the screen once for sound": "المس الشاشة مرة واحدة لتفعيل الصوت",
   "Staff app": "تطبيق الموظفين",
   "No connection. This screen may be out of date.": "لا يوجد اتصال. قد لا تكون هذه الشاشة محدّثة.",
   "No connection. Trying again…": "لا يوجد اتصال. جارٍ المحاولة مجدداً…",

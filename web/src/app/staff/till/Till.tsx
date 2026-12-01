@@ -76,7 +76,9 @@ function TillScreen({ venue, role }: { venue: string; role: string }) {
   const [filter, setFilter] = useState<TillFilter>("all");
   const [selected, setSelected] = useState<string | null>(null);
   const [scan, setScan] = useState(false);
-  const [alerts, setAlerts] = useState(false);
+  // Alerts are always on at the till and cannot be switched off (Saad, 2026-12-01). A browser only lets a page play
+  // sound after the screen has been touched once, so the first touch anywhere unlocks it; `sound` says whether it has.
+  const [sound, setSound] = useState(false);
   const audio = useRef<AudioContext | null>(null);
   const seen = useRef<Set<string> | null>(null);
 
@@ -103,20 +105,25 @@ function TillScreen({ venue, role }: { venue: string; role: string }) {
     if (!seen.current) { seen.current = new Set(ids); return; }
     const fresh = freshIds(seen.current, ids);
     for (const id of fresh) seen.current.add(id);
-    if (!fresh.length || !alerts) return;
-    if (audio.current) chime(audio.current);
+    if (!fresh.length) return;
+    if (audio.current) { void audio.current.resume().catch(() => {}); chime(audio.current); }
     navigator.vibrate?.([200, 100, 200]);
-  }, [data, alerts]);
+  }, [data]);
 
-  async function turnOnAlerts() {
-    const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (Ctx) {
+  // The first touch or key press anywhere on the screen switches the sound on, and every later one keeps it awake
+  // (a tablet may put the sound to sleep after a while).
+  useEffect(() => {
+    const wake = () => {
+      const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!Ctx) return;
+      const first = !audio.current;
       audio.current ??= new Ctx();
-      await audio.current.resume().catch(() => {});
-      chime(audio.current);
-    }
-    setAlerts(true);
-  }
+      void audio.current.resume().then(() => { if (first && audio.current) chime(audio.current); setSound(true); }).catch(() => {});
+    };
+    window.addEventListener("pointerdown", wake);
+    window.addEventListener("keydown", wake);
+    return () => { window.removeEventListener("pointerdown", wake); window.removeEventListener("keydown", wake); };
+  }, []);
 
   async function act(path: string, body: unknown): Promise<boolean> {
     setError(null);
@@ -159,7 +166,7 @@ function TillScreen({ venue, role }: { venue: string; role: string }) {
         </div>
         <div className="tl-tools">
           <button type="button" className="tl-btn tl-scanbtn" onClick={() => setScan(true)}>{t("Scan card")}</button>
-          <button type="button" className={`tl-btn tl-alerts${alerts ? " on" : ""}`} aria-pressed={alerts} onClick={() => (alerts ? setAlerts(false) : void turnOnAlerts())}>{alerts ? t("Alerts on") : t("Turn on alerts")}</button>
+          <span className={`tl-btn tl-alerts${sound ? " on" : ""}`} role="status">{sound ? t("Alerts on") : t("Touch the screen once for sound")}</span>
           <a className="tl-btn tl-link" href="/staff/board">{t("Table board")}</a>
           <a className="tl-btn tl-link" href="/staff">{t("Staff app")}</a>
         </div>

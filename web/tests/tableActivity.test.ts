@@ -50,12 +50,16 @@ describe("the owner's activity log, for tables", () => {
     expect((await order(json({ orderId: O1, action: "serve" }))).status).toBe(200);
     expect((await order(json({ orderId: O2, action: "cancel" }))).status).toBe(200);
     expect((await call(json({ requestId: REQ }))).status).toBe(200);
+    // The table opened its tab 47 minutes ago.
+    h.state.tables.tabs![0].opened_at = new Date(Date.now() - 47 * 60_000).toISOString();
     expect((await close(json({ tabId: TAB, method: "benefit" }))).status).toBe(200);
     expect(log().map((l) => [l.action, l.actor, l.detail.table])).toEqual([
       ["order_served", "s1", "O-5"], ["order_cancelled", "s1", "O-5"], ["call_answered", "s1", "O-5"], ["bill_closed", "s1", "O-5"],
     ]);
     // The bill: how it was paid, and what it came to without the cancelled round.
     expect(log()[3].detail).toMatchObject({ method: "benefit", total: "BHD 1.000" });
+    // And how long the table took to pay, from the tab opening (17:00) to now.
+    expect(log()[3].detail.minutes).toBe(47);
     expect(log()[2].detail.kind).toBe("waiter");
   });
 
@@ -69,6 +73,9 @@ describe("the owner's activity log, for tables", () => {
     const names = new Map([["s1", "Sara"]]);
     const row = (action: string, detail: Record<string, unknown>, actor = "s1") => activityView({ id: 1, action, actor, branchId: null, at: AT, detail }, names, new Map());
     expect(row("bill_closed", { table: "O-5", method: "benefit", total: "BHD 1.000" })).toMatchObject({ what: "Closed a bill", who: "Sara", extra: "Table O-5 · Benefit · BHD 1.000" });
+    expect(row("bill_closed", { table: "3", method: "cash", total: "BHD 9.500", minutes: 47 }).extra).toBe("Table 3 · Cash · BHD 9.500 · Paid after 47 min");
+    expect(row("bill_closed", { table: "3", method: "card", total: "BHD 9.500", minutes: 85 }).extra).toBe("Table 3 · Card · BHD 9.500 · Paid after 1 h 25 min");
+    expect(row("bill_closed", { table: "3", method: "card", total: "BHD 9.500", minutes: 120 }).extra).toBe("Table 3 · Card · BHD 9.500 · Paid after 2 h");
     expect(row("order_served", { table: "7" })).toMatchObject({ what: "Served an order", extra: "Table 7" });
     expect(row("call_answered", { table: "7", kind: "bill" }).extra).toBe("Table 7 · Bill");
     expect(row("order_placed", { table: "7", items: 3 }, "guest")).toMatchObject({ what: "Ordered from the table", who: "A guest" });

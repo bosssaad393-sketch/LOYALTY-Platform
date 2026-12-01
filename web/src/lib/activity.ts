@@ -46,6 +46,14 @@ export const ACTIVITY_TEXT: Record<string, string> = {
 
 export const ACTIVITY_ACTIONS = Object.keys(ACTIVITY_TEXT);
 
+/** Minutes as people say them: "8 min", "1 h", "1 h 25 min". */
+export function durationText(minutes: number): string {
+  const m = Math.max(0, Math.round(minutes));
+  if (m < 60) return `${m} min`;
+  const h = Math.floor(m / 60), rest = m % 60;
+  return rest ? `${h} h ${rest} min` : `${h} h`;
+}
+
 export type ActivityView = { id: string; what: string; who: string; branch: string | null; at: string; extra: string | null };
 
 export function activityView(row: ActivityRow, staffNames: Map<string, string>, branchNames: Map<string, string>): ActivityView {
@@ -53,7 +61,8 @@ export function activityView(row: ActivityRow, staffNames: Map<string, string>, 
   // Tables: "Table 5", then how a bill was paid and what it came to, or what a call was for.
   const PAID: Record<string, string> = { cash: "Cash", card: "Card", benefit: "Benefit" };
   const CALL: Record<string, string> = { waiter: "Waiter", bill: "Bill", cash: "Cash", coal: "Coal", reward: "Reward" };
-  const table = typeof d.table === "string" && d.table ? [`Table ${d.table}`, PAID[String(d.method)] ?? null, typeof d.total === "string" ? d.total : null, CALL[String(d.kind)] ?? null].filter(Boolean).join(" · ") : null;
+  const took = typeof d.minutes === "number" && d.minutes >= 0 ? `Paid after ${durationText(d.minutes)}` : null;
+  const table = typeof d.table === "string" && d.table ? [`Table ${d.table}`, PAID[String(d.method)] ?? null, typeof d.total === "string" ? d.total : null, took, CALL[String(d.kind)] ?? null].filter(Boolean).join(" · ") : null;
   const extra = table ?? (row.action === "visit" && Number(d.vouchers_issued) > 0 ? "A gift was unlocked"
     : row.action === "guests_exported" ? `${Number(d.rows) || 0} guests`
     : typeof d.name === "string" ? d.name
