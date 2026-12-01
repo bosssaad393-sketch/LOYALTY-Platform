@@ -45,6 +45,12 @@ describe("orderPatch", () => {
     expect(orderPatch("accepted", "ready", undefined, NOW)).toEqual({ status: "ready", ready_at: NOW });
     expect(orderPatch("ready", "serve", undefined, NOW)).toEqual({ status: "served", served_at: NOW });
   });
+  it("can be served in one step, from new or from being made", () => {
+    expect(orderPatch("new", "serve", undefined, NOW, "s1")).toEqual({ status: "served", served_at: NOW, served_by: "s1" });
+    expect(orderPatch("accepted", "serve", undefined, NOW)).toEqual({ status: "served", served_at: NOW });
+    expect(orderPatch("served", "serve", undefined, NOW)).toBeNull();
+    expect(orderPatch("cancelled", "serve", undefined, NOW)).toBeNull();
+  });
   it("accepts only 10 or 20 minutes", () => {
     expect(orderPatch("new", "accept", 15, NOW)).toBeNull();
     expect(orderPatch("new", "accept", undefined, NOW)).toBeNull();

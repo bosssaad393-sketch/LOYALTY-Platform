@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { minutesBetween, READY_MINUTES } from "@/lib/table/rules";
+import { minutesBetween } from "@/lib/table/rules";
 import "./board.css";
 import { filsMoney } from "@/lib/format";
 
@@ -151,9 +151,6 @@ export default function Board({ venue }: { venue: string }) {
 
   if (!data) return <main className="app bd"><p className="bd-empty" role="status">{offline ? "No connection. Trying again…" : "Loading…"}</p></main>;
 
-  const fresh = data.orders.filter((o) => o.status === "new");
-  const making = data.orders.filter((o) => o.status === "accepted");
-  const ready = data.orders.filter((o) => o.status === "ready");
   const liveCount = data.calls.length + data.orders.length;
   const allItems = data.menu.flatMap((c) => c.items);
   const cartCount = Object.values(cart).reduce((a, b) => a + b, 0);
@@ -249,53 +246,21 @@ export default function Board({ venue }: { venue: string }) {
             </section>
           )}
 
+          {/* One step (Saad, 2026-12-01): a round is new until staff mark it Served. No time promise, no "being made". */}
           <section aria-labelledby="bd-h-new">
-            <h2 className="bd-h" id="bd-h-new">New rounds</h2>
-            {fresh.length === 0 && <p className="bd-none">Nothing new.</p>}
-            {fresh.map((o) => {
+            <h2 className="bd-h" id="bd-h-new">Orders</h2>
+            {data.orders.length === 0 && <p className="bd-none">Nothing new.</p>}
+            {data.orders.map((o) => {
               const m = waited(o.at, now);
               return (
-                <article key={o.id} className={`bd-card${m >= 5 ? " late" : ""}`}>
+                <article key={o.id} className={`bd-card${m >= 15 ? " late" : ""}`}>
                   <div className="bd-row"><strong className="bd-table">Table {o.table}</strong><span className="bd-clock">{m} min</span></div>
                   {lines(o)}
-                  <p className="bd-ask">Ready in</p>
-                  <div className="bd-two">
-                    {READY_MINUTES.map((min) => <button key={min} type="button" className="btn bd-act" onClick={() => act("order", { orderId: o.id, action: "accept", minutes: min })}>{min} min</button>)}
-                  </div>
-                  <Sure className="bd-quiet" label="Cancel this round" again="Tap again to cancel it" onSure={() => act("order", { orderId: o.id, action: "cancel" })} />
+                  <button type="button" className="btn bd-act primary" onClick={() => act("order", { orderId: o.id, action: "serve" })}>Served</button>
+                  {o.status !== "ready" && <Sure className="bd-quiet" label="Cancel this round" again="Tap again to cancel it" onSure={() => act("order", { orderId: o.id, action: "cancel" })} />}
                 </article>
               );
             })}
-          </section>
-
-          <section aria-labelledby="bd-h-making">
-            <h2 className="bd-h" id="bd-h-making">Being made</h2>
-            {making.length === 0 && <p className="bd-none">Nothing being made.</p>}
-            {making.map((o) => {
-              const m = waited(o.acceptedAt ?? o.at, now);
-              const over = o.readyMinutes !== null && m > o.readyMinutes;
-              return (
-                <article key={o.id} className={`bd-card${over ? " late" : ""}`}>
-                  <div className="bd-row"><strong className="bd-table">Table {o.table}</strong><span className="bd-clock">{m} of {o.readyMinutes} min</span></div>
-                  {o.readyMinutes !== null && <div className="bd-prog" aria-hidden="true">{m > 0 && <i style={{ width: `${Math.min(100, Math.round((m / o.readyMinutes) * 100))}%` }} />}</div>}
-                  {lines(o)}
-                  <button type="button" className="btn bd-act" onClick={() => act("order", { orderId: o.id, action: "ready" })}>Ready</button>
-                  <Sure className="bd-quiet" label="Cancel this round" again="Tap again to cancel it" onSure={() => act("order", { orderId: o.id, action: "cancel" })} />
-                </article>
-              );
-            })}
-          </section>
-
-          <section aria-labelledby="bd-h-ready">
-            <h2 className="bd-h" id="bd-h-ready">Ready to serve</h2>
-            {ready.length === 0 && <p className="bd-none">Nothing waiting to go out.</p>}
-            {ready.map((o) => (
-              <article key={o.id} className="bd-card">
-                <div className="bd-row"><strong className="bd-table">Table {o.table}</strong></div>
-                {lines(o)}
-                <button type="button" className="btn bd-act" onClick={() => act("order", { orderId: o.id, action: "serve" })}>Served</button>
-              </article>
-            ))}
           </section>
         </div>
       )}

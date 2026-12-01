@@ -49,8 +49,9 @@ export function parsePriceFils(text: string): number | null {
 export const filsText = (fils: number) => (fils / 1000).toFixed(3);
 
 const NEXT: Record<OrderStatus, Partial<Record<OrderAction, OrderStatus>>> = {
-  new: { accept: "accepted", cancel: "cancelled" },
-  accepted: { ready: "ready", cancel: "cancelled" },
+  // "serve" straight from new or accepted (Saad, 2026-12-01): the board has one step, Served, with no time promise.
+  new: { accept: "accepted", serve: "served", cancel: "cancelled" },
+  accepted: { ready: "ready", serve: "served", cancel: "cancelled" },
   ready: { serve: "served" },
   served: {},
   cancelled: {},
