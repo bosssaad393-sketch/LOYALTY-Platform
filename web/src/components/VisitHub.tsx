@@ -50,7 +50,6 @@ function Row({ href, icon, title, sub, external, download }: RowProps) {
   );
 }
 
-const digits = (phone: string) => phone.replace(/[^\d+]/g, "");
 const pretty = (phone: string) => phone.replace(/^(\+\d{3})\s?(\d{4})\s?(\d{4})$/, "$1 $2 $3");
 
 const shortDate = (iso: string, ar: boolean) =>
@@ -109,7 +108,9 @@ export default async function VisitHub({ venue, branchSlug, tableLabel, orderHre
     rows.push(<TalkRow key="talk" agentId={voice.agentId} language={ar ? "ar" : "en"} words={{ title: t("talk", n), sub: t("talkSub"), connecting: t("talkConnecting"), listening: t("talkListening", n), speaking: t("talkSpeaking", n), end: t("talkEnd"), endLabel: t("talkEndLabel", n), mic: t("talkMic", n), failed: t("talkFailed") }} table={callsToken && tableLabel ? { token: callsToken, label: tableLabel } : undefined} />);
   }
   if (canBook) rows.push(<Row key="book" href={`/book/${encodeURIComponent(venue.slug)}`} icon={IC.book} title={t("book")} sub={t("bookSub")} />);
-  if (here?.phone) rows.push(<Row key="call" href={`tel:${digits(here.phone)}`} icon={IC.call} title={t("call")} sub={pretty(here.phone)} />);
+  // One tap puts this branch in the guest's phone book: its number, address and map, with the venue's email, website
+  // and Instagram when they are set (Saad, 2026-12-01: it replaced the "Call us" row; the number is still on it).
+  if (here?.phone) rows.push(<Row key="call" href={`/api/contact/${encodeURIComponent(venue.slug)}?b=${encodeURIComponent(here.slug)}`} download={`${venue.slug}-${here.slug}.vcf`} icon={IC.call} title={t("saveContact")} sub={pretty(here.phone)} />);
   if (here?.mapsUrl) rows.push(<Row key="map" href={here.mapsUrl} external icon={IC.pin} title={t("directions")} sub={here.address ?? (own.length > 1 ? here.name : null)} />);
   if (review) rows.push(<Row key="review" href={review} external icon={IC.star} title={t("review")} sub={t("reviewSub")} />);
   if (wifi.name) {
