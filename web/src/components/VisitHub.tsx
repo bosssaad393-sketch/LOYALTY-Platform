@@ -109,9 +109,6 @@ export default async function VisitHub({ venue, branchSlug, tableLabel, orderHre
     rows.push(<TalkRow key="talk" agentId={voice.agentId} language={ar ? "ar" : "en"} words={{ title: t("talk", n), sub: t("talkSub"), connecting: t("talkConnecting"), listening: t("talkListening", n), speaking: t("talkSpeaking", n), end: t("talkEnd"), endLabel: t("talkEndLabel", n), mic: t("talkMic", n), failed: t("talkFailed") }} table={callsToken && tableLabel ? { token: callsToken, label: tableLabel } : undefined} />);
   }
   if (canBook) rows.push(<Row key="book" href={`/book/${encodeURIComponent(venue.slug)}`} icon={IC.book} title={t("book")} sub={t("bookSub")} />);
-  // One tap puts this branch in the guest's phone book: its number, address and map, with the venue's email, website
-  // and Instagram when they are set (Saad, 2026-12-01: it replaced the "Call us" row; the number is still on it).
-  if (here?.phone && !hide.includes("contact")) rows.push(<Row key="call" href={`/api/contact/${encodeURIComponent(venue.slug)}?b=${encodeURIComponent(here.slug)}`} download={`${venue.slug}-${here.slug}.vcf`} icon={IC.call} title={t("saveContact")} sub={pretty(here.phone)} />);
   if (here?.mapsUrl && !hide.includes("directions")) rows.push(<Row key="map" href={here.mapsUrl} external icon={IC.pin} title={t("directions")} sub={here.address ?? (own.length > 1 ? here.name : null)} />);
   if (review && !hide.includes("review")) rows.push(<Row key="review" href={review} external icon={IC.star} title={t("review")} sub={t("reviewSub")} />);
   if (wifi.name && !hide.includes("wifi")) {
@@ -130,6 +127,10 @@ export default async function VisitHub({ venue, branchSlug, tableLabel, orderHre
     );
   }
   if (links.instagram && !hide.includes("instagram")) rows.push(<Row key="insta" href={links.instagram} external icon={IC.insta} title="Instagram" sub={`@${links.instagram.replace(/\/+$/, "").split("/").pop()}`} />);
+  // Last in the list (Saad, 2026-12-01): review, Instagram, then the contact.
+  // One tap puts this branch in the guest's phone book: its number, address and map, with the venue's email, website
+  // and Instagram when they are set (Saad, 2026-12-01: it replaced the "Call us" row; the number is still on it).
+  if (here?.phone && !hide.includes("contact")) rows.push(<Row key="call" href={`/api/contact/${encodeURIComponent(venue.slug)}?b=${encodeURIComponent(here.slug)}`} download={`${venue.slug}-${here.slug}.vcf`} icon={IC.call} title={t("saveContact")} sub={pretty(here.phone)} />);
   // The heading is the name, large: the venue's before joining, the guest's own after.
   const big = mine ? first : venue.name;
 

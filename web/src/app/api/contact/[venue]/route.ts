@@ -7,7 +7,8 @@ import { listBranches } from "@/lib/branchesDb";
 /**
  * "Save Contact": the venue's contact card as a .vcf file, which a phone opens in its own "add contact" screen.
  * A venue with branches gives ONE branch's card: `?b=<slug>` when that is one of its own branches, else its first
- * branch (for Al Roshinah: Sanad). Partner counters and switched-off branches never get a card.
+ * branch (for Al Roshinah: Sanad). The card is that branch's, and the numbers of the venue's other places follow
+ * under their own names. Switched-off places are left out.
  */
 export async function GET(request: Request, { params }: RouteContext<"/api/contact/[venue]">) {
   const { venue: slug } = await params;
@@ -20,7 +21,9 @@ export async function GET(request: Request, { params }: RouteContext<"/api/conta
   const [{ instagram }, branches] = await Promise.all([readLinks(venue.id), listBranches(venue.id).catch(() => [])]);
   const own = branches.filter((b) => b.kind === "branch");
   const place = own.find((b) => b.slug === asked) ?? own[0] ?? null;
-  return new Response(vcard(venue.name, venueContact(), base, instagram, place), {
+  // Every other place of the venue, sister counters included, as a labelled number (Saad, 2026-12-01).
+  const others = branches.filter((b) => b.id !== place?.id).map((b) => ({ name: b.name, phone: b.phone }));
+  return new Response(vcard(venue.name, venueContact(), base, instagram, place, others), {
     headers: {
       "content-type": "text/vcard; charset=utf-8",
       "content-disposition": `attachment; filename="${slug}.vcf"`,

@@ -32,8 +32,12 @@ export type ContactPlace = { name: string; phone?: string | null; address?: stri
  * A vCard 3.0 (the version every iPhone and Android opens). `fallbackSite` is used when no website is set;
  * `instagram` is the venue's own page, when set. With a `place` the card is that one branch's: its name next to the
  * venue's, its own number first, its address, and its Google Maps link (with the map pin when the branch has one).
+ * `others` are the venue's other places: their numbers follow, each labelled with the place's name.
  */
-export function vcard(name: string, c: Contact, fallbackSite?: string | null, instagram?: string | null, place?: ContactPlace | null): string {
+/** Another place of the same venue: only its name and number go on the card, labelled with the name. */
+export type OtherPlace = { name: string; phone?: string | null };
+
+export function vcard(name: string, c: Contact, fallbackSite?: string | null, instagram?: string | null, place?: ContactPlace | null, others: OtherPlace[] = []): string {
   const full = place && place.name && place.name !== name ? `${name} ${place.name}` : name;
   const lines = ["BEGIN:VCARD", "VERSION:3.0", `N:;${esc(full)};;;`, `FN:${esc(full)}`, `ORG:${esc(name)}`];
   const own = phone(place?.phone ?? undefined);
@@ -52,6 +56,17 @@ export function vcard(name: string, c: Contact, fallbackSite?: string | null, in
   if (typeof place?.lat === "number" && typeof place?.lng === "number" && Math.abs(place.lat) <= 90 && Math.abs(place.lng) <= 180) lines.push(`GEO:${place.lat};${place.lng}`);
   if (place?.mapsUrl && /^https:\/\/[^\s]+$/.test(place.mapsUrl) && place.mapsUrl.length <= 300) {
     lines.push(`item3.URL:${place.mapsUrl}`, "item3.X-ABLabel:Google Maps");
+  }
+  // The venue's other places, each number under its own name ("Zallaq Springs"), so one saved contact reaches them all.
+  const seen = new Set([own, c.phone].filter(Boolean));
+  let item = 4;
+  for (const o of others.slice(0, 8)) {
+    const p = phone(o.phone ?? undefined);
+    const label = o.name.replace(/\s+/g, " ").trim().slice(0, 40);
+    if (!p || !label || seen.has(p)) continue;
+    seen.add(p);
+    lines.push(`item${item}.TEL;TYPE=WORK,VOICE:${p}`, `item${item}.X-ABLabel:${esc(label)}`);
+    item++;
   }
   lines.push("END:VCARD");
   return lines.join("\r\n") + "\r\n";
