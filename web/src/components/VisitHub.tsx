@@ -8,7 +8,7 @@ import TalkRow from "./TalkRow";
 import VenueMark from "@/components/VenueMark";
 import { VisitCardFace } from "@/components/VisitCard";
 import { directionOf } from "@/i18n/locale";
-import { brandLanguages, brandMark, brandVoice, poweredBy } from "@/lib/brand";
+import { brandLanguages, brandMark, brandVoice, guestHidden, poweredBy } from "@/lib/brand";
 import { listBranches } from "@/lib/branchesDb";
 import { getCardView } from "@/lib/cards";
 import { pullSampleCard } from "@/lib/sampleSync";
@@ -100,6 +100,7 @@ export default async function VisitHub({ venue, branchSlug, tableLabel, orderHre
   const first = mine?.memberName.trim().split(/\s+/)[0] ?? "";
 
   const canBook = await bookingsOn(venue.id);
+  const hide = guestHidden();
   const rows: ReactNode[] = [];
   // The voice assistant answers in the language the guest is reading the page in.
   const voice = brandVoice();
@@ -110,10 +111,10 @@ export default async function VisitHub({ venue, branchSlug, tableLabel, orderHre
   if (canBook) rows.push(<Row key="book" href={`/book/${encodeURIComponent(venue.slug)}`} icon={IC.book} title={t("book")} sub={t("bookSub")} />);
   // One tap puts this branch in the guest's phone book: its number, address and map, with the venue's email, website
   // and Instagram when they are set (Saad, 2026-12-01: it replaced the "Call us" row; the number is still on it).
-  if (here?.phone) rows.push(<Row key="call" href={`/api/contact/${encodeURIComponent(venue.slug)}?b=${encodeURIComponent(here.slug)}`} download={`${venue.slug}-${here.slug}.vcf`} icon={IC.call} title={t("saveContact")} sub={pretty(here.phone)} />);
-  if (here?.mapsUrl) rows.push(<Row key="map" href={here.mapsUrl} external icon={IC.pin} title={t("directions")} sub={here.address ?? (own.length > 1 ? here.name : null)} />);
-  if (review) rows.push(<Row key="review" href={review} external icon={IC.star} title={t("review")} sub={t("reviewSub")} />);
-  if (wifi.name) {
+  if (here?.phone && !hide.includes("contact")) rows.push(<Row key="call" href={`/api/contact/${encodeURIComponent(venue.slug)}?b=${encodeURIComponent(here.slug)}`} download={`${venue.slug}-${here.slug}.vcf`} icon={IC.call} title={t("saveContact")} sub={pretty(here.phone)} />);
+  if (here?.mapsUrl && !hide.includes("directions")) rows.push(<Row key="map" href={here.mapsUrl} external icon={IC.pin} title={t("directions")} sub={here.address ?? (own.length > 1 ? here.name : null)} />);
+  if (review && !hide.includes("review")) rows.push(<Row key="review" href={review} external icon={IC.star} title={t("review")} sub={t("reviewSub")} />);
+  if (wifi.name && !hide.includes("wifi")) {
     rows.push(
       <details key="wifi" className="hub-row hub-wifi">
         <summary>
@@ -128,7 +129,7 @@ export default async function VisitHub({ venue, branchSlug, tableLabel, orderHre
       </details>,
     );
   }
-  if (links.instagram) rows.push(<Row key="insta" href={links.instagram} external icon={IC.insta} title="Instagram" sub={`@${links.instagram.replace(/\/+$/, "").split("/").pop()}`} />);
+  if (links.instagram && !hide.includes("instagram")) rows.push(<Row key="insta" href={links.instagram} external icon={IC.insta} title="Instagram" sub={`@${links.instagram.replace(/\/+$/, "").split("/").pop()}`} />);
   // The heading is the name, large: the venue's before joining, the guest's own after.
   const big = mine ? first : venue.name;
 

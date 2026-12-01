@@ -49,6 +49,16 @@ export function brandVoice(env: Env = process.env): { agentId: string; name: str
   return { agentId: id, name: env.BRAND_VOICE_NAME?.trim().slice(0, 30) || "Noura" };
 }
 
+/** Rows of the guest page a client can switch off (BRAND_GUEST_HIDE, comma separated). Unknown names are ignored. */
+export const GUEST_ROWS = ["directions", "review", "instagram", "contact", "wifi"] as const;
+export type GuestRow = (typeof GUEST_ROWS)[number];
+
+/** The guest-page rows this client does not want shown, even when their link is set (Al Roshinah, 2026-12-01: directions). */
+export function guestHidden(env: Env = process.env): GuestRow[] {
+  const asked = (env.BRAND_GUEST_HIDE ?? "").split(",").map((x) => x.trim().toLowerCase());
+  return GUEST_ROWS.filter((r) => asked.includes(r));
+}
+
 /** "Powered by Orbyn" by default. Set BRAND_POWERED_BY to your own words, or to nothing to hide it. */
 export function poweredBy(env: Env = process.env): string {
   return env.BRAND_POWERED_BY === undefined ? "Powered by Orbyn" : env.BRAND_POWERED_BY.trim();
