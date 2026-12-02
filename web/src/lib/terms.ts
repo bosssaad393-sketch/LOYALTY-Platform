@@ -39,7 +39,7 @@ export function defaultClauses(venueName: string, visits = false, arabic = false
   ];
   // A visit-card venue (0022) has no points: its card counts visits and unlocks gifts.
   if (visits) return [
-    ["Your card", `${n} Loyalty Rewards gives you a personal digital card with a 4-digit code. Show the code when you visit so your visit can be recorded.`],
+    ["Your card", `${n} Rewards gives you a personal digital card with a 4-digit code. Show the code when you visit so your visit can be recorded.`],
     ["Your details", "We keep your name, your phone number, your email and your date of birth, when you give them, only to run your rewards and to contact you about them. We do not sell them."],
     ["Notifications", "Offers are sent to your Wallet card only if you agreed to receive them. You can turn them off at any time."],
     ["Gifts", `Gifts, when they unlock and where they can be used are set by ${n} and can change. Gifts have no cash value.`],
@@ -47,7 +47,7 @@ export function defaultClauses(venueName: string, visits = false, arabic = false
     ["Powered by Orbyn", `The card system is provided to ${n} by Orbyn. ${n} owns its members' data.`],
   ];
   return [
-    ["Your card", `${n} Loyalty Rewards gives you a personal digital card with a 4-digit code. Show the code when you visit so your points can be added.`],
+    ["Your card", `${n} Rewards gives you a personal digital card with a 4-digit code. Show the code when you visit so your points can be added.`],
     ["Your details", "We keep your name and your phone number or email only to run your rewards and to contact you about them. We do not sell them."],
     ["Notifications", "Offers are sent to your Wallet card only if you agreed to receive them. You can turn them off at any time."],
     ["Rewards", `Points, rewards and their value are set by ${n} and can change. Points have no cash value.`],

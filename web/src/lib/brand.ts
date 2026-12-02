@@ -91,9 +91,9 @@ export function brandLanguages(env: Env = process.env): Locale[] {
   return codes.length ? [...new Set(codes)] : ["en", "ar"];
 }
 
-/** The line under the pages:"<venue> Loyalty Rewards · Powered by Orbyn". */
+/** The line under the pages:"<venue> Rewards · Powered by Orbyn" (no "loyalty": Saad, 2026-12-02). */
 export function footerLine(venueName: string, env: Env = process.env): string {
-  return [`${venueName} Loyalty Rewards`, poweredBy(env)].filter(Boolean).join(" · ");
+  return [`${venueName} Rewards`, poweredBy(env)].filter(Boolean).join(" · ");
 }
 
 /**

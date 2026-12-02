@@ -27,7 +27,7 @@ export default async function TermsPage({ params }: PageProps<"/join/[venue]/ter
 
   return (
     <main className="app" lang={locale} dir={directionOf(locale)}>
-      <VenueHeader venueName={n} venueSlug={venue.slug} eyebrow={ar ? `مكافآت ${n}` : `${n} Loyalty Rewards`} title={ar ? "الشروط والأحكام" : "Terms & Conditions"} />
+      <VenueHeader venueName={n} venueSlug={venue.slug} eyebrow={ar ? `مكافآت ${n}` : `${n} Rewards`} title={ar ? "الشروط والأحكام" : "Terms & Conditions"} />
       <section className="pane" style={{ "--tex": `url(/venues/${venue.slug}/texture.jpg)` } as CSSProperties}>
         <ol className="clauses" dir="auto">
           {clauses.map(([title, text], i) => (

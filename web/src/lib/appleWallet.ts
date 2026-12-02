@@ -306,7 +306,7 @@ export async function buildPass(venue: Venue, card: Card, memberName: string, ba
     teamIdentifier: process.env.APPLE_TEAM_ID,
     serialNumber: preview ? `${card.id}.preview-${preview}` : card.id,
     organizationName: venue.name,
-    description: preview ? `${venue.name} Loyalty Rewards (preview)` : `${venue.name} Loyalty Rewards`,
+    description: preview ? `${venue.name} Rewards (preview)` : `${venue.name} Rewards`,
     // Live card: tinted black, which shows around the card artwork (its strip has transparent margins). Previews keep their own colour.
     backgroundColor: ladderStrip && look ? rgb(look.background) : preview ? colors.applePreviewBackground : own?.background ?? colors.appleBackground,
     foregroundColor: ladderStrip && look ? rgb(look.foreground) : own?.text ?? colors.appleForeground,

@@ -58,7 +58,7 @@ export async function ensureClass(venue: Venue): Promise<void> {
   const created = await api("POST", "/loyaltyClass", {
     id,
     issuerName: venue.name,
-    programName: `${venue.name} Loyalty Rewards`,
+    programName: `${venue.name} Rewards`,
     programLogo: {
       sourceUri: { uri: process.env.LOYALTY_LOGO_URL || `${process.env.PUBLIC_BASE_URL ?? ""}/venues/${venue.slug}/crest.png` },
       contentDescription: { defaultValue: { language: "en", value: `${venue.name} logo` } },
