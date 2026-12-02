@@ -72,6 +72,14 @@ export function guestHidden(env: Env = process.env): GuestRow[] {
   return GUEST_ROWS.filter((r) => asked.includes(r));
 }
 
+/**
+ * What the printed QR cards call the venue's card. "Loyalty card" unless the client has its own name for it
+ * (BRAND_CARD_NAME, BRAND_CARD_NAME_AR; Al Roshinah, 2026-12-02: "Roshinah card" / "بطاقة الروشنة").
+ */
+export function cardName(env: Env = process.env): { en: string; ar: string } {
+  return { en: env.BRAND_CARD_NAME?.trim().slice(0, 30) || "Loyalty card", ar: env.BRAND_CARD_NAME_AR?.trim().slice(0, 30) || "بطاقة الولاء" };
+}
+
 /** "Powered by Orbyn" by default. Set BRAND_POWERED_BY to your own words, or to nothing to hide it. */
 export function poweredBy(env: Env = process.env): string {
   return env.BRAND_POWERED_BY === undefined ? "Powered by Orbyn" : env.BRAND_POWERED_BY.trim();

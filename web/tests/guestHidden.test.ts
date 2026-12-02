@@ -30,3 +30,12 @@ describe("the voice assistant kept to some tables", () => {
     expect(brandVoiceFor(undefined, env)).toBeNull();
   });
 });
+
+import { cardName } from "../src/lib/brand";
+
+describe("what the printed cards call the venue's card", () => {
+  it("is Loyalty card unless the client has its own name", () => {
+    expect(cardName({})).toEqual({ en: "Loyalty card", ar: "بطاقة الولاء" });
+    expect(cardName({ BRAND_CARD_NAME: " Roshinah card ", BRAND_CARD_NAME_AR: "بطاقة الروشنة" })).toEqual({ en: "Roshinah card", ar: "بطاقة الروشنة" });
+  });
+});

@@ -4,7 +4,7 @@ import type { CSSProperties } from "react";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { brandColors, brandFinish, brandLanguages, brandVenue, poweredBy } from "@/lib/brand";
+import { brandColors, brandFinish, brandLanguages, brandVenue, cardName, poweredBy } from "@/lib/brand";
 import { QR_QUIET } from "@/lib/qr";
 import { currentStaff } from "@/lib/staffAuth";
 import { listTables } from "@/lib/table/db";
@@ -38,7 +38,7 @@ function Code({ url, label, ink }: { url: string; label: string; ink: string }) 
   );
 }
 
-type Face = { venue: string; mark: boolean; crest: string | null; arabic: boolean; credit: string; ink: string };
+type Face = { venue: string; mark: boolean; crest: string | null; arabic: boolean; credit: string; ink: string; /** What this venue calls its card ("Loyalty card", or its own name). */ card: { en: string; ar: string } };
 
 function Card({ card, face }: { card: KitCard; face: Face }) {
   const table = card.kind === "table";
@@ -67,21 +67,21 @@ function Card({ card, face }: { card: KitCard; face: Face }) {
           </>
         ) : (
           <>
-            <strong className="qk-head">Your loyalty card</strong>
-            {arabic && <span className="qk-head-ar" lang="ar" dir="rtl">بطاقة الولاء</span>}
+            <strong className="qk-head">Your {face.card.en === "Loyalty card" ? "loyalty card" : face.card.en}</strong>
+            {arabic && <span className="qk-head-ar" lang="ar" dir="rtl">{face.card.ar}</span>}
           </>
         )}
       </div>
 
       <div className="qk-plate">
-        <Code url={card.url} ink={face.ink} label={table ? `QR code for table ${card.label}` : `QR code for the ${venue} loyalty card`} />
+        <Code url={card.url} ink={face.ink} label={table ? `QR code for table ${card.label}` : `QR code for the ${venue} card`} />
       </div>
 
       <div className="qk-say">
         {table ? (
           <>
-            <p className="qk-words">Menu<i aria-hidden="true"> · </i>Loyalty card<i aria-hidden="true"> · </i>Review</p>
-            {arabic && <p className="qk-words" lang="ar" dir="rtl">القائمة<i aria-hidden="true"> · </i>بطاقة الولاء<i aria-hidden="true"> · </i>قيّمنا</p>}
+            <p className="qk-words">Menu<i aria-hidden="true"> · </i>{face.card.en}<i aria-hidden="true"> · </i>Review</p>
+            {arabic && <p className="qk-words" lang="ar" dir="rtl">القائمة<i aria-hidden="true"> · </i>{face.card.ar}<i aria-hidden="true"> · </i>قيّمنا</p>}
           </>
         ) : (
           <>
@@ -130,7 +130,7 @@ export default async function QrKitPage(props: PageProps<"/owner/qr-kit">) {
   const nicheX = 52.5 - ((niche.x + niche.w / 2) / 100) * nicheW;
 
   const ink = kitInk(brandColors().bg);
-  const face: Face = { venue: staff.venueName, mark: !!mark, crest, arabic: brandLanguages().includes("ar"), credit: poweredBy(), ink };
+  const face: Face = { venue: staff.venueName, mark: !!mark, crest, arabic: brandLanguages().includes("ar"), credit: poweredBy(), ink, card: cardName() };
   const style = {
     "--k-paper": PAPER,
     "--k-ink": ink,
