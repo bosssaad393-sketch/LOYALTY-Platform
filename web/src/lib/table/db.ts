@@ -8,6 +8,7 @@ import { payState } from "../tap/rules";
 import { redeemByGuest } from "../ledgerDb";
 import { cardNames, linkCard, pointsFor, rewardFor, venueRate } from "./points";
 import { rewardPaidTab } from "./visitOnPay";
+import { mealNow, readMealTimes, showsAt, type Meal, type MealTimes } from "./meals";
 import {
   linesTotal, ORDER_STAFF_COLUMNS, orderPatch, priceCart, REWARD_KIND, salesReport, staffTable, tabCanClose, waitTable,
   type Cart, type MenuRow, type OrderAction, type OrderStatus, type RequestKind,
@@ -30,23 +31,36 @@ export async function findTable(token: string): Promise<TableRef | null> {
 
 // ---- menu ---------------------------------------------------------------------------------------------------------
 
-type CategoryRow = { id: string; name_en: string; name_ar: string | null; sort: number };
+type CategoryRow = { id: string; name_en: string; name_ar: string | null; sort: number; meal?: Meal | null };
 type ItemRow = MenuRow & { category_id: string; note_en: string | null; note_ar: string | null; image_url: string | null; sort: number };
 
 async function menuRows(venueId: string) {
-  const categories = must(await db().from("menu_categories").select("id, name_en, name_ar, sort").eq("venue_id", venueId).eq("active", true).order("sort")) as CategoryRow[];
+  const categories = must(await db().from("menu_categories").select("id, name_en, name_ar, sort, meal").eq("venue_id", venueId).eq("active", true).order("sort")) as CategoryRow[];
   const items = must(await db().from("menu_items").select("id, category_id, name_en, name_ar, note_en, note_ar, image_url, price_fils, available, active, sort").eq("venue_id", venueId).eq("active", true).order("sort")) as ItemRow[];
   return { categories, items };
 }
 
-export type MenuView = { id: string; nameEn: string; nameAr: string | null; items: { id: string; nameEn: string; nameAr: string | null; noteEn: string | null; noteAr: string | null; imageUrl: string | null; priceFils: number; available: boolean }[] }[];
+/** The venue's breakfast and lunch times, or null when its menu does not switch. */
+export async function venueMealTimes(venueId: string): Promise<MealTimes | null> {
+  const row = must(await db().from("venues").select("meal_times").eq("id", venueId).maybeSingle()) as { meal_times?: unknown } | null;
+  return readMealTimes(row?.meal_times);
+}
 
-export async function readMenu(venueId: string): Promise<MenuView> {
-  const { categories, items } = await menuRows(venueId);
+export type MenuView = { id: string; nameEn: string; nameAr: string | null; meal?: Meal; items: { id: string; nameEn: string; nameAr: string | null; noteEn: string | null; noteAr: string | null; imageUrl: string | null; priceFils: number; available: boolean }[] }[];
+
+/**
+ * The menu. Guests (the default) see only the sections of the meal being served now: breakfast until lunch time, then lunch.
+ * The owner's editor passes { all: true } and gets every section, each with its meal.
+ */
+export async function readMenu(venueId: string, opts: { all?: boolean; now?: Date } = {}): Promise<MenuView> {
+  const [{ categories: allCategories, items }, times] = await Promise.all([menuRows(venueId), opts.all ? null : venueMealTimes(venueId)]);
+  const meal = mealNow(times, opts.now);
+  const categories = opts.all ? allCategories : allCategories.filter((c) => showsAt(c.meal, meal));
   return categories.map((c) => ({
     id: c.id,
     nameEn: c.name_en,
     nameAr: c.name_ar,
+    meal: c.meal ?? "all",
     items: items.filter((i) => i.category_id === c.id).map((i) => ({ id: i.id, nameEn: i.name_en, nameAr: i.name_ar, noteEn: i.note_en, noteAr: i.note_ar, imageUrl: i.image_url, priceFils: i.price_fils, available: i.available })),
   }));
 }

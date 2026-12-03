@@ -16,7 +16,7 @@ const Delete = z.object({ id: z.uuid() });
 const BAD_PRICE = "Enter the price in BHD, for example 1.500.";
 
 export async function GET() {
-  return withOwner(async (staff) => Response.json({ menu: await readMenu(staff.venueId) }));
+  return withOwner(async (staff) => Response.json({ menu: await readMenu(staff.venueId, { all: true }) }));
 }
 
 export async function POST(request: Request) {
@@ -31,7 +31,7 @@ export async function POST(request: Request) {
       if (priceFils === null) return fail(BAD_PRICE);
       if (!(await addItem(staff.venueId, d.categoryId, { ...d, priceFils }))) return fail("Section not found.", 404);
     }
-    return Response.json({ menu: await readMenu(staff.venueId) });
+    return Response.json({ menu: await readMenu(staff.venueId, { all: true }) });
   });
 }
 
@@ -42,7 +42,7 @@ export async function PATCH(request: Request) {
     const priceFils = parsePriceFils(parsed.data.price);
     if (priceFils === null) return fail(BAD_PRICE);
     if (!(await editItem(staff.venueId, parsed.data.id, { ...parsed.data, priceFils }))) return fail("Item not found.", 404);
-    return Response.json({ menu: await readMenu(staff.venueId) });
+    return Response.json({ menu: await readMenu(staff.venueId, { all: true }) });
   });
 }
 
@@ -51,6 +51,6 @@ export async function DELETE(request: Request) {
     const parsed = Delete.safeParse(await request.json().catch(() => null));
     if (!parsed.success) return fail("Check the item.");
     if (!(await removeItem(staff.venueId, parsed.data.id))) return fail("Item not found.", 404);
-    return Response.json({ menu: await readMenu(staff.venueId) });
+    return Response.json({ menu: await readMenu(staff.venueId, { all: true }) });
   });
 }

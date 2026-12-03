@@ -127,6 +127,8 @@ export default function MenuEditor({ call }: { call: Call }) {
                       {second(c) && <span lang={t.lang === "ar" ? "en" : "ar"}>{second(c)}</span>}
                     </span>
                     <span className="me-cat-meta">
+                      {c.meal === "breakfast" && <span className="me-flag">{t("Breakfast menu")}</span>}
+                      {c.meal === "lunch" && <span className="me-flag">{t("Lunch menu")}</span>}
                       <span className="me-count">{dishes(k.dishes)}</span>
                       {k.noPhoto > 0 && <span className="me-flag">{t("{n} without a photo", { n: k.noPhoto })}</span>}
                       {k.soldOut > 0 && <span className="me-flag">{t("{n} sold out", { n: k.soldOut })}</span>}

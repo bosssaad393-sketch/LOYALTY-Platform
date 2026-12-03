@@ -310,6 +310,8 @@ export const AR: Record<string, string> = {
   "Your menu is empty. Add a category first, for example Grills, then its dishes.": "قائمتك فارغة. أضف فئة أولاً، مثل المشاوي، ثم أطباقها.",
   "{n} without a photo": "{n} بدون صورة",
   "{n} sold out": "{n} نافد",
+  "Breakfast menu": "منيو الفطور",
+  "Lunch menu": "منيو الغداء",
   "{n} without Arabic": "{n} بدون عربي",
   "Add a dish to {name}": "إضافة طبق إلى {name}",
   "No dishes in this category yet.": "لا توجد أطباق في هذه الفئة بعد.",

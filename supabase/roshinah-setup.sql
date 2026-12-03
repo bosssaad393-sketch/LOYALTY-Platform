@@ -1,5 +1,5 @@
 -- Al Roshinah: the whole database in one file.
--- Made by web/scripts/make-roshinah-setup.py, run from the repository root (do not edit by hand): migrations 0001 to 0040 in order, then the two seeds.
+-- Made by web/scripts/make-roshinah-setup.py, run from the repository root (do not edit by hand): migrations 0001 to 0041 in order, then the two seeds.
 -- Run ONCE on Al Roshinah's OWN new, EMPTY Supabase project (SQL editor, or as one migration). Not a second time:
 -- the earliest parts stop with "already exists" on a database that has them.
 -- Checked by web/tests/roshinahSetup.test.ts, which runs this exact file on a real Postgres engine and walks a guest
@@ -2122,6 +2122,17 @@ alter table orders add column if not exists cancel_reason text check (cancel_rea
 
 alter table feedback alter column card_id drop not null;
 alter table feedback add column if not exists table_label text check (table_label is null or length(table_label) <= 20);
+
+-- ===================================================================================================
+-- 0041_meal_times.sql
+-- ===================================================================================================
+-- Breakfast and lunch menus. A section belongs to one meal ('breakfast' or 'lunch') or to the whole day ('all').
+-- A venue with meal_times = {"breakfast":"06:00","lunch":"12:00"} (Bahrain time) shows guests the breakfast sections
+-- until lunch time and the lunch sections from then on. No meal_times = every section all day, as before.
+alter table menu_categories add column if not exists meal text not null default 'all';
+alter table menu_categories drop constraint if exists menu_categories_meal_check;
+alter table menu_categories add constraint menu_categories_meal_check check (meal in ('all', 'breakfast', 'lunch'));
+alter table venues add column if not exists meal_times jsonb;
 
 -- ===================================================================================================
 -- roshinah.sql
