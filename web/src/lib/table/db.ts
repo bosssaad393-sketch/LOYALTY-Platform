@@ -9,6 +9,7 @@ import { redeemByGuest } from "../ledgerDb";
 import { cardNames, linkCard, pointsFor, rewardFor, venueRate } from "./points";
 import { rewardPaidTab } from "./visitOnPay";
 import { mealNow, readMealTimes, showsAt, type Meal, type MealTimes } from "./meals";
+export type { MealTimes } from "./meals";
 import {
   linesTotal, ORDER_STAFF_COLUMNS, orderPatch, priceCart, REWARD_KIND, salesReport, staffTable, tabCanClose, waitTable,
   type Cart, type MenuRow, type OrderAction, type OrderStatus, type RequestKind,
@@ -48,14 +49,19 @@ export async function venueMealTimes(venueId: string): Promise<MealTimes | null>
 
 export type MenuView = { id: string; nameEn: string; nameAr: string | null; meal?: Meal; items: { id: string; nameEn: string; nameAr: string | null; noteEn: string | null; noteAr: string | null; imageUrl: string | null; priceFils: number; available: boolean }[] }[];
 
+/** The venue's meal times and the meal being served now, for the guest's Breakfast / Lunch / Both switch. */
+export async function menuMeals(venueId: string, now?: Date): Promise<{ times: MealTimes | null; now: "breakfast" | "lunch" | null }> {
+  const times = await venueMealTimes(venueId);
+  return { times, now: mealNow(times, now) };
+}
+
 /**
- * The menu. Guests (the default) see only the sections of the meal being served now: breakfast until lunch time, then lunch.
- * The owner's editor passes { all: true } and gets every section, each with its meal.
+ * The whole menu, every section with its meal (breakfast, lunch or all day). Guests choose Breakfast, Lunch or Both on
+ * the page; it opens on the meal being served now. `meal` keeps only that meal's sections (and the all-day ones).
  */
-export async function readMenu(venueId: string, opts: { all?: boolean; now?: Date } = {}): Promise<MenuView> {
-  const [{ categories: allCategories, items }, times] = await Promise.all([menuRows(venueId), opts.all ? null : venueMealTimes(venueId)]);
-  const meal = mealNow(times, opts.now);
-  const categories = opts.all ? allCategories : allCategories.filter((c) => showsAt(c.meal, meal));
+export async function readMenu(venueId: string, opts: { all?: boolean; meal?: "breakfast" | "lunch" } = {}): Promise<MenuView> {
+  const { categories: allCategories, items } = await menuRows(venueId);
+  const categories = opts.meal ? allCategories.filter((c) => showsAt(c.meal, opts.meal ?? null)) : allCategories;
   return categories.map((c) => ({
     id: c.id,
     nameEn: c.name_en,

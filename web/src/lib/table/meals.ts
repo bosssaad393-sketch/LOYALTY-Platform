@@ -26,6 +26,17 @@ export function mealNow(times: MealTimes | null, now: Date = new Date()): "break
   return bahrain >= (minutes(times.lunch) as number) ? "lunch" : "breakfast";
 }
 
+/** What the guest picked on the menu: one meal, or both. */
+export type MealPick = "breakfast" | "lunch" | "both";
+
+/** The sections for the guest's pick: one meal keeps its own sections and the all-day ones; both keeps everything. */
+export const forMeal = <T extends { meal?: string | null }>(sections: T[], pick: MealPick): T[] =>
+  pick === "both" ? sections : sections.filter((s) => showsAt(s.meal, pick));
+
+/** Whether the menu has both a breakfast and a lunch section, so the switch is worth showing. */
+export const hasBothMeals = (sections: { meal?: string | null }[]) =>
+  sections.some((s) => s.meal === "breakfast") && sections.some((s) => s.meal === "lunch");
+
 /** Whether a section is shown for this meal. No meal (no switching) shows everything. */
 export const showsAt = (sectionMeal: string | null | undefined, meal: "breakfast" | "lunch" | null) =>
   !meal || !sectionMeal || sectionMeal === "all" || sectionMeal === meal;

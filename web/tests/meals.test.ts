@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mealNow, readMealTimes, showsAt } from "@/lib/table/meals";
+import { forMeal, hasBothMeals, mealNow, readMealTimes, showsAt } from "@/lib/table/meals";
 
 // Bahrain is UTC+3: 09:00 in Bahrain is 06:00 UTC.
 const at = (bahrainHHMM: string) => {
@@ -28,6 +28,15 @@ describe("breakfast and lunch menus", () => {
     expect(readMealTimes({ breakfast: "13:00", lunch: "12:00" })).toBeNull();
     expect(readMealTimes(times)).toEqual(times);
     expect(mealNow(null)).toBeNull();
+  });
+
+  it("lets the guest pick breakfast, lunch or both", () => {
+    const menu = [{ id: "a", meal: "breakfast" }, { id: "b", meal: "lunch" }, { id: "c", meal: "all" }];
+    expect(forMeal(menu, "breakfast").map((s) => s.id)).toEqual(["a", "c"]);
+    expect(forMeal(menu, "lunch").map((s) => s.id)).toEqual(["b", "c"]);
+    expect(forMeal(menu, "both").map((s) => s.id)).toEqual(["a", "b", "c"]);
+    expect(hasBothMeals(menu)).toBe(true);
+    expect(hasBothMeals([{ meal: "breakfast" }, { meal: "all" }])).toBe(false);
   });
 
   it("keeps all-day sections and hides the other meal", () => {

@@ -336,5 +336,15 @@
     "another": "Make another request",
     "failed": "That did not go through. Please try again, or call us.",
     "call": "Call us"
+  },
+  "meals": {
+    "label": "Which menu",
+    "breakfast": "Breakfast",
+    "lunch": "Lunch",
+    "both": "Both",
+    "full": "Full menu",
+    "from": "From {time}",
+    "range": "{from} – {to}",
+    "now": "serving now"
   }
 }

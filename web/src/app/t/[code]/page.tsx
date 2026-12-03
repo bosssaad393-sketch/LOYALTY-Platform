@@ -10,7 +10,7 @@ import LanguageSwitch from "@/components/LanguageSwitch";
 import NetworkBackdrop from "@/components/NetworkBackdrop";
 import { directionOf } from "@/i18n/locale";
 import { brandLanguages, brandVoiceFor, poweredBy } from "@/lib/brand";
-import { findTable, readMenu, tableView } from "@/lib/table/db";
+import { findTable, menuMeals, readMenu, tableView } from "@/lib/table/db";
 import { GUEST_CARD_COOKIE, guestCardFrom, venueCard } from "@/lib/table/points";
 import { SENT_COOKIE, sentOrdersFrom } from "@/lib/table/sentOrders";
 import TableApp from "./TableApp";
@@ -85,7 +85,7 @@ export default async function TablePage({ params, searchParams }: PageProps<"/t/
     );
   }
 
-  const [menu, tab, myCard] = await Promise.all([readMenu(table.venueId), tableView(table, cardId, sentOrders), cardId ? venueCard(table.venueId, cardId) : null]);
+  const [menu, tab, myCard, meals] = await Promise.all([readMenu(table.venueId), tableView(table, cardId, sentOrders), cardId ? venueCard(table.venueId, cardId) : null, menuMeals(table.venueId)]);
   // Points are used from the guest's own card; a guest without one is offered it.
   const cardHref = myCard ? `/card/${myCard.id}` : `/join/${encodeURIComponent(table.venueSlug)}`;
 
@@ -99,7 +99,7 @@ export default async function TablePage({ params, searchParams }: PageProps<"/t/
     <NextIntlClientProvider>
       <main className="app tb" lang={locale} dir={directionOf(locale)}>
         <LanguageSwitch languages={brandLanguages()} />
-        <TableApp token={token} label={table.label} venueName={table.venueName} venueSlug={table.venueSlug} menu={menu} cardHref={cardHref} initialTab={tab} poweredBy={poweredBy()} plain={visitCard} voice={voice} />
+        <TableApp token={token} label={table.label} venueName={table.venueName} venueSlug={table.venueSlug} menu={menu} cardHref={cardHref} initialTab={tab} poweredBy={poweredBy()} plain={visitCard} voice={voice} meals={meals} />
       </main>
     </NextIntlClientProvider>
   );
