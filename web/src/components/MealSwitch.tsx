@@ -19,10 +19,13 @@ export default function MealSwitch({ times, now, value, onChange }: {
   onChange: (pick: MealPick) => void;
 }) {
   const t = useTranslations("meals");
+  // Names only (Saad, 2026-12-03: no times on the switch).
+  void times;
+  void clock;
   const options: { id: MealPick; name: string; hint: string }[] = [
-    { id: "breakfast", name: t("breakfast"), hint: times ? t("range", { from: clock(times.breakfast), to: clock(times.lunch) }) : "" },
-    { id: "lunch", name: t("lunch"), hint: times ? t("from", { time: clock(times.lunch) }) : "" },
-    { id: "both", name: t("both"), hint: t("full") },
+    { id: "breakfast", name: t("breakfast"), hint: "" },
+    { id: "lunch", name: t("lunch"), hint: "" },
+    { id: "both", name: t("both"), hint: "" },
   ];
   const at = Math.max(0, options.findIndex((o) => o.id === value));
   return (
