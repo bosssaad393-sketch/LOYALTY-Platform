@@ -4,7 +4,7 @@
   position: relative;
   display: grid;
   grid-template-columns: repeat(var(--n), minmax(0, 1fr));
-  margin: 20px 0 0;
+  margin: 24px 0 0;
   padding: var(--pad);
   border: 1px solid color-mix(in srgb, var(--gold, #c9a96e) 30%, rgb(255 255 255 / 0.12));
   border-radius: 20px;
@@ -40,7 +40,7 @@
   -webkit-tap-highlight-color: transparent;
   transition: color 0.25s ease;
 }
-.meal-opt b { font: 400 20px/1.05 var(--serif); letter-spacing: 0.005em; }
+.meal-opt b { font: 600 16px/1.1 var(--sans); letter-spacing: 0.01em; white-space: nowrap; }
 .meal-opt small {
   display: inline-flex;
   align-items: center;
