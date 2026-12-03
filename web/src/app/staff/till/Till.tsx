@@ -4,7 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { bahrainTime, filsMoney } from "@/lib/format";
 import { minutesBetween } from "@/lib/table/rules";
 import { tx } from "@/lib/uiArabic";
-import { UiLangProvider, useT, type T, type UiLang } from "@/lib/uiLang";
+import { LangToggle, UiLangProvider, useT, type T, type UiLang } from "@/lib/uiLang";
+import OrderSheet from "./OrderSheet";
 import ScanSheet from "./ScanSheet";
 import { alertIds, filterCounts, freshIds, groupTables, matchesFilter, tileFor, type BoardData, type BoardLine, type Tile, type TillFilter } from "./tillState";
 import "./till.css";
@@ -13,6 +14,8 @@ const POLL_MS = 4000;
 /** In the background it still checks, less often, so the alert can reach a screen that is switched away. Same as the board. */
 const HIDDEN_EVERY = 4;
 const money = filsMoney;
+/** A dish name in the screen's language: Arabic when the screen is Arabic and the dish has an Arabic name. */
+const dish = (t: T, x: { name: string; nameAr?: string | null }) => (t.lang === "ar" && x.nameAr) || x.name;
 const waited = (from: string, now: string) => Math.max(0, Math.floor(minutesBetween(from, now)));
 /** A round waiting this long is marked late, as on the board. */
 const LATE_MIN = 15;
@@ -76,6 +79,8 @@ function TillScreen({ venue, role }: { venue: string; role: string }) {
   const [filter, setFilter] = useState<TillFilter>("all");
   const [selected, setSelected] = useState<string | null>(null);
   const [scan, setScan] = useState(false);
+  /** Taking an order: undefined = closed, null = open with no table yet, else the table it is for. */
+  const [taking, setTaking] = useState<string | null | undefined>(undefined);
   // Alerts are always on at the till and cannot be switched off (Saad, 2026-12-01). A browser only lets a page play
   // sound after the screen has been touched once, so the first touch anywhere unlocks it; `sound` says whether it has.
   const [sound, setSound] = useState(false);
@@ -165,10 +170,12 @@ function TillScreen({ venue, role }: { venue: string; role: string }) {
           <p className="tl-clock" aria-label={t("Time now")}>{now && <time dateTime={now}>{bahrainTime(now)}</time>}</p>
         </div>
         <div className="tl-tools">
+          <button type="button" className="tl-btn tl-ordernew" onClick={() => setTaking(selected)}>{t("Take order")}</button>
           <button type="button" className="tl-btn tl-scanbtn" onClick={() => setScan(true)}>{t("Scan card")}</button>
           <span className={`tl-btn tl-alerts${sound ? " on" : ""}`} role="status">{sound ? t("Alerts on") : t("Touch the screen once for sound")}</span>
           <a className="tl-btn tl-link" href="/staff/board">{t("Table board")}</a>
           <a className="tl-btn tl-link" href="/staff">{t("Staff app")}</a>
+          <LangToggle className="tl-btn tl-link" />
         </div>
       </header>
 
@@ -215,7 +222,7 @@ function TillScreen({ venue, role }: { venue: string; role: string }) {
               <div className="tl-panelscrim" aria-hidden="true" onClick={closePanel} />
               <TablePanel key={pickedTable.id} label={pickedTable.label} tile={picked} data={data} now={now} act={act} onClose={closePanel}
                 free={tiles.filter((x) => x.state === "free" && x.calls.length === 0 && x.id !== pickedTable.id).map((x) => ({ id: x.id, label: x.label }))}
-                onMoved={(toId) => setSelected(toId)} />
+                onMoved={(toId) => setSelected(toId)} onTake={() => setTaking(pickedTable.id)} />
             </>
           )}
           {!picked && <aside className="tl-hint"><p>{t("Tap a table to see its rounds and bill.")}</p></aside>}
@@ -223,15 +230,20 @@ function TillScreen({ venue, role }: { venue: string; role: string }) {
       )}
 
       {scan && <ScanSheet role={role} onClose={closeScan} />}
+      {taking !== undefined && data && (
+        <OrderSheet data={data} tableId={taking} error={error} onClose={() => { setTaking(undefined); setError(null); }}
+          send={async (tableId, items) => { const ok = await act("add", { tableId, items }); if (ok) setSelected(tableId); return ok; }} />
+      )}
     </main>
   );
 }
 
 
 function Lines({ lines }: { lines: BoardLine[] }) {
+  const t = useT();
   return (
     <ul className="tl-lines">
-      {lines.map((l, i) => <li key={i}><b>{l.qty}×</b> <span>{l.name}{l.note && <small>{l.note}</small>}</span></li>)}
+      {lines.map((l, i) => <li key={i}><b>{l.qty}×</b> <span>{dish(t, l)}{l.note && <small>{l.note}</small>}</span></li>)}
     </ul>
   );
 }
@@ -240,7 +252,7 @@ function Lines({ lines }: { lines: BoardLine[] }) {
 /** Why a round is cancelled: the usual reasons as one tap, or the cashier's own words. The owner reads it in the activity log. */
 const CANCEL_REASONS = [tx("Guest changed their mind"), tx("Sold out"), tx("Entered by mistake"), tx("Guest left")];
 
-function TablePanel({ label, tile, data, now, act, onClose, free, onMoved }: { label: string; tile: Tile; data: BoardData; now: string; act: (path: string, body: unknown) => Promise<boolean>; onClose: () => void; /** Tables with nothing open, to move this bill to. */ free: { id: string; label: string }[]; onMoved: (toTableId: string) => void }) {
+function TablePanel({ label, tile, data, now, act, onClose, free, onMoved, onTake }: { label: string; tile: Tile; data: BoardData; now: string; act: (path: string, body: unknown) => Promise<boolean>; onClose: () => void; /** Tables with nothing open, to move this bill to. */ free: { id: string; label: string }[]; onMoved: (toTableId: string) => void; /** Opens Take order for this table. */ onTake: () => void }) {
   const t = useT();
   // Cancelling asks for a reason first (Saad, 2026-12-01). `cancelling` is the round being cancelled.
   const [cancelling, setCancelling] = useState<string | null>(null);
@@ -277,6 +289,7 @@ function TablePanel({ label, tile, data, now, act, onClose, free, onMoved }: { l
       </header>
 
       <div className="tl-pbody">
+        <button type="button" className="tl-btn tl-ordernew tl-paneltake" onClick={onTake}>{t("Take order for this table")}</button>
         {empty && <p className="tl-none">{t("Nothing open on this table.")}</p>}
 
         {calls.map((c) => {
@@ -295,7 +308,7 @@ function TablePanel({ label, tile, data, now, act, onClose, free, onMoved }: { l
           <p key={p.id} className="tl-note ok">{t("Paid {money} by card.", { money: money(p.amountFils) })} {p.closed ? t("Tab closed. The table can be cleared.") : t("Part paid. The rest is still open on the tab.")}</p>
         ))}
         {gone.map((c) => (
-          <p key={c.id} className="tl-note">{t("The guest took back a round: {items}", { items: c.lines.map((l) => `${l.qty}× ${l.name}`).join(", ") })}</p>
+          <p key={c.id} className="tl-note">{t("The guest took back a round: {items}", { items: c.lines.map((l) => `${l.qty}× ${dish(t, l)}`).join(", ") })}</p>
         ))}
 
         {/* One step (owner, 2026-12-01): a round is new until it is served. No time promise, no accept or ready. */}
@@ -347,7 +360,7 @@ function TablePanel({ label, tile, data, now, act, onClose, free, onMoved }: { l
             <div className="tl-row tl-billtop"><span>{t("Tab total")}</span><b>{money(tab.totalFils)}</b></div>
             {(tab.lines ?? []).length > 0 && (
               <ul className="tl-billlines">
-                {tab.lines!.map((l) => <li key={`${l.name}|${l.priceFils}`}><span>{l.qty}× {l.name}</span><span>{money(l.priceFils * l.qty)}</span></li>)}
+                {tab.lines!.map((l) => <li key={`${l.name}|${l.priceFils}`}><span>{l.qty}× {dish(t, l)}</span><span>{money(l.priceFils * l.qty)}</span></li>)}
               </ul>
             )}
             {tab.paidFils > 0 && <p className="tl-sub">{t("Paid by card {paid} · Left {left}", { paid: money(tab.paidFils), left: money(tab.balanceFils) })}</p>}

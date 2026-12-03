@@ -99,11 +99,11 @@ async function linesFor(orderIds: string[], venueId: string): Promise<LineRow[]>
 }
 
 /** A tab's lines added up per dish and price, in the order they were first ordered. */
-export function billLines(lines: { name_en: string; price_fils: number; qty: number }[]): { name: string; qty: number; priceFils: number }[] {
-  const out = new Map<string, { name: string; qty: number; priceFils: number }>();
+export function billLines(lines: { name_en: string; name_ar?: string | null; price_fils: number; qty: number }[]): { name: string; nameAr: string | null; qty: number; priceFils: number }[] {
+  const out = new Map<string, { name: string; nameAr: string | null; qty: number; priceFils: number }>();
   for (const l of lines) {
     const key = `${l.name_en}|${l.price_fils}`;
-    const row = out.get(key) ?? { name: l.name_en, qty: 0, priceFils: l.price_fils };
+    const row = out.get(key) ?? { name: l.name_en, nameAr: l.name_ar ?? null, qty: 0, priceFils: l.price_fils };
     row.qty += l.qty;
     out.set(key, row);
   }
@@ -266,15 +266,15 @@ export async function readBoard(venueId: string) {
         at: o.created_at,
         acceptedAt: o.accepted_at,
         readyMinutes: o.ready_minutes,
-        lines: lines.filter((l) => l.order_id === o.id).map((l) => ({ name: l.name_en, qty: l.qty, note: l.note })),
+        lines: lines.filter((l) => l.order_id === o.id).map((l) => ({ name: l.name_en, nameAr: l.name_ar, qty: l.qty, note: l.note })),
       })),
     guestCancelled: orders
       .filter((o) => o.status === "cancelled" && takenAt.has(o.id))
-      .map((o) => ({ id: o.id, table: label(o.table_id), at: takenAt.get(o.id)!, lines: lines.filter((l) => l.order_id === o.id).map((l) => ({ name: l.name_en, qty: l.qty })) })),
+      .map((o) => ({ id: o.id, table: label(o.table_id), at: takenAt.get(o.id)!, lines: lines.filter((l) => l.order_id === o.id).map((l) => ({ name: l.name_en, nameAr: l.name_ar, qty: l.qty })) })),
     // Rounds already served on open tabs, so the till screen can show a table's whole evening. The board does not read it.
     served: orders
       .filter((o) => o.status === "served")
-      .map((o) => ({ id: o.id, table: label(o.table_id), at: o.created_at, lines: lines.filter((l) => l.order_id === o.id).map((l) => ({ name: l.name_en, qty: l.qty, note: l.note })) })),
+      .map((o) => ({ id: o.id, table: label(o.table_id), at: o.created_at, lines: lines.filter((l) => l.order_id === o.id).map((l) => ({ name: l.name_en, nameAr: l.name_ar, qty: l.qty, note: l.note })) })),
     tabs: tabs.map((t) => {
       const own = orders.filter((o) => o.tab_id === t.id);
       const m = money.get(t.id);
@@ -296,7 +296,8 @@ export async function readBoard(venueId: string) {
     menu: categories.map((c) => ({
       id: c.id,
       name: c.name_en,
-      items: items.filter((i) => i.category_id === c.id).map((i) => ({ id: i.id, name: i.name_en, priceFils: i.price_fils, available: i.available })),
+      nameAr: c.name_ar,
+      items: items.filter((i) => i.category_id === c.id).map((i) => ({ id: i.id, name: i.name_en, nameAr: i.name_ar, priceFils: i.price_fils, available: i.available })),
     })),
   };
 }

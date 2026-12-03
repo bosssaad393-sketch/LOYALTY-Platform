@@ -162,3 +162,12 @@
 .tj-in > .ow-panel { width: 100%; }
 .tj-crest { display: block; width: 96px; height: 96px; object-fit: contain; }
 .tj-go { margin-top: 16px; }
+
+/* The way to the till from the staff home: one large row, the venue's gold. */
+.st-till { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 76px; margin: 0 0 14px; padding: 12px 20px; border-radius: var(--r-md); background: var(--gold2); color: var(--on-gold); text-decoration: none; -webkit-tap-highlight-color: transparent; }
+.st-till span { display: grid; gap: 3px; }
+.st-till b { font: 600 22px/1.15 var(--serif); }
+.st-till small { font-size: 14px; opacity: 0.85; }
+.st-till svg { flex: none; }
+[dir="rtl"] .st-till svg { transform: scaleX(-1); }
+.st-till:active { transform: scale(0.99); }

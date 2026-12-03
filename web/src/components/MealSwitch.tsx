@@ -2,47 +2,44 @@
 
 import type { CSSProperties } from "react";
 import { useTranslations } from "next-intl";
-import type { MealPick, MealTimes } from "@/lib/table/meals";
+import type { MealPick } from "@/lib/table/meals";
 import "./mealSwitch.css";
 
-/** "06:00" as "6:00". */
-const clock = (hhmm: string) => hhmm.replace(/^0(\d)/, "$1");
+const PICKS: MealPick[] = ["breakfast", "lunch", "both"];
 
 /**
- * Breakfast, Lunch or Both, at the top of the menu: one track, the picked part filled and sliding between them.
- * The meal being served now carries a small dot, so a guest sees at a glance what the kitchen is cooking.
+ * Breakfast, Lunch or Both. Until the guest has chosen (Saad, 2026-12-03: they must choose, nothing is picked for them)
+ * it is the only thing in the menu's place: three large choices. Once chosen it shrinks to one track at the top of the
+ * menu, the picked part filled and sliding, so the guest can change their mind. Names only, no times.
  */
-export default function MealSwitch({ times, now, value, onChange }: {
-  times: MealTimes | null;
-  now: "breakfast" | "lunch" | null;
-  value: MealPick;
-  onChange: (pick: MealPick) => void;
-}) {
+export default function MealSwitch({ value, onChange }: { value: MealPick | null; onChange: (pick: MealPick) => void }) {
   const t = useTranslations("meals");
-  // Names only (Saad, 2026-12-03: no times on the switch).
-  void times;
-  void clock;
-  const options: { id: MealPick; name: string; hint: string }[] = [
-    { id: "breakfast", name: t("breakfast"), hint: "" },
-    { id: "lunch", name: t("lunch"), hint: "" },
-    { id: "both", name: t("both"), hint: "" },
-  ];
-  const at = Math.max(0, options.findIndex((o) => o.id === value));
+
+  if (value === null) {
+    return (
+      <section className="meal-ask" aria-labelledby="meal-ask-h">
+        <h2 className="meal-ask-h" id="meal-ask-h">{t("choose")}</h2>
+        <div className="meal-ask-list">
+          {PICKS.map((id, i) => (
+            <button key={id} type="button" className="meal-card" style={{ "--i": i } as CSSProperties} onClick={() => onChange(id)}>
+              <b>{t(id)}</b>
+              <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M9 6l6 6-6 6" /></svg>
+            </button>
+          ))}
+        </div>
+      </section>
+    );
+  }
+
+  const at = Math.max(0, PICKS.indexOf(value));
   return (
-    <div className="meal" role="radiogroup" aria-label={t("label")} style={{ "--n": options.length, "--at": at } as CSSProperties}>
+    <div className="meal" role="radiogroup" aria-label={t("label")} style={{ "--n": PICKS.length, "--at": at } as CSSProperties}>
       <span className="meal-thumb" aria-hidden="true" />
-      {options.map((o) => {
-        const on = o.id === value;
+      {PICKS.map((id) => {
+        const on = id === value;
         return (
-          <button key={o.id} type="button" role="radio" aria-checked={on} className={`meal-opt${on ? " on" : ""}`} onClick={() => onChange(o.id)}>
-            <b>{o.name}</b>
-            {o.hint && (
-              <small>
-                {o.id === now && <i className="meal-dot" aria-hidden="true" />}
-                {o.hint}
-                {o.id === now && <span className="ow-sr"> ({t("now")})</span>}
-              </small>
-            )}
+          <button key={id} type="button" role="radio" aria-checked={on} className={`meal-opt${on ? " on" : ""}`} onClick={() => onChange(id)}>
+            <b>{t(id)}</b>
           </button>
         );
       })}

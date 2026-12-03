@@ -3,10 +3,10 @@
  * Pure functions only (no fetch, no React), so tests/tillScreen.test.ts can check them.
  */
 
-export type BoardLine = { name: string; qty: number; note: string | null };
+export type BoardLine = { name: string; nameAr?: string | null; qty: number; note: string | null };
 export type BoardOrder = { id: string; table: string; status: "new" | "accepted" | "ready"; source: string; at: string; acceptedAt: string | null; readyMinutes: number | null; lines: BoardLine[] };
 export type BoardCall = { id: string; table: string; kind: string; at: string; reward?: string; guest?: string | null };
-export type BoardTab = { id: string; table: string; openedAt: string; totalFils: number; paidFils: number; balanceFils: number; paying: boolean; pointsTo: string | null; canClose: boolean; lines?: { name: string; qty: number; priceFils: number }[] };
+export type BoardTab = { id: string; table: string; openedAt: string; totalFils: number; paidFils: number; balanceFils: number; paying: boolean; pointsTo: string | null; canClose: boolean; lines?: { name: string; nameAr?: string | null; qty: number; priceFils: number }[] };
 export type BoardCardPaid = { id: string; table: string; amountFils: number; method: string | null; at: string; closed: boolean };
 export type BoardServed = { id: string; table: string; at: string; lines: BoardLine[] };
 export type BoardTable = { id: string; label: string };
@@ -17,10 +17,14 @@ export type BoardData = {
   orders: BoardOrder[];
   tabs: BoardTab[];
   cardPaid: BoardCardPaid[];
-  guestCancelled?: { id: string; table: string; at: string; lines: { name: string; qty: number }[] }[];
+  guestCancelled?: { id: string; table: string; at: string; lines: { name: string; nameAr?: string | null; qty: number }[] }[];
   /** Rounds already served on open tabs (added for the till; older servers leave it out). */
   served?: BoardServed[];
+  /** The menu, for taking an order at the till. Sold-out dishes come with available: false. */
+  menu?: BoardMenuSection[];
 };
+export type BoardMenuItem = { id: string; name: string; nameAr?: string | null; priceFils: number; available: boolean };
+export type BoardMenuSection = { id: string; name: string; nameAr?: string | null; items: BoardMenuItem[] };
 
 /** A label starting with "O-" is an outside table (Al Roshinah: "O-1".."O-30"). */
 export const isOutside = (label: string) => /^o-/i.test(label.trim());

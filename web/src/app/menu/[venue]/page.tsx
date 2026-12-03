@@ -8,7 +8,7 @@ import { directionOf } from "@/i18n/locale";
 import { brandLanguages, brandVoiceFor, poweredBy } from "@/lib/brand";
 import TalkRow from "@/components/TalkRow";
 import { getVenue } from "@/lib/supabase";
-import { menuMeals, readMenu } from "@/lib/table/db";
+import { readMenu } from "@/lib/table/db";
 import { filsText } from "@/lib/table/rules";
 import "../../t/[code]/table.css";
 import Link from "next/link";
@@ -29,7 +29,7 @@ export default async function MenuPage({ params }: PageProps<"/menu/[venue]">) {
   const locale = await getLocale();
   const t = await getTranslations("menuPage");
   const ar = locale === "ar";
-  const [menu, meals] = await Promise.all([readMenu(venue.id), menuMeals(venue.id)]);
+  const menu = await readMenu(venue.id);
   const name = (x: { nameEn: string; nameAr: string | null }) => (ar && x.nameAr) || x.nameEn;
 
   // A visit venue (a restaurant with a card, no ordering from the phone): its own menu page, in its own look.
@@ -56,7 +56,6 @@ export default async function MenuPage({ params }: PageProps<"/menu/[venue]">) {
           )}
           <VisitMenuView
             labels={{ sections: t("sections"), soldOut: t("soldOut"), close: t("close"), empty: t("empty") }}
-            meals={meals}
             sections={menu.map((c) => ({
               id: c.id,
               name: name(c),

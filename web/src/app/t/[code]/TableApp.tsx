@@ -6,7 +6,7 @@ import { filsText, linesTotal, type RequestKind } from "@/lib/table/rules";
 import type { PayMethod } from "@/lib/tap/rules";
 import type { MenuView } from "@/lib/table/db";
 import MealSwitch from "@/components/MealSwitch";
-import { forMeal, hasBothMeals, type MealPick, type MealTimes } from "@/lib/table/meals";
+import { forMeal, hasBothMeals, type MealPick } from "@/lib/table/meals";
 import "./table.css";
 import { UUID_RE as UUID } from "@/lib/ids";
 import TalkRow, { type TalkOrder, type TalkWords } from "@/components/TalkRow";
@@ -19,21 +19,21 @@ type Reward = { points: number; goal: number; text: string; ready: boolean };
 type Tab = { rounds: Round[]; totalFils: number; paidFils: number; balanceFils: number; pay: PayState; points?: Points; reward?: Reward | null; calls: string[] };
 /** After coming back from Tap: what the payment turned out to be. */
 type PayResult = "checking" | "captured" | "failed" | "review" | "initiated" | null;
-type Props = { token: string; label: string; venueName: string; venueSlug: string; menu: MenuView; initialTab: Tab; poweredBy: string; cardHref: string; /** A visit-card venue: no points and no points reward on this page. */ plain?: boolean; /** The venue's voice assistant, when it has one: guests can order by talking to her. */ voice?: { agentId: string; words: TalkWords }; /** Breakfast and lunch times, for the Breakfast / Lunch / Both switch. */ meals?: { times: MealTimes | null; now: "breakfast" | "lunch" | null } };
+type Props = { token: string; label: string; venueName: string; venueSlug: string; menu: MenuView; initialTab: Tab; poweredBy: string; cardHref: string; /** A visit-card venue: no points and no points reward on this page. */ plain?: boolean; /** The venue's voice assistant, when it has one: guests can order by talking to her. */ voice?: { agentId: string; words: TalkWords }; };
 
 const POLL_MS = 5000;
 
-export default function TableApp({ token, label, venueName, venueSlug, menu: initialMenu, initialTab, poweredBy, cardHref, plain = false, voice, meals }: Props) {
+export default function TableApp({ token, label, venueName, venueSlug, menu: initialMenu, initialTab, poweredBy, cardHref, plain = false, voice }: Props) {
   const t = useTranslations("table");
   const locale = useLocale();
   const ar = locale === "ar";
   const name = (x: { nameEn: string; nameAr: string | null }) => (ar && x.nameAr) || x.nameEn;
 
   const [menu, setMenu] = useState(initialMenu);
-  // Breakfast, Lunch or Both: opens on the meal being served now; the guest can switch. The cart keeps every dish.
+  // Breakfast, Lunch or Both: the guest chooses first (nothing is picked for them), then can switch. The cart keeps every dish.
   const switching = hasBothMeals(menu);
-  const [pick, setPick] = useState<MealPick>(meals?.now ?? "both");
-  const shown = useMemo(() => (switching ? forMeal(menu, pick) : menu), [menu, pick, switching]);
+  const [pick, setPick] = useState<MealPick | null>(null);
+  const shown = useMemo(() => (!switching ? menu : pick ? forMeal(menu, pick) : []), [menu, pick, switching]);
   const [tab, setTab] = useState<Tab>(initialTab);
   const [rewardOpen, setRewardOpen] = useState(false);
   const [rewardBusy, setRewardBusy] = useState(false);
@@ -410,7 +410,7 @@ export default function TableApp({ token, label, venueName, venueSlug, menu: ini
       )}
 
       {switching && (
-        <MealSwitch times={meals?.times ?? null} now={meals?.now ?? null} value={pick} onChange={(next) => { setPick(next); const first = forMeal(menu, next)[0]; if (first) setSection(first.id); }} />
+        <MealSwitch value={pick} onChange={(next) => { setPick(next); const first = forMeal(menu, next)[0]; if (first) setSection(first.id); }} />
       )}
 
       {shown.length > 1 && (

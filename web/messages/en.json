@@ -338,6 +338,7 @@
     "call": "Call us"
   },
   "meals": {
+    "choose": "Choose your menu",
     "label": "Which menu",
     "breakfast": "Breakfast",
     "lunch": "Lunch",

@@ -263,6 +263,13 @@ function StaffScreen({ initialMe, brand, stampVenue = false, visitVenue = false,
         </div>
       </header>
       {(tableBoard ?? (!stampVenue && !visitVenue)) && <StaffAlerts />}
+      {/* The way to the till, where staff take orders (Saad, 2026-12-03): large, on the home screen, not only a chip. */}
+      {(tableBoard ?? (!stampVenue && !visitVenue)) && tab !== "end" && (
+        <a className="st-till" href="/staff/till">
+          <span><b>{t("Till")}</b><small>{t("Take orders, see the tables, close bills")}</small></span>
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M9 6l6 6-6 6" /></svg>
+        </a>
+      )}
 
       {tab !== "end" && (
         <div className="st-today" aria-label={t("Your day so far")}>

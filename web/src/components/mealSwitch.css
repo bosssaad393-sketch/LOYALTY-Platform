@@ -26,9 +26,7 @@
   position: relative;
   z-index: 1;
   display: grid;
-  justify-items: center;
-  align-content: center;
-  gap: 4px;
+  place-items: center;
   min-height: 50px;
   padding: 8px 6px;
   border: 0;
@@ -41,20 +39,40 @@
   transition: color 0.25s ease;
 }
 .meal-opt b { font: 600 16px/1.1 var(--sans); letter-spacing: 0.01em; white-space: nowrap; }
-.meal-opt small {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font: 500 12px/1.2 var(--sans);
-  font-variant-numeric: tabular-nums;
-  color: var(--muted);
-  white-space: nowrap;
-  transition: color 0.25s ease;
-}
 .meal-opt.on { color: var(--coal, #17140f); }
-.meal-opt.on small { color: color-mix(in srgb, var(--coal, #17140f) 70%, transparent); }
-.meal-opt:focus-visible { outline: 2px solid var(--sand, var(--gold2)); outline-offset: 2px; }
-/* The meal being served now: a small round mark, the venue's sand on the glass, its deep ground on the filled tab. */
-.meal-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--sand, var(--gold2)); }
-.meal-opt.on .meal-dot { background: var(--bg); }
-@media (prefers-reduced-motion: reduce) { .meal-thumb, .meal-opt, .meal-opt small { transition: none; } }
+.meal-opt:focus-visible, .meal-card:focus-visible { outline: 2px solid var(--sand, var(--gold2)); outline-offset: 2px; }
+
+/* Before the guest has chosen: the question and three large choices, in the menu's place. */
+.meal-ask { margin: 28px 0 0; }
+.meal-ask-h { font: 600 24px/1.2 var(--serif); }
+[lang="ar"] .meal-ask-h { font-family: var(--display-arabic, var(--serif)), var(--serif); font-weight: 500; line-height: 1.4; }
+.meal-ask-list { display: grid; gap: 12px; margin: 16px 0 0; }
+.meal-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 76px;
+  padding: 0 22px;
+  border: 1px solid color-mix(in srgb, var(--gold, #c9a96e) 30%, rgb(255 255 255 / 0.12));
+  border-radius: 22px;
+  background: color-mix(in srgb, var(--bg) 52%, transparent);
+  -webkit-backdrop-filter: blur(14px) saturate(1.2);
+  backdrop-filter: blur(14px) saturate(1.2);
+  color: var(--text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  animation: meal-in 0.5s cubic-bezier(0.22, 0.8, 0.2, 1) both;
+  animation-delay: calc(var(--i) * 70ms);
+  transition: background-color 0.2s ease, color 0.2s ease, transform 0.2s ease;
+}
+.meal-card b { font: 600 22px/1.15 var(--serif); }
+[lang="ar"] .meal-card b { font-family: var(--display-arabic, var(--serif)), var(--serif); font-weight: 500; }
+.meal-card svg { flex: none; color: var(--sand, var(--gold2)); }
+[dir="rtl"] .meal-card svg { transform: scaleX(-1); }
+.meal-card:active { transform: scale(0.985); background: var(--sand, var(--gold2, #d8c08f)); color: var(--coal, #17140f); }
+.meal-card:active svg { color: inherit; }
+@keyframes meal-in { from { opacity: 0; transform: translateY(10px); } }
+@media (prefers-reduced-motion: reduce) { .meal-thumb, .meal-opt, .meal-card { transition: none; animation: none; } }

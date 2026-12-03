@@ -147,7 +147,7 @@ describe("a guest cancels a round", () => {
     await cancel(orderId, cookie);
     const board = await (await boardGET()).json();
     expect(board.orders.find((o: { id: string }) => o.id === orderId)).toBeUndefined();
-    expect(board.guestCancelled).toEqual([expect.objectContaining({ id: orderId, table: "1", lines: [{ name: "Karak", qty: 2 }] })]);
+    expect(board.guestCancelled).toEqual([expect.objectContaining({ id: orderId, table: "1", lines: [{ name: "Karak", nameAr: null, qty: 2 }] })]);
   });
   it("refuses a request that is not a round id", async () => {
     expect((await cancelPOST(req("POST", { orderId: "x" }), tok(TOKEN_A))).status).toBe(400);

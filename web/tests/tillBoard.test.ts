@@ -62,7 +62,7 @@ describe("board data for the till", () => {
   });
   it("adds the served rounds of open tabs, with their dishes, and leaves the board's live rounds as they were", async () => {
     const b = await (await boardGET()).json();
-    expect(b.served).toEqual([{ id: SERVED, table: "1", at: AT, lines: [{ name: "Karak", qty: 2, note: null }] }]);
+    expect(b.served).toEqual([{ id: SERVED, table: "1", at: AT, lines: [{ name: "Karak", nameAr: null, qty: 2, note: null }] }]);
     expect(b.orders.map((o: { id: string }) => o.id)).toEqual([FRESH]);
     expect(JSON.stringify(b)).not.toContain("B secret");
   });
