@@ -22,9 +22,20 @@ function serviceAccount(): ServiceAccount {
   const raw = process.env.GOOGLE_WALLET_SA_JSON
     ?? (process.env.GOOGLE_WALLET_SA_FILE ? readFileSync(process.env.GOOGLE_WALLET_SA_FILE, "utf8") : undefined);
   if (!raw) throw new Error("Google Wallet is not configured (GOOGLE_WALLET_SA_JSON or GOOGLE_WALLET_SA_FILE).");
-  const sa = JSON.parse(raw) as ServiceAccount;
-  if (!sa.client_email || !sa.private_key) throw new Error("Google Wallet service account JSON is incomplete.");
-  return sa;
+  // The key file as downloaded, or the same pasted inside quotes, or base64 (a paste into a settings page can add either).
+  let sa: unknown = raw.trim();
+  for (let i = 0; i < 3 && typeof sa === "string"; i++) {
+    const text: string = sa.trim();
+    try { sa = JSON.parse(text); } catch { sa = /^[A-Za-z0-9+/=\s]+$/.test(text) ? Buffer.from(text, "base64").toString("utf8") : null; }
+  }
+  const key = sa as Partial<ServiceAccount> | null;
+  if (!key || typeof key !== "object" || !key.client_email || !key.private_key) {
+    // Says what is there, never the values, so a wrong paste can be told from a missing one.
+    const shape = key && typeof key === "object" ? `fields: ${Object.keys(key).slice(0, 12).join(", ") || "none"}` : `a ${typeof sa}, ${raw.length} characters`;
+    throw new Error(`Google Wallet service account JSON is incomplete (${shape}).`);
+  }
+  // A key pasted through some editors keeps backslash-n as two characters; the signer needs real line breaks.
+  return { client_email: key.client_email, private_key: key.private_key.replace(/\\n/g, "\n") };
 }
 
 function issuerId(): string {
