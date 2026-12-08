@@ -15,13 +15,28 @@ export type OrderAction = "accept" | "ready" | "serve" | "cancel";
 
 export const CartInput = z.object({
   items: z
-    .array(z.object({ id: z.uuid(), qty: z.number().int().min(1).max(20), note: z.string().trim().max(120).optional() }))
+    .array(z.object({ id: z.uuid(), qty: z.number().int().min(1).max(20), note: z.string().trim().max(120).optional(), opts: z.array(z.number().int().min(0).max(19)).max(20).optional() }))
     .min(1)
     .max(30),
 });
 export type Cart = z.infer<typeof CartInput>;
 
-export type MenuRow = { id: string; name_en: string; name_ar: string | null; price_fils: number; available: boolean; active: boolean };
+/** One option the owner put on a dish. `extra` = the guest may add any number of these; otherwise it is one of the "choose one" set. `fils` = added to the dish price. */
+export type Choice = { en: string; ar: string | null; fils?: number; extra?: boolean };
+export type MenuRow = { id: string; name_en: string; name_ar: string | null; price_fils: number; available: boolean; active: boolean; choices?: Choice[] | null };
+
+/** The options a line asked for, checked against the dish: every extra once, and at most one of the "choose one" set. */
+export function chosenOptions(choices: Choice[] | null | undefined, opts: number[] | undefined): Choice[] {
+  let one = false;
+  return [...new Set(opts ?? [])].map((k) => choices?.[k]).filter((c): c is Choice => {
+    if (!c) return false;
+    if (c.extra) return true;
+    if (one) return false;
+    one = true;
+    return true;
+  });
+}
+export const optionsFils = (chosen: Choice[]) => chosen.reduce((sum, c) => sum + (c.fils ?? 0), 0);
 export type PricedLine = { item_id: string; name_en: string; name_ar: string | null; price_fils: number; qty: number; note: string | null };
 
 /** Turns a cart into order lines using the server's own menu. Anything missing, removed or sold out stops the whole order. */
@@ -31,7 +46,10 @@ export function priceCart(cart: Cart, menu: MenuRow[]): { ok: true; lines: Price
   if (unavailable.length) return { ok: false, unavailable };
   const lines = cart.items.map((i): PricedLine => {
     const m = byId.get(i.id)!;
-    return { item_id: m.id, name_en: m.name_en, name_ar: m.name_ar, price_fils: m.price_fils, qty: i.qty, note: i.note || null };
+    // The options are priced here, from the server's menu, and written into the kitchen note so every screen shows them.
+    const chosen = chosenOptions(m.choices, i.opts);
+    const note = [...chosen.map((c) => c.ar || c.en), i.note ?? ""].filter(Boolean).join(" · ").slice(0, 120);
+    return { item_id: m.id, name_en: m.name_en, name_ar: m.name_ar, price_fils: m.price_fils + optionsFils(chosen), qty: i.qty, note: note || null };
   });
   return { ok: true, lines, totalFils: linesTotal(lines) };
 }

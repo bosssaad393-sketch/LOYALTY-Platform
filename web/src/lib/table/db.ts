@@ -12,7 +12,7 @@ import { mealNow, readMealTimes, showsAt, type Meal, type MealTimes } from "./me
 export type { MealTimes } from "./meals";
 import {
   linesTotal, ORDER_STAFF_COLUMNS, orderPatch, priceCart, REWARD_KIND, salesReport, staffTable, tabCanClose, waitTable,
-  type Cart, type MenuRow, type OrderAction, type OrderStatus, type RequestKind,
+  type Cart, type Choice, type MenuRow, type OrderAction, type OrderStatus, type RequestKind,
 } from "./rules";
 
 // Every read and write here filters by venue. The venue comes from the table token (guests) or the signed-in person (staff, owner),
@@ -33,7 +33,7 @@ export async function findTable(token: string): Promise<TableRef | null> {
 // ---- menu ---------------------------------------------------------------------------------------------------------
 
 type CategoryRow = { id: string; name_en: string; name_ar: string | null; sort: number; meal?: Meal | null };
-type ItemRow = MenuRow & { category_id: string; note_en: string | null; note_ar: string | null; image_url: string | null; sort: number; choices?: { en: string; ar: string | null }[] | null };
+type ItemRow = MenuRow & { category_id: string; note_en: string | null; note_ar: string | null; image_url: string | null; sort: number };
 
 async function menuRows(venueId: string) {
   const categories = must(await db().from("menu_categories").select("id, name_en, name_ar, sort, meal").eq("venue_id", venueId).eq("active", true).order("sort")) as CategoryRow[];
@@ -47,7 +47,7 @@ export async function venueMealTimes(venueId: string): Promise<MealTimes | null>
   return readMealTimes(row?.meal_times);
 }
 
-export type MenuView = { id: string; nameEn: string; nameAr: string | null; meal?: Meal; items: { id: string; nameEn: string; nameAr: string | null; noteEn: string | null; noteAr: string | null; imageUrl: string | null; priceFils: number; available: boolean; choices?: { en: string; ar: string | null }[] | null }[] }[];
+export type MenuView = { id: string; nameEn: string; nameAr: string | null; meal?: Meal; items: { id: string; nameEn: string; nameAr: string | null; noteEn: string | null; noteAr: string | null; imageUrl: string | null; priceFils: number; available: boolean; choices?: Choice[] | null }[] }[];
 
 /** The venue's meal times and the meal being served now, for the guest's Breakfast / Lunch / Both switch. */
 export async function menuMeals(venueId: string, now?: Date): Promise<{ times: MealTimes | null; now: "breakfast" | "lunch" | null }> {
@@ -120,7 +120,7 @@ export type OrderOutcome = { ok: true; orderId: string } | { ok: false; unavaila
 /** Places one round on the table's tab. Prices and names come from the menu here on the server. */
 export async function placeOrder(table: { id: string; venueId: string }, cart: Cart, by: { source: "guest" } | { source: "staff"; staffId: string }): Promise<OrderOutcome> {
   const ids = [...new Set(cart.items.map((i) => i.id))];
-  const menu = must(await db().from("menu_items").select("id, name_en, name_ar, price_fils, available, active").eq("venue_id", table.venueId).in("id", ids)) as MenuRow[];
+  const menu = must(await db().from("menu_items").select("id, name_en, name_ar, price_fils, available, active, choices").eq("venue_id", table.venueId).in("id", ids)) as MenuRow[];
   const priced = priceCart(cart, menu);
   if (!priced.ok) return priced;
 
@@ -404,8 +404,8 @@ export async function addCategory(venueId: string, nameEn: string, nameAr: strin
   must(await db().from("menu_categories").insert({ venue_id: venueId, name_en: nameEn, name_ar: nameAr, sort: Date.now() % 2_000_000_000 }).select("id"));
 }
 
-export type ItemFields = { nameEn: string; nameAr: string | null; noteEn: string | null; noteAr: string | null; priceFils: number };
-const itemColumns = (f: ItemFields) => ({ name_en: f.nameEn, name_ar: f.nameAr, note_en: f.noteEn, note_ar: f.noteAr, price_fils: f.priceFils });
+export type ItemFields = { nameEn: string; nameAr: string | null; noteEn: string | null; noteAr: string | null; priceFils: number; choices?: Choice[] };
+const itemColumns = (f: ItemFields) => ({ name_en: f.nameEn, name_ar: f.nameAr, note_en: f.noteEn, note_ar: f.noteAr, price_fils: f.priceFils, ...(f.choices ? { choices: f.choices.length ? f.choices : null } : {}) });
 
 export async function addItem(venueId: string, categoryId: string, fields: ItemFields): Promise<boolean> {
   const category = must(await db().from("menu_categories").select("id").eq("id", categoryId).eq("venue_id", venueId).eq("active", true).maybeSingle());

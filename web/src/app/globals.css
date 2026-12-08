@@ -909,3 +909,9 @@ button.me-fact:disabled small { color: var(--dim); }
 @media (prefers-reduced-motion: reduce) {
   .me-chev { transition: none; }
 }
+
+/* Owner menu: the options on a dish (choose one / extra, with an optional extra price). */
+.me-opts { display: grid; gap: 12px; margin-block-start: 8px; }
+.me-opt { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding-block-end: 12px; border-block-end: 1px solid var(--line); }
+.me-opts > .ow-btn { justify-self: start; }
+@media (min-width: 720px) { .me-opt { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 0.8fr) auto; align-items: center; border: 0; padding: 0; } }

@@ -10,6 +10,7 @@ import { forMeal, hasBothMeals, type MealPick } from "@/lib/table/meals";
 import "./table.css";
 import { UUID_RE as UUID } from "@/lib/ids";
 import TalkRow, { type TalkOrder, type TalkWords } from "@/components/TalkRow";
+import { chosenOptions, optionsFils } from "@/lib/table/rules";
 import { voiceBrief, voiceLines, voiceNumbers, voiceSummary, voiceUpdate } from "@/lib/table/voiceOrder";
 
 type Round = { id: string; status: string; readyMinutes: number | null; acceptedAt: string | null; canCancel?: boolean; lines: { nameEn: string; nameAr: string | null; qty: number; note: string | null }[] };
@@ -41,7 +42,7 @@ export default function TableApp({ token, label, venueName, venueSlug, menu: ini
   /** A short note for the kitchen on a dish ("no onions"). Written by the voice assistant; sent with the order. */
   const [notes, setNotes] = useState<Record<string, string>>({});
   /** The option the guest picked for a dish that asks for one ("Crispy" / "Not crispy"): the index into its choices. */
-  const [opt, setOpt] = useState<Record<string, number>>({});
+  const [opt, setOpt] = useState<Record<string, number[]>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
@@ -140,7 +141,18 @@ export default function TableApp({ token, label, venueName, venueSlug, menu: ini
   const allItems = useMemo(() => menu.flatMap((c) => c.items), [menu]);
   const picked = allItems.filter((i) => i.available && (qty[i.id] ?? 0) > 0);
   const count = picked.reduce((n, i) => n + qty[i.id], 0);
-  const total = linesTotal(picked.map((i) => ({ price_fils: i.priceFils, qty: qty[i.id] })));
+  /** One dish with the options the guest picked on it. The server prices the order again from its own menu. */
+  const unit = (i: (typeof picked)[number]) => i.priceFils + optionsFils(chosenOptions(i.choices, opt[i.id]));
+  function choose(i: (typeof picked)[number], k: number) {
+    setError(null);
+    const extra = Boolean(i.choices?.[k]?.extra);
+    setOpt((x) => {
+      const now = x[i.id] ?? [];
+      if (extra) return { ...x, [i.id]: now.includes(k) ? now.filter((n) => n !== k) : [...now, k] };
+      return { ...x, [i.id]: [...now.filter((n) => i.choices?.[n]?.extra), k] };
+    });
+  }
+  const total = linesTotal(picked.map((i) => ({ price_fils: unit(i), qty: qty[i.id] })));
 
   function change(id: string, by: number) {
     setError(null);
@@ -166,17 +178,12 @@ export default function TableApp({ token, label, venueName, venueSlug, menu: ini
 
   /** The guest's own Send: every dish that asks for a choice needs one, and the choice travels in the kitchen note. */
   function sendCart() {
-    if (picked.some((i) => i.choices?.length && opt[i.id] === undefined)) { setError(t("chooseFirst")); return; }
-    const full: Record<string, string> = {};
-    for (const i of picked) {
-      const c = i.choices?.[opt[i.id]];
-      const text = [c ? c.ar || c.en : "", (notes[i.id] ?? "").trim()].filter(Boolean).join(" · ");
-      if (text) full[i.id] = text;
-    }
-    void send(voiceLines(menu, { qty, notes: full }));
+    const missing = (i: (typeof picked)[number]) => (i.choices ?? []).some((c) => !c.extra) && !(opt[i.id] ?? []).some((k) => i.choices?.[k] && !i.choices[k].extra);
+    if (picked.some(missing)) { setError(t("chooseFirst")); return; }
+    void send(picked.map((i) => ({ id: i.id, qty: qty[i.id], ...((notes[i.id] ?? "").trim() ? { note: notes[i.id].trim() } : {}), ...(opt[i.id]?.length ? { opts: opt[i.id] } : {}) })));
   }
 
-  async function send(lines: { id: string; qty: number; note?: string }[] = voiceLines(menu, { qty, notes })) {
+  async function send(lines: { id: string; qty: number; note?: string; opts?: number[] }[] = voiceLines(menu, { qty, notes })) {
     setBusy(true);
     setError(null);
     const data = await post("order", { items: lines });
@@ -514,14 +521,21 @@ export default function TableApp({ token, label, venueName, venueSlug, menu: ini
                   <button type="button" className="add" aria-label={t("more", { item: name(i) })} onClick={() => change(i.id, 1)}>+</button>
                 </div>
                 <b>{name(i)}</b>
-                <em>{money(i.priceFils * qty[i.id])}</em>
+                <em>{money(unit(i) * qty[i.id])}</em>
                 <div className="tb-lineextra">
                   {i.choices && i.choices.length > 0 && (
-                    <div className="tb-choices" role="group" aria-label={t("choose")}>
-                      {i.choices.map((c, k) => (
-                        <button key={k} type="button" className={`tb-choice${opt[i.id] === k ? " on" : ""}`} aria-pressed={opt[i.id] === k} onClick={() => { setError(null); setOpt((x) => ({ ...x, [i.id]: k })); }}>{(ar && c.ar) || c.en}</button>
+                    <>
+                      {[false, true].map((extra) => i.choices!.some((c) => Boolean(c.extra) === extra) && (
+                        <div key={String(extra)} className="tb-choices" role="group" aria-label={t(extra ? "extras" : "choose")}>
+                          <small className="tb-choicecap">{t(extra ? "extras" : "choose")}</small>
+                          {i.choices!.map((c, k) => Boolean(c.extra) === extra && (
+                            <button key={k} type="button" className={`tb-choice${(opt[i.id] ?? []).includes(k) ? " on" : ""}`} aria-pressed={(opt[i.id] ?? []).includes(k)} onClick={() => choose(i, k)}>
+                              {(ar && c.ar) || c.en}{c.fils ? <span dir="ltr"> +{money(c.fils)}</span> : null}
+                            </button>
+                          ))}
+                        </div>
                       ))}
-                    </div>
+                    </>
                   )}
                   <input className="tb-noteinput" type="text" dir="auto" maxLength={80} placeholder={t("notePh")} aria-label={t("noteFor", { item: name(i) })} value={notes[i.id] ?? ""} onChange={(e) => setNotes((x) => ({ ...x, [i.id]: e.target.value }))} />
                 </div>

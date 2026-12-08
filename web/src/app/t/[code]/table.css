@@ -130,3 +130,5 @@ p.tb-card { cursor: default; }
 .tb-choice { min-height: 44px; padding: 0 16px; border-radius: var(--r-pill); border: 1px solid var(--line); background: var(--surface2); color: inherit; font: inherit; cursor: pointer; }
 .tb-choice.on { border-color: var(--gold2); color: var(--gold2); font-weight: 700; }
 .tb-noteinput { width: 100%; min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface2); color: inherit; font: inherit; font-size: 16px; }
+.tb-choices { align-items: center; }
+.tb-choicecap { flex-basis: 100%; color: var(--muted); font-size: var(--fs-xs); }
