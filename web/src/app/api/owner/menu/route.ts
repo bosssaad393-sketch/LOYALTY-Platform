@@ -5,7 +5,7 @@ import { addCategory, addItem, editItem, readMenu, removeItem } from "@/lib/tabl
 import { parsePriceFils, type Choice } from "@/lib/table/rules";
 
 const optional = (max: number) => z.string().trim().max(max).optional().transform((v) => v || null);
-const Fields = z.object({ nameEn: z.string().trim().min(1).max(80), nameAr: optional(80), noteEn: optional(400), noteAr: optional(400), price: z.string(),
+const Fields = z.object({ nameEn: z.string().trim().min(1).max(80), nameAr: optional(80), noteEn: optional(400), noteAr: optional(400), price: z.string(), posName: z.string().trim().max(60).optional(), posGroup: z.string().trim().max(60).optional(),
   choices: z.array(z.object({ en: z.string().trim().min(1).max(40), ar: optional(40), price: z.string().trim().max(12).optional(), extra: z.boolean().optional(), group: z.number().int().min(0).max(3).optional() })).max(12).optional(),
 });
 type OptionIn = NonNullable<z.infer<typeof Fields>["choices"]>;

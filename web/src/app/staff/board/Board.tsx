@@ -7,7 +7,7 @@ import { filsMoney } from "@/lib/format";
 import { tx } from "@/lib/uiArabic";
 import { LangToggle, UiLangProvider, useT, type T, type UiLang } from "@/lib/uiLang";
 
-type Line = { name: string; nameAr?: string | null; qty: number; note: string | null };
+type Line = { name: string; nameAr?: string | null; qty: number; note: string | null; pos?: string; posGroup?: string | null };
 type Order = { id: string; table: string; status: "new" | "accepted" | "ready"; source: string; at: string; acceptedAt: string | null; readyMinutes: number | null; lines: Line[] };
 type Call = { id: string; table: string; kind: string; at: string; reward?: string; guest?: string | null };
 type TabRow = { id: string; table: string; openedAt: string; totalFils: number; paidFils: number; balanceFils: number; paying: boolean; pointsTo: string | null; canClose: boolean; lines?: { name: string; nameAr?: string | null; qty: number; priceFils: number }[] };
@@ -182,7 +182,7 @@ function BoardScreen({ venue }: { venue: string }) {
 
   const lines = (o: Order) => (
     <ul className="bd-lines">
-      {o.lines.map((l, i) => <li key={i}><b>{l.qty}×</b> {dish(t, l)}{l.note && <small>{l.note}</small>}</li>)}
+      {o.lines.map((l, i) => <li key={i}><b>{l.qty}×</b> {dish(t, l)}{l.pos && <small className="pos">Invo: {l.posGroup ? `${l.posGroup} › ` : ""}{l.pos}</small>}{l.note && <small>{l.note}</small>}</li>)}
     </ul>
   );
 

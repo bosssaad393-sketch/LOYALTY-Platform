@@ -263,7 +263,7 @@ function Lines({ lines }: { lines: BoardLine[] }) {
   const t = useT();
   return (
     <ul className="tl-lines">
-      {lines.map((l, i) => <li key={i}><b>{l.qty}×</b> <span>{dish(t, l)}{l.note && <small>{l.note}</small>}</span></li>)}
+      {lines.map((l, i) => <li key={i}><b>{l.qty}×</b> <span>{dish(t, l)}{l.pos && <small className="pos">Invo: {l.posGroup ? `${l.posGroup} › ` : ""}{l.pos}</small>}{l.note && <small>{l.note}</small>}</span></li>)}
     </ul>
   );
 }

@@ -210,3 +210,4 @@
   .tl-ordermenu, .tl-orderpick { padding-inline: 16px; }
   .tl-order .tl-sheethead { flex-wrap: wrap; }
 }
+.tl-lines small.pos { opacity: .8; direction: ltr; unicode-bidi: isolate; display: block; }

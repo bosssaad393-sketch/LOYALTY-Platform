@@ -79,7 +79,7 @@ export default function DishSheet({ call, menu, target, onMenu, onClose, onSaved
     e.preventDefault();
     const f = new FormData(e.currentTarget);
     const text = (k: string) => String(f.get(k) ?? "").trim();
-    const fields = { nameEn: text("nameEn"), nameAr: text("nameAr"), noteEn: text("noteEn"), noteAr: text("noteAr"), price: text("price"), choices: options.filter((o) => o.en.trim()).map((o) => ({ en: o.en.trim(), ar: o.ar.trim(), price: o.price.trim(), extra: o.extra, group: o.group })) };
+    const fields = { nameEn: text("nameEn"), nameAr: text("nameAr"), noteEn: text("noteEn"), noteAr: text("noteAr"), price: text("price"), posName: text("posName"), posGroup: text("posGroup"), choices: options.filter((o) => o.en.trim()).map((o) => ({ en: o.en.trim(), ar: o.ar.trim(), price: o.price.trim(), extra: o.extra, group: o.group })) };
     setNote(null);
     if (dish) {
       setBusy("save");
@@ -141,6 +141,18 @@ export default function DishSheet({ call, menu, target, onMenu, onClose, onSaved
           <label className="ow-field me-price-in">
             <span className="ow-lbl">{t("Price in BHD")}</span>
             <input className="ow-in" name="price" required inputMode="decimal" dir="ltr" placeholder="1.500" defaultValue={dish ? filsText(dish.priceFils) : ""} autoComplete="off" />
+          </label>
+        </div>
+
+        <div className="ow-sheet-sec me-sheet-grid">
+          <p className="ow-note">{t("Only staff see these. Type the dish as your till (Invo) names it, so staff tap the right button when they key the order in.")}</p>
+          <label className="ow-field">
+            <span className="ow-lbl">{t("Name on the till")}</span>
+            <input className="ow-in" name="posName" maxLength={60} dir="ltr" defaultValue={dish?.posName ?? ""} placeholder="Sunny Side up" autoComplete="off" />
+          </label>
+          <label className="ow-field">
+            <span className="ow-lbl">{t("Till button group")}</span>
+            <input className="ow-in" name="posGroup" maxLength={60} dir="ltr" defaultValue={dish?.posGroup ?? ""} placeholder="In the Pan" autoComplete="off" />
           </label>
         </div>
 

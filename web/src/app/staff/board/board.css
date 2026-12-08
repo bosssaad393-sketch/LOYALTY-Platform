@@ -146,3 +146,4 @@
   .rg-floor, .rg-ticket { position: sticky; inset-block-start: 12px; max-height: calc(100dvh - 24px); overflow: auto; }
   .rg-bar { display: none; }
 }
+.bd-lines small.pos { color: var(--ink, inherit); opacity: .8; font-variant-numeric: tabular-nums; direction: ltr; unicode-bidi: isolate; }

@@ -2149,6 +2149,13 @@ alter table table_requests add constraint table_requests_kind_check check (kind 
 alter table menu_items add column if not exists choices jsonb;
 
 -- ===================================================================================================
+-- 0044_dish_till_names.sql
+-- ===================================================================================================
+-- The dish as the venue's own till (e.g. Invo) names it, and the till's button group. Staff only; guests never see it.
+alter table menu_items add column if not exists pos_name text;
+alter table menu_items add column if not exists pos_group text;
+
+-- ===================================================================================================
 -- roshinah.sql
 -- ===================================================================================================
 -- Al Roshinah Restaurant & Cafe: one business, two branches (we start in Sanad), a visit card, and the first voucher.
