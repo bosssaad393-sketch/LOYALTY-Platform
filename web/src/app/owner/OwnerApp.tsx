@@ -155,7 +155,7 @@ function OwnerScreen({ initialMe, initialTab = "overview", brand, sample = null,
             )}
           </div>
           <button className="ow-chip ow-lock" type="button" onClick={lock}>{t("Lock")}</button>
-          <LangToggle className="ow-chip" />
+          <LangToggle className="ow-chip" staff />
           {canSee && (
             <nav className="ow-nav" aria-label={t("Owner sections")}>
               {tabs.map((x) => (

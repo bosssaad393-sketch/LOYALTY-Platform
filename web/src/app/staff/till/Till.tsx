@@ -175,7 +175,7 @@ function TillScreen({ venue, role }: { venue: string; role: string }) {
           <span className={`tl-btn tl-alerts${sound ? " on" : ""}`} role="status">{sound ? t("Alerts on") : t("Touch the screen once for sound")}</span>
           <a className="tl-btn tl-link" href="/staff/board">{t("Table board")}</a>
           <a className="tl-btn tl-link" href="/staff">{t("Staff app")}</a>
-          <LangToggle className="tl-btn tl-link" />
+          <LangToggle className="tl-btn tl-link" staff />
         </div>
       </header>
 

@@ -1,7 +1,7 @@
+import { staffLang } from "@/lib/staffLang";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
-import { getLocale } from "next-intl/server";
 import { brandName } from "@/lib/brand";
 import { currentStaff } from "@/lib/staffAuth";
 import Till from "./Till";
@@ -18,6 +18,6 @@ export default async function TillPage() {
   await connection();
   const staff = await currentStaff("staff");
   if (!staff) redirect("/staff");
-  const lang = (await getLocale()) === "ar" ? "ar" : "en";
+  const lang = await staffLang();
   return <Till venue={staff.venueName} lang={lang} role={staff.role} />;
 }

@@ -258,7 +258,7 @@ function StaffScreen({ initialMe, brand, stampVenue = false, visitVenue = false,
         <div className="st-actions">
           {(tableBoard ?? (!stampVenue && !visitVenue)) && <a className="chip" href="/staff/board">{t("Table board")}</a>}
           {(tableBoard ?? (!stampVenue && !visitVenue)) && <a className="chip" href="/staff/till">{t("Till screen")}</a>}
-          <LangToggle />
+          <LangToggle staff />
           <button className="chip" type="button" onClick={lock}>{t("Lock")}</button>
         </div>
       </header>

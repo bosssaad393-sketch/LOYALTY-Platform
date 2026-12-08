@@ -3,6 +3,7 @@
 import { createContext, useContext, useMemo, type ReactNode } from "react";
 import { LOCALE_COOKIE } from "@/i18n/locale";
 import { AR } from "./uiArabic";
+import { STAFF_LANG_COOKIE } from "./staffLangCookie";
 
 /**
  * The language of the owner and staff screens. The page reads the venue's language (the same choice as the guest pages:
@@ -38,7 +39,7 @@ export function useT(): T {
 }
 
 /** Switches the owner/staff screens (and the guest pages) to the other language and reloads. */
-export function LangToggle({ className = "chip" }: { className?: string }) {
+export function LangToggle({ className = "chip", staff = false }: { className?: string; /** Staff and owner screens: keep this tablet's own choice, apart from the guest pages. */ staff?: boolean }) {
   const t = useT();
   const other: UiLang = t.lang === "ar" ? "en" : "ar";
   return (
@@ -47,7 +48,7 @@ export function LangToggle({ className = "chip" }: { className?: string }) {
       className={className}
       lang={other}
       onClick={() => {
-        document.cookie = `${LOCALE_COOKIE}=${other}; path=/; max-age=31536000; samesite=lax`;
+        document.cookie = `${staff ? STAFF_LANG_COOKIE : LOCALE_COOKIE}=${other}; path=/; max-age=31536000; samesite=lax`;
         window.location.reload();
       }}
     >
