@@ -6,6 +6,9 @@ import type { MealPick } from "@/lib/table/meals";
 import "./mealSwitch.css";
 
 const PICKS: MealPick[] = ["breakfast", "lunch", "both"];
+/** The venue's outside-catering menu (a PDF in its public folder). Not set = no such row. Fixed when the site is built. */
+const CATERING = process.env.NEXT_PUBLIC_BRAND_CATERING_URL?.trim() || "";
+const ARROW = <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M9 6l6 6-6 6" /></svg>;
 
 /**
  * Breakfast, Lunch or Both. Until the guest has chosen (Saad, 2026-12-03: they must choose, nothing is picked for them)
@@ -26,6 +29,12 @@ export default function MealSwitch({ value, onChange }: { value: MealPick | null
               <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M9 6l6 6-6 6" /></svg>
             </button>
           ))}
+          {CATERING && (
+            <a className="meal-card" style={{ "--i": PICKS.length } as CSSProperties} href={CATERING} target="_blank" rel="noopener">
+              <b>{t("catering")}</b>
+              {ARROW}
+            </a>
+          )}
         </div>
       </section>
     );

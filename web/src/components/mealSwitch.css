@@ -76,3 +76,4 @@
 .meal-card:active svg { color: inherit; }
 @keyframes meal-in { from { opacity: 0; transform: translateY(10px); } }
 @media (prefers-reduced-motion: reduce) { .meal-thumb, .meal-opt, .meal-card { transition: none; animation: none; } }
+a.meal-card { text-decoration: none; }

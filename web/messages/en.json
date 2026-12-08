@@ -351,6 +351,7 @@
     "breakfast": "Breakfast",
     "lunch": "Lunch",
     "both": "Both",
+    "catering": "Outside catering orders",
     "full": "Full menu",
     "from": "From {time}",
     "range": "{from} – {to}",
