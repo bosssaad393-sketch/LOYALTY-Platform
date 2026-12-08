@@ -10,7 +10,7 @@ import { forMeal, hasBothMeals, type MealPick } from "@/lib/table/meals";
 import "./table.css";
 import { UUID_RE as UUID } from "@/lib/ids";
 import TalkRow, { type TalkOrder, type TalkWords } from "@/components/TalkRow";
-import { chosenOptions, optionsFils } from "@/lib/table/rules";
+import { choiceGroup, chosenOptions, optionsFils } from "@/lib/table/rules";
 import { voiceBrief, voiceLines, voiceNumbers, voiceSummary, voiceUpdate } from "@/lib/table/voiceOrder";
 
 type Round = { id: string; status: string; readyMinutes: number | null; acceptedAt: string | null; canCancel?: boolean; lines: { nameEn: string; nameAr: string | null; qty: number; note: string | null }[] };
@@ -149,7 +149,8 @@ export default function TableApp({ token, label, venueName, venueSlug, menu: ini
     setOpt((x) => {
       const now = x[i.id] ?? [];
       if (extra) return { ...x, [i.id]: now.includes(k) ? now.filter((n) => n !== k) : [...now, k] };
-      return { ...x, [i.id]: [...now.filter((n) => i.choices?.[n]?.extra), k] };
+      const group = choiceGroup(i.choices![k]);
+      return { ...x, [i.id]: [...now.filter((n) => { const c = i.choices?.[n]; return c && (c.extra || choiceGroup(c) !== group); }), k] };
     });
   }
   const total = linesTotal(picked.map((i) => ({ price_fils: unit(i), qty: qty[i.id] })));
@@ -178,7 +179,11 @@ export default function TableApp({ token, label, venueName, venueSlug, menu: ini
 
   /** The guest's own Send: every dish that asks for a choice needs one, and the choice travels in the kitchen note. */
   function sendCart() {
-    const missing = (i: (typeof picked)[number]) => (i.choices ?? []).some((c) => !c.extra) && !(opt[i.id] ?? []).some((k) => i.choices?.[k] && !i.choices[k].extra);
+    const missing = (i: (typeof picked)[number]) => {
+      const asked = new Set((i.choices ?? []).filter((c) => !c.extra).map(choiceGroup));
+      for (const k of opt[i.id] ?? []) { const c = i.choices?.[k]; if (c && !c.extra) asked.delete(choiceGroup(c)); }
+      return asked.size > 0;
+    };
     if (picked.some(missing)) { setError(t("chooseFirst")); return; }
     void send(picked.map((i) => ({ id: i.id, qty: qty[i.id], ...((notes[i.id] ?? "").trim() ? { note: notes[i.id].trim() } : {}), ...(opt[i.id]?.length ? { opts: opt[i.id] } : {}) })));
   }
@@ -525,10 +530,10 @@ export default function TableApp({ token, label, venueName, venueSlug, menu: ini
                 <div className="tb-lineextra">
                   {i.choices && i.choices.length > 0 && (
                     <>
-                      {[false, true].map((extra) => i.choices!.some((c) => Boolean(c.extra) === extra) && (
-                        <div key={String(extra)} className="tb-choices" role="group" aria-label={t(extra ? "extras" : "choose")}>
-                          <small className="tb-choicecap">{t(extra ? "extras" : "choose")}</small>
-                          {i.choices!.map((c, k) => Boolean(c.extra) === extra && (
+                      {[...new Set(i.choices.filter((c) => !c.extra).map(choiceGroup))].sort().map(String).concat(i.choices.some((c) => c.extra) ? ["extra"] : []).map((row) => (
+                        <div key={row} className="tb-choices" role="group" aria-label={t(row === "extra" ? "extras" : "choose")}>
+                          <small className="tb-choicecap">{t(row === "extra" ? "extras" : "choose")}</small>
+                          {i.choices!.map((c, k) => (c.extra ? "extra" : String(choiceGroup(c))) === row && (
                             <button key={k} type="button" className={`tb-choice${(opt[i.id] ?? []).includes(k) ? " on" : ""}`} aria-pressed={(opt[i.id] ?? []).includes(k)} onClick={() => choose(i, k)}>
                               {(ar && c.ar) || c.en}{c.fils ? <span dir="ltr"> +{money(c.fils)}</span> : null}
                             </button>

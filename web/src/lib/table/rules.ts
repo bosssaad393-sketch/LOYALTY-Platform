@@ -22,17 +22,19 @@ export const CartInput = z.object({
 export type Cart = z.infer<typeof CartInput>;
 
 /** One option the owner put on a dish. `extra` = the guest may add any number of these; otherwise it is one of the "choose one" set. `fils` = added to the dish price. */
-export type Choice = { en: string; ar: string | null; fils?: number; extra?: boolean };
+export type Choice = { en: string; ar: string | null; fils?: number; extra?: boolean; g?: number };
+/** Which "choose one" question an option belongs to (a dish can ask two: how spicy, and how the egg is done). */
+export const choiceGroup = (c: Choice) => c.g ?? 0;
 export type MenuRow = { id: string; name_en: string; name_ar: string | null; price_fils: number; available: boolean; active: boolean; choices?: Choice[] | null };
 
-/** The options a line asked for, checked against the dish: every extra once, and at most one of the "choose one" set. */
+/** The options a line asked for, checked against the dish: every extra once, and at most one answer to each "choose one" question. */
 export function chosenOptions(choices: Choice[] | null | undefined, opts: number[] | undefined): Choice[] {
-  let one = false;
+  const answered = new Set<number>();
   return [...new Set(opts ?? [])].map((k) => choices?.[k]).filter((c): c is Choice => {
     if (!c) return false;
     if (c.extra) return true;
-    if (one) return false;
-    one = true;
+    if (answered.has(choiceGroup(c))) return false;
+    answered.add(choiceGroup(c));
     return true;
   });
 }

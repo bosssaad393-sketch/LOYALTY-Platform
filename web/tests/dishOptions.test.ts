@@ -16,6 +16,11 @@ describe("dish options", () => {
     const r = priceCart({ items: [{ id: ID, qty: 1, opts: [0, 1, 9, 2, 2] }] }, menu);
     expect(r.ok && r.lines[0]).toMatchObject({ price_fils: 1300, note: "مقرمش · Cheese" });
   });
+  it("takes one answer to each question when a dish asks two", () => {
+    const two = [{ ...menu[0], choices: [{ en: "Spicy", ar: null }, { en: "Not spicy", ar: null }, { en: "Scrambled", ar: null, g: 1 }, { en: "Bullseye", ar: null, g: 1 }] }];
+    const r = priceCart({ items: [{ id: ID, qty: 1, opts: [1, 0, 3, 2] }] }, two);
+    expect(r.ok && r.lines[0]).toMatchObject({ price_fils: 1000, note: "Not spicy · Bullseye" });
+  });
   it("leaves a dish with no options as it was", () => {
     const r = priceCart({ items: [{ id: ID, qty: 1 }] }, [{ ...menu[0], choices: null }]);
     expect(r.ok && r.lines[0]).toMatchObject({ price_fils: 1000, note: null });

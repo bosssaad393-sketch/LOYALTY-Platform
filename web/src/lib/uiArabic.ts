@@ -166,6 +166,7 @@ export const AR: Record<string, string> = {
   "Pay cash: bring the bill": "دفع نقدي: أحضر الفاتورة",
   "Pay by card: bring the card machine": "دفع بالبطاقة: أحضر جهاز البطاقة",
   "Card machine": "جهاز البطاقة",
+  "Choose one (second question)": "اختر واحداً (سؤال ثانٍ)",
   "Options": "الخيارات",
   "What the guest can pick when ordering this dish. \"Choose one\" options are asked every time (crispy or not crispy). \"Extra\" options are optional add-ons (cheese, spicy). An extra price is added to the dish.": "ما يمكن للضيف اختياره عند طلب هذا الطبق. خيارات «اختر واحداً» تُسأل في كل مرة (مقرمش أو غير مقرمش). خيارات «إضافة» اختيارية (جبن، حار). السعر الإضافي يُضاف إلى سعر الطبق.",
   "Option name (English)": "اسم الخيار (بالإنجليزية)",

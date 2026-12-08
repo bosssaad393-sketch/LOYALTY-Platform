@@ -36,9 +36,9 @@ export default function DishSheet({ call, menu, target, onMenu, onClose, onSaved
   const [busy, setBusy] = useState<"save" | "photo" | null>(null);
   const [note, setNote] = useState<Note | null>(null);
   /** The dish's options as the owner types them: "choose one" (crispy or not) or an extra (cheese), with an optional extra price. */
-  const [options, setOptions] = useState<{ en: string; ar: string; price: string; extra: boolean }[]>(() =>
-    (dish?.choices ?? []).map((c) => ({ en: c.en, ar: c.ar ?? "", price: c.fils ? filsText(c.fils) : "", extra: Boolean(c.extra) })));
-  const setOption = (k: number, change: Partial<{ en: string; ar: string; price: string; extra: boolean }>) => setOptions((list) => list.map((o, j) => (j === k ? { ...o, ...change } : o)));
+  const [options, setOptions] = useState<{ en: string; ar: string; price: string; extra: boolean; group: number }[]>(() =>
+    (dish?.choices ?? []).map((c) => ({ en: c.en, ar: c.ar ?? "", price: c.fils ? filsText(c.fils) : "", extra: Boolean(c.extra), group: c.extra ? 0 : (c.g ?? 0) })));
+  const setOption = (k: number, change: Partial<{ en: string; ar: string; price: string; extra: boolean; group: number }>) => setOptions((list) => list.map((o, j) => (j === k ? { ...o, ...change } : o)));
   const name = (x: { nameEn: string; nameAr: string | null }) => (t.lang === "ar" && x.nameAr) || x.nameEn;
 
   // The dish was removed while the sheet was open (another device): nothing left to edit.
@@ -79,7 +79,7 @@ export default function DishSheet({ call, menu, target, onMenu, onClose, onSaved
     e.preventDefault();
     const f = new FormData(e.currentTarget);
     const text = (k: string) => String(f.get(k) ?? "").trim();
-    const fields = { nameEn: text("nameEn"), nameAr: text("nameAr"), noteEn: text("noteEn"), noteAr: text("noteAr"), price: text("price"), choices: options.filter((o) => o.en.trim()).map((o) => ({ en: o.en.trim(), ar: o.ar.trim(), price: o.price.trim(), extra: o.extra })) };
+    const fields = { nameEn: text("nameEn"), nameAr: text("nameAr"), noteEn: text("noteEn"), noteAr: text("noteAr"), price: text("price"), choices: options.filter((o) => o.en.trim()).map((o) => ({ en: o.en.trim(), ar: o.ar.trim(), price: o.price.trim(), extra: o.extra, group: o.group })) };
     setNote(null);
     if (dish) {
       setBusy("save");
@@ -152,15 +152,16 @@ export default function DishSheet({ call, menu, target, onMenu, onClose, onSaved
               <div className="me-opt" key={k}>
                 <input className="ow-in" aria-label={t("Option name (English)")} placeholder={t("Option name (English)")} maxLength={40} dir="ltr" lang="en" value={o.en} onChange={(e) => setOption(k, { en: e.target.value })} autoComplete="off" />
                 <input className="ow-in" aria-label={t("Option name (Arabic)")} placeholder={t("Option name (Arabic)")} maxLength={40} dir="rtl" lang="ar" value={o.ar} onChange={(e) => setOption(k, { ar: e.target.value })} autoComplete="off" />
-                <select className="ow-in ow-select" aria-label={t("Kind of option")} value={o.extra ? "extra" : "one"} onChange={(e) => setOption(k, { extra: e.target.value === "extra" })}>
+                <select className="ow-in ow-select" aria-label={t("Kind of option")} value={o.extra ? "extra" : o.group ? "two" : "one"} onChange={(e) => setOption(k, { extra: e.target.value === "extra", group: e.target.value === "two" ? 1 : 0 })}>
                   <option value="one">{t("Choose one")}</option>
+                  <option value="two">{t("Choose one (second question)")}</option>
                   <option value="extra">{t("Extra")}</option>
                 </select>
                 <input className="ow-in" aria-label={t("Extra price in BHD (optional)")} placeholder={t("Extra price")} inputMode="decimal" dir="ltr" maxLength={12} value={o.price} onChange={(e) => setOption(k, { price: e.target.value })} autoComplete="off" />
                 <button className="ow-btn small" type="button" aria-label={t("Remove this option")} onClick={() => setOptions((list) => list.filter((_, j) => j !== k))}>{t("Remove")}</button>
               </div>
             ))}
-            {options.length < 12 && <button className="ow-btn small" type="button" onClick={() => setOptions((list) => [...list, { en: "", ar: "", price: "", extra: false }])}>{t("Add an option")}</button>}
+            {options.length < 12 && <button className="ow-btn small" type="button" onClick={() => setOptions((list) => [...list, { en: "", ar: "", price: "", extra: false, group: 0 }])}>{t("Add an option")}</button>}
           </div>
         </div>
 

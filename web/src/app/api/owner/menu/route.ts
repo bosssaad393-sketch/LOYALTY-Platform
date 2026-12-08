@@ -6,7 +6,7 @@ import { parsePriceFils, type Choice } from "@/lib/table/rules";
 
 const optional = (max: number) => z.string().trim().max(max).optional().transform((v) => v || null);
 const Fields = z.object({ nameEn: z.string().trim().min(1).max(80), nameAr: optional(80), noteEn: optional(400), noteAr: optional(400), price: z.string(),
-  choices: z.array(z.object({ en: z.string().trim().min(1).max(40), ar: optional(40), price: z.string().trim().max(12).optional(), extra: z.boolean().optional() })).max(12).optional(),
+  choices: z.array(z.object({ en: z.string().trim().min(1).max(40), ar: optional(40), price: z.string().trim().max(12).optional(), extra: z.boolean().optional(), group: z.number().int().min(0).max(3).optional() })).max(12).optional(),
 });
 type OptionIn = NonNullable<z.infer<typeof Fields>["choices"]>;
 /** The dish's options as stored; null when an extra price cannot be read. */
@@ -16,7 +16,7 @@ function readChoices(list: OptionIn | undefined): Choice[] | undefined | null {
   for (const c of list) {
     const fils = !c.price || /^0(\.0{1,3})?$/.test(c.price) ? 0 : parsePriceFils(c.price);
     if (fils === null) return null;
-    out.push({ en: c.en, ar: c.ar, ...(fils ? { fils } : {}), ...(c.extra ? { extra: true } : {}) });
+    out.push({ en: c.en, ar: c.ar, ...(fils ? { fils } : {}), ...(c.extra ? { extra: true } : c.group ? { g: c.group } : {}) });
   }
   return out;
 }
