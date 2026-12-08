@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import { useRouter } from "next/navigation";
 import CountUp from "@/components/CountUp";
 import Island, { type IslandMessage } from "@/components/Island";
 import QrScanner from "./QrScanner";
@@ -82,6 +83,7 @@ export default function StaffApp({ lang = "en", ...props }: StaffProps) {
 function StaffScreen({ initialMe, brand, stampVenue = false, visitVenue = false, tableBoard }: StaffProps) {
   const t = useT();
   const [me, setMe] = useState<Me | null>(initialMe);
+  const router = useRouter();
   const [tab, setTab] = useState<Tab>("guest");
   const [guest, setGuest] = useState<Guest | null>(null);
   const [scanning, setScanning] = useState(false);
@@ -150,7 +152,12 @@ function StaffScreen({ initialMe, brand, stampVenue = false, visitVenue = false,
     setBusy(true); setLoginError(null);
     const r = await api<Me>("/api/staff/pin-login", { pin, area: "staff", venue: brand.slug });
     setBusy(false);
-    if (r.ok) setMe(r.data); else setLoginError(t(r.error));
+    if (r.ok) {
+      setMe(r.data);
+      // The page decided before sign-in which screens this venue has (the till button needs the signed-in venue);
+      // ask the server again now, so the Till button shows straight away, not only after a reload (2026-12-08).
+      router.refresh();
+    } else setLoginError(t(r.error));
   }
 
   async function lock() {

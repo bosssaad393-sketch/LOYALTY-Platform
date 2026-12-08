@@ -91,8 +91,11 @@ function TillScreen({ venue, role }: { venue: string; role: string }) {
     const res = await fetch("/api/staff/board").catch(() => null);
     if (!res) { setOffline(true); return; }
     if (res.status === 401) { window.location.assign("/staff"); return; }
-    setOffline(!res.ok);
-    if (res.ok) setData(await res.json());
+    if (!res.ok) { setOffline(true); return; }
+    const d = await res.json().catch(() => null);
+    if (!d) { setOffline(true); return; }
+    setOffline(false);
+    setData(d);
   }, []);
 
   useEffect(() => {
@@ -130,13 +133,28 @@ function TillScreen({ venue, role }: { venue: string; role: string }) {
     return () => { window.removeEventListener("pointerdown", wake); window.removeEventListener("keydown", wake); };
   }, []);
 
+  // An error stays on screen for a few seconds, then goes, so an old message is never mistaken for a new one.
+  useEffect(() => {
+    if (!error) return;
+    const timer = setTimeout(() => setError(null), 6000);
+    return () => clearTimeout(timer);
+  }, [error]);
+
+  // One action at a time: a double tap on Served, Done or Close sends once, not twice (the second would fail).
+  const pending = useRef(false);
   async function act(path: string, body: unknown): Promise<boolean> {
+    if (pending.current) return false;
+    pending.current = true;
+    try { return await send(path, body); } finally { pending.current = false; }
+  }
+  async function send(path: string, body: unknown): Promise<boolean> {
     setError(null);
     const res = await fetch(`/api/staff/board/${path}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
     if (!res) { setError(t("No connection. Try again.")); return false; }
     const d = await res.json().catch(() => ({}));
     if (res.status === 401) { window.location.assign("/staff"); return false; }
-    if (!res.ok) { setError(t(d.error ?? "Something went wrong.")); void load(); return false; }
+    if (!res.ok) { setError(t(typeof d.error === "string" ? d.error : "Something went wrong.")); void load(); return false; }
+    if (!d || !Array.isArray(d.tables)) { void load(); return true; }
     setData(d);
     setNow(new Date().toISOString());
     return true;
