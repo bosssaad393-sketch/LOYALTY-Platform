@@ -164,6 +164,8 @@ export const AR: Record<string, string> = {
   "Till screen": "شاشة الكاشير",
   "Scan card": "مسح البطاقة",
   "Pay cash: bring the bill": "دفع نقدي: أحضر الفاتورة",
+  "Pay by card: bring the card machine": "دفع بالبطاقة: أحضر جهاز البطاقة",
+  "Card machine": "جهاز البطاقة",
   "Reward: paid with points": "مكافأة: مدفوعة بالنقاط",
   "Inside": "الداخل",
   "Outside": "الخارج",

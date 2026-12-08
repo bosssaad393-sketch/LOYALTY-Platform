@@ -21,9 +21,9 @@ const waited = (from: string, now: string) => Math.max(0, Math.floor(minutesBetw
 const LATE_MIN = 15;
 
 /** What each call asks for, as the board words it. */
-const CALL: Record<string, string> = { coal: tx("Coal"), waiter: tx("Waiter"), bill: tx("Bill"), cash: tx("Pay cash: bring the bill"), reward: tx("Reward: paid with points") };
+const CALL: Record<string, string> = { coal: tx("Coal"), waiter: tx("Waiter"), bill: tx("Bill"), cash: tx("Pay cash: bring the bill"), machine: tx("Pay by card: bring the card machine"), reward: tx("Reward: paid with points") };
 /** The short word on a tile's marker. */
-const MARK: Record<string, string> = { coal: tx("Coal"), waiter: tx("Waiter"), bill: tx("Bill"), cash: tx("Bill"), reward: tx("Reward") };
+const MARK: Record<string, string> = { coal: tx("Coal"), waiter: tx("Waiter"), bill: tx("Bill"), cash: tx("Bill"), machine: tx("Card machine"), reward: tx("Reward") };
 const GROUP: Record<"inside" | "outside" | "all", string> = { inside: tx("Inside"), outside: tx("Outside"), all: tx("Tables") };
 const FILTERS: [TillFilter, string][] = [["all", tx("All")], ["attention", tx("Needs attention")], ["open", tx("Open bills")]];
 
@@ -317,7 +317,7 @@ function TablePanel({ label, tile, data, now, act, onClose, free, onMoved, onTak
           return (
             <article key={c.id} className={`tl-call${m >= 5 ? " late" : ""}`}>
               <div className="tl-row"><strong>{t(CALL[c.kind] ?? c.kind)}</strong><span className="tl-min">{t("{n} min", { n: m })}</span></div>
-              {c.kind === "cash" && tab && <p className="tl-sub">{t("To collect {money}", { money: money(tab.balanceFils) })}</p>}
+              {(c.kind === "cash" || c.kind === "machine") && tab && <p className="tl-sub">{t("To collect {money}", { money: money(tab.balanceFils) })}</p>}
               {c.kind === "reward" && <p className="tl-sub">{c.guest ? t("{name} used their points. Bring: {reward}", { name: c.guest, reward: c.reward || t("the reward") }) : t("Points already taken. Bring: {reward}", { reward: c.reward || t("the reward") })}</p>}
               <button type="button" className="tl-btn tl-do" onClick={() => act("request", { requestId: c.id })}>{c.kind === "reward" ? t("Served") : t("Done")}</button>
             </article>

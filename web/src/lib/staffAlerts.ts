@@ -8,6 +8,7 @@ const CALL: Record<string, string> = {
   waiter: "calls the waiter",
   bill: "asks for the bill",
   cash: "wants to pay in cash",
+  machine: "wants to pay by card: bring the card machine",
   coal: "asks for coal",
   reward: "asks for their reward",
 };

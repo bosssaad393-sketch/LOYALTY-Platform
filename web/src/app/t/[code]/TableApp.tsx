@@ -49,7 +49,7 @@ export default function TableApp({ token, label, venueName, venueSlug, menu: ini
   const paySheet = useRef<HTMLDialogElement>(null);
   const [paying, setPaying] = useState(false);
   const [payOpen, setPayOpen] = useState(false);
-  const [payBusy, setPayBusy] = useState<PayMethod | "cash" | null>(null);
+  const [payBusy, setPayBusy] = useState<PayMethod | "cash" | "machine" | null>(null);
   const [payResult, setPayResult] = useState<PayResult>(null);
   const [asking, setAsking] = useState<string | null>(null);
   const [cancelBusy, setCancelBusy] = useState(false);
@@ -226,7 +226,7 @@ export default function TableApp({ token, label, venueName, venueSlug, menu: ini
     else setError(t("errors.server"));
   }
 
-  const billAsked = tab.calls.includes("bill") || tab.calls.includes("cash");
+  const billAsked = tab.calls.includes("bill") || tab.calls.includes("cash") || tab.calls.includes("machine");
   const waiterAsked = tab.calls.includes("waiter");
   const reward = tab.reward ?? null;
   const rewardAsked = tab.calls.includes("reward");
@@ -271,6 +271,14 @@ export default function TableApp({ token, label, venueName, venueSlug, menu: ini
   async function payCash() {
     setPayBusy("cash");
     const ok = await call("cash");
+    setPayBusy(null);
+    if (ok) setPayOpen(false);
+  }
+
+  /** Card at the table: the cashier sends someone with the card machine (Saad, 2026-12-08). */
+  async function payMachine() {
+    setPayBusy("machine");
+    const ok = await call("machine");
     setPayBusy(null);
     if (ok) setPayOpen(false);
   }
@@ -388,7 +396,9 @@ export default function TableApp({ token, label, venueName, venueSlug, menu: ini
             <div className="tb-paidrow"><span>{t("pay.paidSoFar")}</span><b>{money(tab.paidFils)}</b></div>
           )}
           {tab.balanceFils > 0 && (
-            tab.calls.includes("cash")
+            tab.calls.includes("machine")
+              ? <p className="tb-cashon" role="status">{t("pay.machineOnTheWay")}</p>
+              : tab.calls.includes("cash")
               ? <p className="tb-cashon" role="status">{t("pay.cashOnTheWay")}</p>
               : <button type="button" className="btn primary tb-paybtn" onClick={() => { setError(null); setPayOpen(true); }}>{t("pay.button", { amount: filsText(tab.balanceFils) })}</button>
           )}
@@ -514,6 +524,9 @@ export default function TableApp({ token, label, venueName, venueSlug, menu: ini
               </button>
             </>
           )}
+          <button type="button" className="tb-payopt" disabled={payBusy !== null || paying} onClick={payMachine}>
+            <b>{t("pay.machine")}</b><small>{payBusy === "machine" ? t("sending") : t("pay.machineSub")}</small>
+          </button>
           <button type="button" className="tb-payopt" disabled={payBusy !== null || paying} onClick={payCash}>
             <b>{t("pay.cash")}</b><small>{payBusy === "cash" ? t("sending") : t("pay.cashSub")}</small>
           </button>

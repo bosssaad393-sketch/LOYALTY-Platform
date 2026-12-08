@@ -63,7 +63,7 @@ export function activityView(row: ActivityRow, staffNames: Map<string, string>, 
   const d = row.detail ?? {};
   // Tables: "Table 5", then how a bill was paid and what it came to, or what a call was for.
   const PAID: Record<string, string> = { cash: "Cash", card: "Card", benefit: "Benefit" };
-  const CALL: Record<string, string> = { waiter: "Waiter", bill: "Bill", cash: "Cash", coal: "Coal", reward: "Reward" };
+  const CALL: Record<string, string> = { waiter: "Waiter", bill: "Bill", cash: "Cash", machine: "Card machine", coal: "Coal", reward: "Reward" };
   const took = typeof d.minutes === "number" && d.minutes >= 0 ? `${row.action === "order_served" ? "Served" : "Paid"} after ${durationText(d.minutes)}` : null;
   const why = row.action === "order_cancelled" && typeof d.reason === "string" && d.reason ? `Reason: ${d.reason}` : null;
   const where = row.action === "table_moved" && typeof d.from === "string" && typeof d.to === "string" ? `Table ${d.from} to table ${d.to}` : typeof d.table === "string" && d.table ? `Table ${d.table}` : null;

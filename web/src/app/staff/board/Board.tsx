@@ -20,7 +20,7 @@ type View = "live" | "tabs" | "add" | "soldout";
 const POLL_MS = 4000;
 /** While the board is in the background it still checks, less often, so the alert can reach a locked or switched-away screen. */
 const HIDDEN_EVERY = 4;
-const KIND: Record<string, string> = { coal: tx("Coal"), waiter: tx("Waiter"), bill: tx("Bill"), cash: tx("Pay cash: bring the bill"), reward: tx("Reward: paid with points") };
+const KIND: Record<string, string> = { coal: tx("Coal"), waiter: tx("Waiter"), bill: tx("Bill"), cash: tx("Pay cash: bring the bill"), machine: tx("Pay by card: bring the card machine"), reward: tx("Reward: paid with points") };
 const METHOD: Record<string, string> = { BENEFIT: "BENEFIT", APPLE_PAY: "Apple Pay", VISA: "Visa", MASTERCARD: "Mastercard", MADA: "mada", AMEX: "Amex" };
 
 /** A short two-note chime made in the browser, so there is no sound file to load. */
@@ -222,10 +222,10 @@ function BoardScreen({ venue }: { venue: string }) {
             {data.calls.map((c) => {
               const m = waited(c.at, now);
               return (
-                <article key={c.id} className={`bd-card${m >= 5 ? " late" : ""}${c.kind === "cash" || c.kind === "reward" ? " cash" : ""}`}>
+                <article key={c.id} className={`bd-card${m >= 5 ? " late" : ""}${c.kind === "cash" || c.kind === "machine" || c.kind === "reward" ? " cash" : ""}`}>
                   <div className="bd-row"><strong className="bd-table">{t("Table {label}", { label: c.table })}</strong><span className="bd-clock">{t("{n} min", { n: m })}</span></div>
                   <p className="bd-kind">{t(KIND[c.kind] ?? c.kind)}</p>
-                  {c.kind === "cash" && (() => {
+                  {(c.kind === "cash" || c.kind === "machine") && (() => {
                     const tab = data.tabs.find((x) => x.table === c.table);
                     return tab ? <p className="bd-due">{t("To collect")} <b>{money(tab.balanceFils)}</b></p> : null;
                   })()}

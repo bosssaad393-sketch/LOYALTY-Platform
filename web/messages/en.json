@@ -108,6 +108,9 @@
       "nothingError": "There is nothing left to pay on this table.",
       "failedError": "The payment page did not open. Please try again or pay cash.",
       "cashOnTheWay": "The team is on the way with your bill.",
+      "machine": "Card",
+      "machineSub": "The team brings the card machine to your table",
+      "machineOnTheWay": "The team is on the way with the card machine.",
       "result": {
         "checking": "Checking your payment…",
         "captured": "Paid. Thank you.",

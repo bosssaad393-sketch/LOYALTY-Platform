@@ -2,7 +2,7 @@
 // Money is integer fils everywhere (BHD 1.500 = 1500). Prices always come from the menu on the server, never from the browser.
 import { z } from "zod";
 
-export const REQUEST_KINDS = ["coal", "waiter", "bill", "cash"] as const;
+export const REQUEST_KINDS = ["coal", "waiter", "bill", "cash", "machine"] as const;
 export type RequestKind = (typeof REQUEST_KINDS)[number];
 /** Made by the table page's Redeem button once the points are spent: it tells staff what to bring. */
 export const REWARD_KIND = "reward";
@@ -123,7 +123,7 @@ export function waitTable(orders: ReportOrder[], requests: ReportRequest[]): Wai
       ready: avg(os.filter((o) => o.ready_at).map((o) => minutesBetween(o.created_at, o.ready_at!))),
       coal: req("coal"),
       waiter: req("waiter"),
-      bill: req("bill", "cash"),
+      bill: req("bill", "cash", "machine"),
     };
   });
 }
