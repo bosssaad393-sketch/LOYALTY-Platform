@@ -128,9 +128,11 @@ function TillScreen({ venue, role }: { venue: string; role: string }) {
       audio.current ??= new Ctx();
       void audio.current.resume().then(() => { if (first && audio.current) chime(audio.current); setSound(true); }).catch(() => {});
     };
-    window.addEventListener("pointerdown", wake);
+    // On the finished tap ("click"), never on the press: the label gets shorter when sound comes on, and if that
+    // happened mid-press the buttons would slide from under the finger and the first tap would be lost (2026-12-08).
+    window.addEventListener("click", wake);
     window.addEventListener("keydown", wake);
-    return () => { window.removeEventListener("pointerdown", wake); window.removeEventListener("keydown", wake); };
+    return () => { window.removeEventListener("click", wake); window.removeEventListener("keydown", wake); };
   }, []);
 
   // An error stays on screen for a few seconds, then goes, so an old message is never mistaken for a new one.

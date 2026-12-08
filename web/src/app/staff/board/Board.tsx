@@ -135,9 +135,9 @@ function BoardScreen({ venue }: { venue: string }) {
       void audio.current.resume().then(() => { if (first && audio.current) chime(audio.current); setSound(true); }).catch(() => {});
       if (first && "Notification" in window && Notification.permission === "default") void Notification.requestPermission().catch(() => {});
     };
-    window.addEventListener("pointerdown", wake);
+    window.addEventListener("click", wake);
     window.addEventListener("keydown", wake);
-    return () => { window.removeEventListener("pointerdown", wake); window.removeEventListener("keydown", wake); };
+    return () => { window.removeEventListener("click", wake); window.removeEventListener("keydown", wake); };
   }, []);
 
 
