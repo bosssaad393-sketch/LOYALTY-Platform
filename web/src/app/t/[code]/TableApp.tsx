@@ -40,6 +40,8 @@ export default function TableApp({ token, label, venueName, venueSlug, menu: ini
   const [qty, setQty] = useState<Record<string, number>>({});
   /** A short note for the kitchen on a dish ("no onions"). Written by the voice assistant; sent with the order. */
   const [notes, setNotes] = useState<Record<string, string>>({});
+  /** The option the guest picked for a dish that asks for one ("Crispy" / "Not crispy"): the index into its choices. */
+  const [opt, setOpt] = useState<Record<string, number>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
@@ -144,7 +146,10 @@ export default function TableApp({ token, label, venueName, venueSlug, menu: ini
     setError(null);
     setSent(false);
     if (count + by <= 0) setReview(false);
-    if ((qty[id] ?? 0) + by <= 0) setNotes((n) => Object.fromEntries(Object.entries(n).filter(([k]) => k !== id)));
+    if ((qty[id] ?? 0) + by <= 0) {
+      setNotes((n) => Object.fromEntries(Object.entries(n).filter(([k]) => k !== id)));
+      setOpt((n) => Object.fromEntries(Object.entries(n).filter(([k]) => k !== id)));
+    }
     setQty((q) => ({ ...q, [id]: Math.max(0, Math.min(20, (q[id] ?? 0) + by)) }));
   }
 
@@ -159,6 +164,18 @@ export default function TableApp({ token, label, venueName, venueSlug, menu: ini
     return null;
   }
 
+  /** The guest's own Send: every dish that asks for a choice needs one, and the choice travels in the kitchen note. */
+  function sendCart() {
+    if (picked.some((i) => i.choices?.length && opt[i.id] === undefined)) { setError(t("chooseFirst")); return; }
+    const full: Record<string, string> = {};
+    for (const i of picked) {
+      const c = i.choices?.[opt[i.id]];
+      const text = [c ? c.ar || c.en : "", (notes[i.id] ?? "").trim()].filter(Boolean).join(" · ");
+      if (text) full[i.id] = text;
+    }
+    void send(voiceLines(menu, { qty, notes: full }));
+  }
+
   async function send(lines: { id: string; qty: number; note?: string }[] = voiceLines(menu, { qty, notes })) {
     setBusy(true);
     setError(null);
@@ -168,6 +185,7 @@ export default function TableApp({ token, label, venueName, venueSlug, menu: ini
     setTab(data.tab);
     setQty({});
     setNotes({});
+    setOpt({});
     setReview(false);
     setCancelled(false);
     setSent(true);
@@ -495,14 +513,24 @@ export default function TableApp({ token, label, venueName, venueSlug, menu: ini
                   <span aria-live="polite">{qty[i.id]}</span>
                   <button type="button" className="add" aria-label={t("more", { item: name(i) })} onClick={() => change(i.id, 1)}>+</button>
                 </div>
-                <b>{name(i)}{notes[i.id] && <small className="tb-linenote" dir="auto">{notes[i.id]}</small>}</b>
+                <b>{name(i)}</b>
                 <em>{money(i.priceFils * qty[i.id])}</em>
+                <div className="tb-lineextra">
+                  {i.choices && i.choices.length > 0 && (
+                    <div className="tb-choices" role="group" aria-label={t("choose")}>
+                      {i.choices.map((c, k) => (
+                        <button key={k} type="button" className={`tb-choice${opt[i.id] === k ? " on" : ""}`} aria-pressed={opt[i.id] === k} onClick={() => { setError(null); setOpt((x) => ({ ...x, [i.id]: k })); }}>{(ar && c.ar) || c.en}</button>
+                      ))}
+                    </div>
+                  )}
+                  <input className="tb-noteinput" type="text" dir="auto" maxLength={80} placeholder={t("notePh")} aria-label={t("noteFor", { item: name(i) })} value={notes[i.id] ?? ""} onChange={(e) => setNotes((x) => ({ ...x, [i.id]: e.target.value }))} />
+                </div>
               </li>
             ))}
           </ul>
           <div className="tb-sum-total"><span>{t("total")}</span><b>{money(total)}</b></div>
           {review && <div role="alert">{error && <p className="tb-error" style={{ marginBlock: "0 12px" }}>{error}</p>}</div>}
-          <button type="button" className="btn primary" disabled={busy} onClick={() => send()}>{busy ? t("sending") : t("send", { count })}</button>
+          <button type="button" className="btn primary" disabled={busy} onClick={() => sendCart()}>{busy ? t("sending") : t("send", { count })}</button>
           <button type="button" className="tb-more" onClick={() => setReview(false)}>{t("addMore")}</button>
         </div>
       </dialog>

@@ -89,6 +89,10 @@
     "review": "Review order",
     "yourOrder": "Your order",
     "total": "Total",
+    "notePh": "Add a note (no onions…)",
+    "noteFor": "Note for {item}",
+    "choose": "Choose one",
+    "chooseFirst": "Please choose an option for each dish that asks for one.",
     "addMore": "Add more",
     "pay": {
       "button": "Pay BHD {amount}",

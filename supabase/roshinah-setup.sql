@@ -2142,6 +2142,13 @@ alter table table_requests drop constraint if exists table_requests_kind_check;
 alter table table_requests add constraint table_requests_kind_check check (kind in ('coal', 'waiter', 'bill', 'cash', 'reward', 'machine'));
 
 -- ===================================================================================================
+-- 0043_dish_choices.sql
+-- ===================================================================================================
+-- A dish can ask the guest to choose one option when ordering ("Crispy" / "Not crispy") (Saad, 2026-12-08).
+-- choices = [{"en": "Crispy", "ar": "..."}, ...]; null = the dish asks nothing. The choice travels in the line's note.
+alter table menu_items add column if not exists choices jsonb;
+
+-- ===================================================================================================
 -- roshinah.sql
 -- ===================================================================================================
 -- Al Roshinah Restaurant & Cafe: one business, two branches (we start in Sanad), a visit card, and the first voucher.

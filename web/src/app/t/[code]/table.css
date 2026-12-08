@@ -123,3 +123,10 @@ p.tb-card { cursor: default; }
 /* The voice assistant's row (components/TalkRow.tsx), and the kitchen note she wrote on a line of the order. */
 .tb-talk { margin-block-start: 14px; }
 .tb-linenote { display: block; font-weight: 400; font-size: var(--fs-xs); color: var(--muted); }
+
+/* Review sheet: the guest's note and the option a dish asks for (crispy or not). */
+.tb-lineextra { grid-column: 1 / -1; display: grid; gap: 8px; }
+.tb-choices { display: flex; flex-wrap: wrap; gap: 8px; }
+.tb-choice { min-height: 44px; padding: 0 16px; border-radius: var(--r-pill); border: 1px solid var(--line); background: var(--surface2); color: inherit; font: inherit; cursor: pointer; }
+.tb-choice.on { border-color: var(--gold2); color: var(--gold2); font-weight: 700; }
+.tb-noteinput { width: 100%; min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface2); color: inherit; font: inherit; font-size: 16px; }

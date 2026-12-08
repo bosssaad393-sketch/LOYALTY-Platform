@@ -28,10 +28,16 @@ function serviceAccount(): ServiceAccount {
     const text: string = sa.trim();
     try { sa = JSON.parse(text); } catch { sa = /^[A-Za-z0-9+/=\s]+$/.test(text) ? Buffer.from(text, "base64").toString("utf8") : null; }
   }
+  // Only the private key pasted, or a key file cut short: take the key block, and the account's address from the text or the settings.
+  const pem = /-----BEGIN PRIVATE KEY-----[\s\S]+?-----END PRIVATE KEY-----/.exec(raw.replace(/\\n/g, "\n"));
+  if ((!sa || typeof sa !== "object") && pem) {
+    const email = /"client_email"\s*:\s*"([^"]+)"/.exec(raw)?.[1] ?? process.env.GOOGLE_WALLET_SA_EMAIL;
+    sa = { client_email: email, private_key: pem[0] };
+  }
   const key = sa as Partial<ServiceAccount> | null;
   if (!key || typeof key !== "object" || !key.client_email || !key.private_key) {
     // Says what is there, never the values, so a wrong paste can be told from a missing one.
-    const shape = key && typeof key === "object" ? `fields: ${Object.keys(key).slice(0, 12).join(", ") || "none"}` : `a ${typeof sa}, ${raw.length} characters`;
+    const shape = key && typeof key === "object" ? `fields: ${Object.keys(key).slice(0, 12).join(", ") || "none"}` : `not JSON, ${raw.length} characters, starts with a brace: ${raw.trim().startsWith("{")}, has a key block: ${Boolean(pem)}, account address: ${raw.includes("client_email") ? "yes" : "no"}`;
     throw new Error(`Google Wallet service account JSON is incomplete (${shape}).`);
   }
   // A key pasted through some editors keeps backslash-n as two characters; the signer needs real line breaks.
