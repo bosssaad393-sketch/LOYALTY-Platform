@@ -35,7 +35,7 @@ export const AR: Record<string, string> = {
   "{n} menu orders": "{n} طلبات من القائمة",
   "Waiter answers in": "النادل يلبّي خلال",
   "No calls today": "لا نداءات اليوم",
-  "{n} calls today · 7 days: {w}": "{n} نداءات اليوم · 7 أيام: {w}",
+  "{n} calls today · 7 days: {w}": "{n} نداء · الأسبوع {w}",
   "Rating, 7 days": "التقييم، 7 أيام",
   "{n} reviews": "{n} تقييمات",
   "Tables per day, last 14 days": "الطاولات يومياً، آخر 14 يوماً",

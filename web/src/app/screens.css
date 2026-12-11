@@ -213,3 +213,9 @@
   .fl-dorow .ow-do .ow-quick-card:nth-child(-n + 4) { border-block-start: 0; }
 }
 @media (min-width: 1000px) { .fl-two { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); } }
+.fl-today > div:not(.ow-lead-main) b { white-space: nowrap; }
+@media (max-width: 719px) {
+  .fl-today > div:not(.ow-lead-main) { padding: 14px 12px; }
+  .fl-today > div:not(.ow-lead-main) b { font-size: 20px; }
+  .fl-today > div:not(.ow-lead-main) em { font-size: 12px; line-height: 1.35; }
+}
