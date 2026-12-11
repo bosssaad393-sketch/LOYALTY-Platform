@@ -226,7 +226,10 @@
     "fbName": "Your name",
     "fbPhone": "Mobile number",
     "fbPhoneBad": "Check the mobile number, or leave it empty.",
-    "fbReview": "Review us on Google"
+    "fbReview": "Review us on Google",
+    "fbSendGoogle": "Send and review us on Google",
+    "fbOpening": "Thank you. Opening Google so you can post your review.",
+    "fbCopied": "Your words are copied. Paste them on Google."
   },
   "visitCard": {
     "aria": "{venue} membership card",

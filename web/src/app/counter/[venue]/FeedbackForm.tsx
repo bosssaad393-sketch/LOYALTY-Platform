@@ -14,14 +14,22 @@ export default function FeedbackForm({ venue, reviewUrl = null, table, member = 
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [state, setState] = useState<State>({ kind: "idle" });
+  // The review filter: 4 or 5 stars go on to the venue's Google review page; 1 to 3 stay private, for the owner only.
+  const toGoogle = rating >= 4 && !!reviewUrl;
 
   async function send(e: React.FormEvent) {
     e.preventDefault();
     if (!rating) return setState({ kind: "bad", text: t("fbPick") });
     setState({ kind: "busy" });
+    // Copy their words now, while the tap still counts, so they can paste them on Google.
+    if (toGoogle && message.trim()) navigator.clipboard?.writeText(message.trim()).catch(() => {});
     try {
       const r = await fetch("/api/feedback", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ venue, rating, message, ...(table ? { table } : {}), ...(!member && name.trim() ? { name: name.trim() } : {}), ...(!member && phone.trim() ? { phone: phone.trim() } : {}) }) });
-      if (r.ok) return setState({ kind: "done" });
+      if (r.ok) {
+        setState({ kind: "done" });
+        if (toGoogle) setTimeout(() => window.location.assign(reviewUrl!), 1200);
+        return;
+      }
       setState({ kind: "bad", text: r.status === 429 ? t("fbLimit") : r.status === 400 && phone.trim() ? t("fbPhoneBad") : r.status === 403 ? t("fbMembers") : t("fbError") });
     } catch {
       setState({ kind: "bad", text: t("fbError") });
@@ -29,13 +37,12 @@ export default function FeedbackForm({ venue, reviewUrl = null, table, member = 
   }
 
   if (state.kind === "done") {
-    // A happy guest is offered the venue's Google review page, when the owner has set it. Their choice, one tap.
-    const happy = rating >= 4 && reviewUrl;
+    // 4-5 stars: on to Google (the page opens by itself; the button is there if it does not). 1-3: private, owner only.
     return (
       <div className="panel">
-        <p className="door-msg ok" role="status">{t("fbThanks")}</p>
-        {happy && <p className="door-msg">{t("fbReviewAsk")}</p>}
-        {happy && <a className="btn primary" href={reviewUrl} target="_blank" rel="noopener noreferrer">{t("fbReview")}</a>}
+        <p className="door-msg ok" role="status">{toGoogle ? t("fbOpening") : t("fbThanks")}</p>
+        {toGoogle && message.trim() && <p className="door-msg">{t("fbCopied")}</p>}
+        {toGoogle && <a className="btn primary" href={reviewUrl!}>{t("fbReview")}</a>}
       </div>
     );
   }
@@ -58,7 +65,7 @@ export default function FeedbackForm({ venue, reviewUrl = null, table, member = 
           <input className="door-text door-line" value={phone} onChange={(e) => setPhone(e.target.value)} maxLength={24} type="tel" inputMode="tel" autoComplete="tel" dir="ltr" placeholder={t("fbPhone")} aria-label={t("fbPhone")} />
         </div>
       )}
-      <button className="btn primary" type="submit" disabled={state.kind === "busy"}>{state.kind === "busy" ? t("fbSending") : t("fbSend")}</button>
+      <button className="btn primary" type="submit" disabled={state.kind === "busy"}>{state.kind === "busy" ? t("fbSending") : toGoogle ? t("fbSendGoogle") : t("fbSend")}</button>
       <div role="alert">{state.kind === "bad" && <p className="door-msg bad">{state.text}</p>}</div>
     </form>
   );
