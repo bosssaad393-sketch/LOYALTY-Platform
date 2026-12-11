@@ -50,7 +50,7 @@ export default async function FeedbackPage({ params, searchParams }: PageProps<"
           <LanguageSwitch languages={brandLanguages()} />
         </div>
         <section className="door-fb" style={{ "--i": 0 } as CSSProperties} aria-labelledby="fb-h">
-          <h1 className="door-label" id="fb-h">{t("fbTitle")}</h1>
+          <h1 className="fb-title" id="fb-h">{t("fbTitle")}</h1>
           <p className="hub-note fb-private">{t("fbPrivate")}</p>
           <FeedbackForm venue={venue.slug} reviewUrl={links.googleReview} table={here ? token : undefined} member={member} />
         </section>
