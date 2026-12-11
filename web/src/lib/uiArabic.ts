@@ -654,6 +654,8 @@ export const AR: Record<string, string> = {
   "Note (English, optional)": "ملاحظة (إنجليزي، اختياري)",
   "Note (Arabic, optional)": "ملاحظة (عربي، اختياري)",
   "Price in BHD": "السعر بالدينار",
+  "Ordered": "الطلب",
+  "No order on this bill through the menu (taken at the till).": "ما في طلب على هالفاتورة من المنيو (انطلب من الكاشير).",
   "Only staff see these. Type the dish as your till (Invo) names it, so staff tap the right button when they key the order in.": "يراها الموظفون فقط. اكتب اسم الطبق كما هو في جهاز الكاشير (Invo)، حتى يضغط الموظف الزر الصحيح عند إدخال الطلب.",
   "Name on the till": "الاسم في الكاشير",
   "Till button group": "قسم الزر في الكاشير",

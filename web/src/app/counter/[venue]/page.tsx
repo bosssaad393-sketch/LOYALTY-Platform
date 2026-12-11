@@ -57,7 +57,7 @@ export default async function CounterPage({ params }: PageProps<"/counter/[venue
           <FollowRow label={t("follow")} i={2} links={{ Instagram: links.instagram }} />
           <section className="door-fb rv" style={{ "--i": 3 } as CSSProperties} aria-labelledby="door-fb-h">
             <h2 className="door-label" id="door-fb-h">{t("fbTitle")}</h2>
-            {card ? <FeedbackForm venue={venue.slug} reviewUrl={links.googleReview} /> : (
+            {card ? <FeedbackForm venue={venue.slug} reviewUrl={links.googleReview} member /> : (
               <div className="panel">
                 <p className="door-msg">{t("fbMembers")}</p>
                 <a className="btn" href={join}>{t("getCard")}</a>

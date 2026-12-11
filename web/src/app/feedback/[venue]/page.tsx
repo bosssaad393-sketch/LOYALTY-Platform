@@ -5,6 +5,8 @@ import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getTranslations } from "next-intl/server";
 import LanguageSwitch from "@/components/LanguageSwitch";
 import FeedbackForm from "@/app/counter/[venue]/FeedbackForm";
+import { cookies } from "next/headers";
+import { GUEST_CARD_COOKIE, guestCardFrom, venueCard } from "@/lib/table/points";
 import { directionOf } from "@/i18n/locale";
 import { brandLanguages, poweredBy } from "@/lib/brand";
 import { getVenue } from "@/lib/supabase";
@@ -32,6 +34,9 @@ export default async function FeedbackPage({ params, searchParams }: PageProps<"
   const locale = await getLocale();
   const t = await getTranslations("door");
   const links = await readLinks(venue.id);
+  const held = (await cookies()).get(GUEST_CARD_COOKIE)?.value;
+  const heldId = guestCardFrom(held ? `${GUEST_CARD_COOKIE}=${held}` : null);
+  const member = heldId ? Boolean(await venueCard(venue.id, heldId).catch(() => null)) : false;
   const back = here ? `/t/${encodeURIComponent(token)}?view=home` : "/";
 
   return (
@@ -47,7 +52,7 @@ export default async function FeedbackPage({ params, searchParams }: PageProps<"
         <section className="door-fb" style={{ "--i": 0 } as CSSProperties} aria-labelledby="fb-h">
           <h1 className="door-label" id="fb-h">{t("fbTitle")}</h1>
           <p className="hub-note fb-private">{t("fbPrivate")}</p>
-          <FeedbackForm venue={venue.slug} reviewUrl={links.googleReview} table={here ? token : undefined} />
+          <FeedbackForm venue={venue.slug} reviewUrl={links.googleReview} table={here ? token : undefined} member={member} />
         </section>
         <p className="foot">{poweredBy()}</p>
       </main>

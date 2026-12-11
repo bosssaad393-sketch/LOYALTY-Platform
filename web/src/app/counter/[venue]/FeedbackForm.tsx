@@ -6,10 +6,12 @@ import { useTranslations } from "next-intl";
 type State = { kind: "idle" | "busy" | "done" } | { kind: "bad"; text: string };
 
 /** Members only (the page shows it only to a phone that remembers this venue's card; the route checks again). */
-export default function FeedbackForm({ venue, reviewUrl = null, table }: { venue: string; reviewUrl?: string | null; /** The table's code, when sent from a table's page. */ table?: string }) {
+export default function FeedbackForm({ venue, reviewUrl = null, table, member = false }: { venue: string; reviewUrl?: string | null; /** The table's code, when sent from a table's page. */ table?: string; /** This phone holds the venue's card: its name is known, so no contact boxes. */ member?: boolean }) {
   const t = useTranslations("door");
   const [rating, setRating] = useState(0);
   const [message, setMessage] = useState("");
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
   const [state, setState] = useState<State>({ kind: "idle" });
 
   async function send(e: React.FormEvent) {
@@ -17,9 +19,9 @@ export default function FeedbackForm({ venue, reviewUrl = null, table }: { venue
     if (!rating) return setState({ kind: "bad", text: t("fbPick") });
     setState({ kind: "busy" });
     try {
-      const r = await fetch("/api/feedback", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ venue, rating, message, ...(table ? { table } : {}) }) });
+      const r = await fetch("/api/feedback", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ venue, rating, message, ...(table ? { table } : {}), ...(!member && name.trim() ? { name: name.trim() } : {}), ...(!member && phone.trim() ? { phone: phone.trim() } : {}) }) });
       if (r.ok) return setState({ kind: "done" });
-      setState({ kind: "bad", text: r.status === 429 ? t("fbLimit") : r.status === 403 ? t("fbMembers") : t("fbError") });
+      setState({ kind: "bad", text: r.status === 429 ? t("fbLimit") : r.status === 400 && phone.trim() ? t("fbPhoneBad") : r.status === 403 ? t("fbMembers") : t("fbError") });
     } catch {
       setState({ kind: "bad", text: t("fbError") });
     }
@@ -48,6 +50,13 @@ export default function FeedbackForm({ venue, reviewUrl = null, table }: { venue
         ))}
       </fieldset>
       <textarea className="door-text" value={message} onChange={(e) => setMessage(e.target.value)} maxLength={600} placeholder={t("fbPlaceholder")} aria-label={t("fbPlaceholder")} />
+      {!member && (
+        <div className="door-contact">
+          <p className="door-msg">{t("fbContact")}</p>
+          <input className="door-text door-line" value={name} onChange={(e) => setName(e.target.value)} maxLength={60} autoComplete="name" dir="auto" placeholder={t("fbName")} aria-label={t("fbName")} />
+          <input className="door-text door-line" value={phone} onChange={(e) => setPhone(e.target.value)} maxLength={24} type="tel" inputMode="tel" autoComplete="tel" dir="ltr" placeholder={t("fbPhone")} aria-label={t("fbPhone")} />
+        </div>
+      )}
       <button className="btn primary" type="submit" disabled={state.kind === "busy"}>{state.kind === "busy" ? t("fbSending") : t("fbSend")}</button>
       <div role="alert">{state.kind === "bad" && <p className="door-msg bad">{state.text}</p>}</div>
     </form>

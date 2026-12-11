@@ -2156,6 +2156,15 @@ alter table menu_items add column if not exists pos_name text;
 alter table menu_items add column if not exists pos_group text;
 
 -- ===================================================================================================
+-- 0045_feedback_contact.sql
+-- ===================================================================================================
+-- A review knows the bill it came from (so the owner sees what was ordered), and a guest without a card may leave a
+-- name and mobile so the manager can make it right (Saad, 2026-12-11). Both optional.
+alter table feedback add column if not exists tab_id uuid references tabs(id) on delete set null;
+alter table feedback add column if not exists contact_name text;
+alter table feedback add column if not exists contact_phone text;
+
+-- ===================================================================================================
 -- roshinah.sql
 -- ===================================================================================================
 -- Al Roshinah Restaurant & Cafe: one business, two branches (we start in Sanad), a visit card, and the first voucher.

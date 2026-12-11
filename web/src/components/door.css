@@ -29,3 +29,5 @@
 .door-msg { text-align: center; font-size: var(--fs-sm); line-height: 1.45; }
 .door-msg.bad { color: var(--bad); }
 .door-msg.ok { color: var(--ok); }
+.door-contact { display: grid; gap: 10px; }
+.door-text.door-line { min-height: 0; resize: none; }
