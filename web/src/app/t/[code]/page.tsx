@@ -9,7 +9,7 @@ import { Go, Save } from "@/components/doorIcons";
 import LanguageSwitch from "@/components/LanguageSwitch";
 import NetworkBackdrop from "@/components/NetworkBackdrop";
 import { directionOf } from "@/i18n/locale";
-import { brandLanguages, poweredBy } from "@/lib/brand";
+import { brandLanguages, orbynLink, poweredBy } from "@/lib/brand";
 import { findTable, readMenu, tableView } from "@/lib/table/db";
 import { GUEST_CARD_COOKIE, guestCardFrom, venueCard } from "@/lib/table/points";
 import { SENT_COOKIE, sentOrdersFrom } from "@/lib/table/sentOrders";
@@ -70,7 +70,7 @@ export default async function TablePage({ params, searchParams }: PageProps<"/t/
     <NextIntlClientProvider>
       <main className="app tb" lang={locale} dir={directionOf(locale)}>
         <LanguageSwitch languages={brandLanguages()} />
-        <TableApp token={token} label={table.label} venueName={table.venueName} venueSlug={table.venueSlug} menu={menu} cardHref={cardHref} initialTab={tab} poweredBy={poweredBy(process.env, locale)} />
+        <TableApp token={token} label={table.label} venueName={table.venueName} venueSlug={table.venueSlug} menu={menu} cardHref={cardHref} initialTab={tab} poweredBy={poweredBy(process.env, locale)} orbynHref={orbynLink()} />
       </main>
     </NextIntlClientProvider>
   );

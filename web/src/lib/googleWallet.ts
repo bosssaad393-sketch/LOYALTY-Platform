@@ -4,7 +4,7 @@ import { GoogleAuth } from "google-auth-library";
 import jwt from "jsonwebtoken";
 import type { Card, Venue } from "./supabase";
 import { mapPool } from "./pool";
-import { ORBYN_SITE, ORBYN_URL, walletColors } from "./brand";
+import { ORBYN_SITE, orbynLink, walletColors } from "./brand";
 
 /**
  * Google Wallet loyalty cards.
@@ -81,7 +81,7 @@ export function cardObject(venue: Venue, card: Card, memberName: string) {
     secondaryLoyaltyPoints: { label: "Reward at", balance: { int: venue.reward_goal } },
     barcode: { type: "QR_CODE", value: `LOYALTY:${venue.slug}:${card.code}`, alternateText: card.code },
     hexBackgroundColor: walletColors().googleBackground,
-    ...cardLinks(),
+    ...cardLinks(venue.slug),
   };
 }
 
@@ -89,8 +89,8 @@ export function cardObject(venue: Venue, card: Card, memberName: string) {
  * The card's "Powered by orbyn.co" link, which opens Orbyn's site (Saad, 2026-12-11). Sent on save and with every
  * update, so cards saved before it gain it on their next visit.
  */
-export function cardLinks() {
-  return { linksModuleData: { uris: [{ id: "orbyn", uri: ORBYN_URL, description: `Powered by ${ORBYN_SITE}` }] } };
+export function cardLinks(venueSlug?: string) {
+  return { linksModuleData: { uris: [{ id: "orbyn", uri: orbynLink(venueSlug), description: `Powered by ${ORBYN_SITE}` }] } };
 }
 
 /** Signed "Save to Google Wallet" link for a guest card. */
