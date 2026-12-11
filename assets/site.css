@@ -638,3 +638,7 @@ nav.main .pill-ind{background:var(--glass2);box-shadow:inset 0 1px 0 var(--edge2
   html.js .ln > span{filter:blur(10px);transition:transform 1.1s var(--ease),filter 1.1s var(--ease);transition-delay:calc(var(--n,0)*110ms + .1s)}
   html.js.ready .ln > span{filter:none}
 }
+/* Saad 11 Dec: the serif is for the logo intro only. Site text keeps Outfit. */
+h1 em,h2 em,.band h2 span,.foot-big span,.about .big span{font-family:var(--display);font-style:normal;font-weight:inherit;letter-spacing:inherit;padding-right:0}
+.hero h1 em{font-size:1em;line-height:inherit}
+.curtain .cw{font-family:var(--display);font-style:normal;font-weight:500;font-size:var(--t-head)}
