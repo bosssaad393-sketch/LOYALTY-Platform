@@ -222,7 +222,7 @@
     "fbLimit": "You have already sent feedback today. Thank you.",
     "fbError": "That did not send. Please try again.",
     "fbReviewAsk": "Glad you enjoyed it. A Google review helps us a lot.",
-    "fbContact": "Want the manager to get back to you? Leave your name and mobile (optional).",
+    "fbContact": "Would you like the manager to get in touch personally? Leave your name and mobile, if you wish.",
     "fbName": "Your name",
     "fbPhone": "Mobile number",
     "fbPhoneBad": "Check the mobile number, or leave it empty.",
