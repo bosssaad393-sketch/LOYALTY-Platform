@@ -645,3 +645,21 @@ h1 em,h2 em,.band h2 span,.foot-big span,.about .big span{font-family:var(--disp
 /* Saad 11 Dec: intro line in Syne; keep each sentence on one line on phones */
 .intro-line{white-space:nowrap}
 @media (max-width:600px){.intro-in{padding:32px 16px}.intro-line{font-size:min(7.4vw,34px)}}
+
+/* Saad 12 Dec: keep this look, colours only from the logo (green #17F695, cyan #14F1E9, deep teal #0B5F63, emerald #0A7F52). No blue or violet. */
+:root{
+  --blue:#0FB7B0; --violet:#0A7F52;
+  --grad:linear-gradient(100deg,#17F695 0%,#14F1E9 100%);
+  --grad-soft:linear-gradient(135deg,rgb(23 246 149 / .14),rgb(20 241 233 / .08));
+}
+.aurora .a3{background:radial-gradient(circle,#0B5F63,transparent 62%);opacity:.55}
+.aurora .a4{background:radial-gradient(circle,#0A7F52,transparent 62%);opacity:.38}
+.band{background:radial-gradient(800px 400px at 0% 100%, rgb(23 246 149 / .16), transparent 60%),radial-gradient(700px 400px at 100% 0%, rgb(20 241 233 / .12), transparent 60%),var(--glass)}
+.brief{background:radial-gradient(600px 300px at 100% 0%, rgb(23 246 149 / .10), transparent 60%),var(--glass)}
+.ph{box-shadow:0 0 0 1px var(--edge2),0 34px 70px rgb(0 0 0 / .6),0 0 100px -40px rgb(20 241 233 / .45)}
+.btn:hover{box-shadow:0 14px 40px -10px rgb(20 241 233 / .6),inset 0 1px 0 rgb(255 255 255 / .4)}
+@media (prefers-reduced-motion:no-preference){
+  .intro-glow{background:radial-gradient(30% 30% at 35% 40%, rgb(23 246 149 / .55), transparent 70%),radial-gradient(28% 28% at 70% 45%, rgb(11 95 99 / .7), transparent 70%),radial-gradient(25% 25% at 55% 70%, rgb(10 127 82 / .5), transparent 70%),radial-gradient(25% 25% at 45% 25%, rgb(20 241 233 / .45), transparent 70%)}
+}
+.hero h1 .ln:nth-child(1) em{background-image:linear-gradient(100deg,#17F695,#2FF7A8)}
+.hero h1 .ln:nth-child(2) em{background-image:linear-gradient(100deg,#14F1E9,#6FF8F1)}
