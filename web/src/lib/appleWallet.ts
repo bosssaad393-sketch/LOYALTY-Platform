@@ -8,7 +8,7 @@ import { appleOfferField } from "./offers";
 import { offerStateForCard } from "./passOffer";
 import { qrStripImages } from "./qrStrip";
 import { ARRIVAL_RADIUS_M, arrivalLocations } from "./arrival";
-import { walletColors } from "./brand";
+import { ORBYN_SITE, ORBYN_URL, walletColors } from "./brand";
 import { parseTiers, stampState } from "./stamps";
 import { ladderRows, rgb, stampCardStyle, stampStripImages, type StampCardStyle } from "./stampStrip";
 import type { StampState } from "./stamps";
@@ -231,7 +231,9 @@ export async function buildPass(venue: Venue, card: Card, memberName: string, ba
     ? { key: "points", label: "STAMPS", value: card.points, changeMessage: "You now have %@ stamps." }
     : { key: "points", label: "POINTS", value: card.points, changeMessage: "You now have %@ points." };
   const codeField = { key: "code", label: "YOUR CODE", value: card.code };
-  const poweredField = { key: "by", label: "POWERED BY", value: "Orbyn" }; // small, top right of the front (the back also says it)
+  const poweredField = { key: "by", label: "POWERED BY", value: ORBYN_SITE }; // small, top right of the front (the back also says it)
+  // On the back "orbyn.co" is a link to Orbyn's site (Wallet opens it in Safari): Saad, 2026-12-11.
+  const orbynBackField = { key: "powered", label: "Powered by", value: ORBYN_SITE, attributedValue: `<a href="${ORBYN_URL}">${ORBYN_SITE}</a>` };
   // The offer comes first on the back, but only for guests who agreed to offers (see appleOfferField in offers.ts).
   const offer = await offerStateForCard(card.id, venue.id);
   // The landscape card itself lives on the web: a Wallet pass is always a tall card, so the back links to it (it also shows the latest points).
@@ -244,7 +246,7 @@ export async function buildPass(venue: Venue, card: Card, memberName: string, ba
       : { key: "how", label: "How it works", value: `Show this card at the till. You earn ${venue.points_per_bhd} points for every BHD 1.` },
     { key: "reward", label: st ? "Your next reward" : "Your reward", value: rewardText },
     { key: "terms", label: "Terms", value: `${st ? "Stamps" : "Points"} have no cash value. Rewards are set by ${venue.name} and can change.` },
-    { key: "powered", label: "Powered by", value: "Orbyn" },
+    orbynBackField,
   ];
 
   // Store card (all iPhones): the strip is the card artwork only and nothing is printed over it (no primary fields).

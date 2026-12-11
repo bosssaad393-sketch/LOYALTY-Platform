@@ -9,6 +9,7 @@ import LanguageSwitch from "@/components/LanguageSwitch";
 import { directionOf } from "@/i18n/locale";
 import { brandLanguages, poweredBy } from "@/lib/brand";
 import JoinForm from "./JoinForm";
+import PoweredBy from "@/components/PoweredBy";
 
 // Live data on every request: allow this page to block instead of prerendering.
 export const instant = false;
@@ -19,7 +20,7 @@ export default async function JoinPage({ params }: PageProps<"/join/[venue]">) {
   if (!venue) notFound();
   const locale = await getLocale();
   const t = await getTranslations("join");
-  const foot = [t("footer", { venue: venue.name }), poweredBy()].filter(Boolean).join(" · ");
+  const foot = [t("footer", { venue: venue.name }), poweredBy(process.env, locale)].filter(Boolean).join(" · ");
 
   return (
     <NextIntlClientProvider>
@@ -36,7 +37,7 @@ export default async function JoinPage({ params }: PageProps<"/join/[venue]">) {
       />
       </div>
       <JoinForm venue={venue.slug} venueName={venue.name} />
-      <p className="foot">{foot}</p>
+      <p className="foot"><PoweredBy text={foot} /></p>
     </main>
     </NextIntlClientProvider>
   );
