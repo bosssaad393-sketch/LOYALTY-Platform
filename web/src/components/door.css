@@ -34,4 +34,4 @@
 .door-contact .door-msg { color: var(--muted); }
 .fb-title { font-size: 30px; margin: 0 0 6px; font-weight: 700; line-height: 1.2; color: var(--text); }
 .door-contact { width: 100%; }
-.door-contact .door-text { box-sizing: border-box; width: 100%; margin: 0; }
+.door-contact .door-text { box-sizing: border-box; width: 100%; max-width: none; margin: 0; }
