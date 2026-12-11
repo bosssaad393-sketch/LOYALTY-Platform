@@ -5,7 +5,7 @@ import { GoogleAuth } from "google-auth-library";
 import jwt from "jsonwebtoken";
 import type { Card, Venue } from "./supabase";
 import { mapPool } from "./pool";
-import { walletColors } from "./brand";
+import { ORBYN_SITE, ORBYN_URL, walletColors } from "./brand";
 
 /**
  * Google Wallet loyalty cards.
@@ -105,6 +105,21 @@ export function visitFields(extra: VisitCardExtra) {
   };
 }
 
+/**
+ * The links under "Links" on the card: the venue's own (menu, directions, review) and last "Powered by orbyn.co",
+ * which opens Orbyn's site (Saad, 2026-12-11). Sent whole on save and on every update, because Google replaces the list.
+ */
+export function cardLinks(links: { label: string; url: string }[]) {
+  return {
+    linksModuleData: {
+      uris: [
+        ...links.map((l, i) => ({ id: `link${i}`, uri: l.url, description: l.label })),
+        { id: "orbyn", uri: ORBYN_URL, description: `Powered by ${ORBYN_SITE}` },
+      ],
+    },
+  };
+}
+
 /** The loyalty object for one guest card (what the guest sees in Google Wallet). A visit card shows visits and the gift, never points. */
 export function cardObject(venue: Venue, card: Card, memberName: string, visit: VisitCardExtra | null = null) {
   const base = {
@@ -120,13 +135,14 @@ export function cardObject(venue: Venue, card: Card, memberName: string, visit: 
     return {
       ...base,
       ...visitFields(visit),
-      ...(visit.links.length ? { linksModuleData: { uris: visit.links.map((l, i) => ({ id: `link${i}`, uri: l.url, description: l.label })) } } : {}),
+      ...cardLinks(visit.links),
     };
   }
   return {
     ...base,
     loyaltyPoints: { label: "Points", balance: { int: card.points } },
     secondaryLoyaltyPoints: { label: "Reward at", balance: { int: venue.reward_goal } },
+    ...cardLinks([]),
   };
 }
 
@@ -152,8 +168,10 @@ export function saveUrl(venue: Venue, card: Card, memberName: string, origin: st
  * (pass `visit`) the visit count and the gift line.
  */
 export async function updatePoints(card: Card, visit: VisitCardExtra | null = null): Promise<void> {
-  const res = await api("PATCH", `/loyaltyObject/${objectId(card)}`, visit ? visitFields(visit) : {
+  // The links go with every update so cards saved before the orbyn.co link (2026-12-11) gain it on their next visit.
+  const res = await api("PATCH", `/loyaltyObject/${objectId(card)}`, visit ? { ...visitFields(visit), ...cardLinks(visit.links) } : {
     loyaltyPoints: { label: "Points", balance: { int: card.points } },
+    ...cardLinks([]),
   });
   if (res.status === 404) return; // guest never saved the card
   if (res.status >= 300) throw new Error(`Google Wallet update failed (${res.status})`);

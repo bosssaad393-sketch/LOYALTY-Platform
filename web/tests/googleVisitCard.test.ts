@@ -16,7 +16,7 @@ describe("a visit card in Google Wallet", () => {
     expect(o.loyaltyPoints).toEqual({ label: "Visits", balance: { int: 6 } });
     expect(o.secondaryLoyaltyPoints).toBeUndefined();
     expect(o.textModulesData).toEqual([{ id: "gift", header: "Your gift", body: "50% off at Asmak Al Roshinah. Use it at Asmak Al Roshinah." }]);
-    expect(o.linksModuleData).toEqual({ uris: [{ id: "link0", uri: "https://roshinah.orbyn.co/menu/roshinah", description: "Menu" }] });
+    expect(o.linksModuleData).toEqual({ uris: [{ id: "link0", uri: "https://roshinah.orbyn.co/menu/roshinah", description: "Menu" }, { id: "orbyn", uri: "https://orbyn.co", description: "Powered by orbyn.co" }] });
     expect(o.accountName).toBe("Maryam");
     expect(JSON.stringify(o)).not.toContain('"label":"Points"');
   });
@@ -31,5 +31,6 @@ describe("a visit card in Google Wallet", () => {
     expect(o.loyaltyPoints).toEqual({ label: "Points", balance: { int: 120 } });
     expect(o.secondaryLoyaltyPoints).toEqual({ label: "Reward at", balance: { int: 500 } });
     expect(o.textModulesData).toBeUndefined();
+    expect(o.linksModuleData).toEqual({ uris: [{ id: "orbyn", uri: "https://orbyn.co", description: "Powered by orbyn.co" }] });
   });
 });

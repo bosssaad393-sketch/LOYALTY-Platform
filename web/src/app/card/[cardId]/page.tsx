@@ -26,6 +26,7 @@ import VisitSheet from "./VisitSheet";
 import RememberVisit from "./RememberVisit";
 import InviteFriend from "./InviteFriend";
 import { readMenu } from "@/lib/table/db";
+import PoweredBy from "@/components/PoweredBy";
 
 // Live data on every request: allow this page to block instead of prerendering.
 export const instant = false;
@@ -113,7 +114,7 @@ export default async function CardPage({ params, searchParams }: PageProps<"/car
         <p className="note after" style={{ marginTop: 14 }}>{w.tip(unit)}</p>
         {/* Remembering the card only matters for table orders; stamp venues (salons, barbers) have no tables. */}
         {!stamps && <RememberCard cardId={card.id} />}
-        <p className="foot after">{footerLine(venue.name)}</p>
+        <p className="foot after"><PoweredBy text={footerLine(venue.name, process.env, locale)} /></p>
       </main>
     </>
   );
@@ -198,7 +199,7 @@ async function VisitCardPage({ view, locale, ar }: { view: CardView; locale: str
       </div>
       <p className="note after" style={{ marginTop: 14 }}>{t("tip")}</p>
       <RememberVisit cardId={card.id} words={{ on: t("remembered"), undo: t("notMine"), off: t("forgotten") }} />
-      <p className="foot after">{footerLine(venue.name)}</p>
+      <p className="foot after"><PoweredBy text={footerLine(venue.name, process.env, locale)} /></p>
     </main>
   );
 }

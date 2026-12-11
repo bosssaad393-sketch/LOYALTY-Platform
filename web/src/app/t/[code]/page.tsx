@@ -17,6 +17,7 @@ import TableApp from "./TableApp";
 import VisitHub from "@/components/VisitHub";
 import { getVenue } from "@/lib/supabase";
 import { tableCallsOn, tableOrdersOn } from "@/lib/tableOrders";
+import PoweredBy from "@/components/PoweredBy";
 
 // Live data on every request: allow this page to block instead of prerendering.
 export const instant = false;
@@ -79,7 +80,7 @@ export default async function TablePage({ params, searchParams }: PageProps<"/t/
               <a className="btn quiet" href={`/api/contact/${slug}`} download={`${table.venueSlug}.vcf`}>{t("save")}<Save /></a>
             </DoorButtons>
           </GuestDoor>
-          <p className="foot">{poweredBy()}</p>
+          <p className="foot"><PoweredBy text={poweredBy(process.env, locale)} /></p>
         </main>
       </NextIntlClientProvider>
     );
@@ -99,7 +100,7 @@ export default async function TablePage({ params, searchParams }: PageProps<"/t/
     <NextIntlClientProvider>
       <main className="app tb" lang={locale} dir={directionOf(locale)}>
         <LanguageSwitch languages={brandLanguages()} />
-        <TableApp token={token} label={table.label} venueName={table.venueName} venueSlug={table.venueSlug} menu={menu} cardHref={cardHref} initialTab={tab} poweredBy={poweredBy()} plain={visitCard} voice={voice} />
+        <TableApp token={token} label={table.label} venueName={table.venueName} venueSlug={table.venueSlug} menu={menu} cardHref={cardHref} initialTab={tab} poweredBy={poweredBy(process.env, locale)} plain={visitCard} voice={voice} />
       </main>
     </NextIntlClientProvider>
   );

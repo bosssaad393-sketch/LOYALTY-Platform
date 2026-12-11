@@ -80,9 +80,18 @@ export function cardName(env: Env = process.env): { en: string; ar: string } {
   return { en: env.BRAND_CARD_NAME?.trim().slice(0, 30) || "Loyalty card", ar: env.BRAND_CARD_NAME_AR?.trim().slice(0, 30) || "بطاقة الولاء" };
 }
 
-/** "Powered by Orbyn" by default. Set BRAND_POWERED_BY to your own words, or to nothing to hide it. */
-export function poweredBy(env: Env = process.env): string {
-  return env.BRAND_POWERED_BY === undefined ? "Powered by Orbyn" : env.BRAND_POWERED_BY.trim();
+/** Orbyn's own site: "orbyn.co" in the guest pages' line and on the Wallet cards opens it (Saad, 2026-12-11). */
+export const ORBYN_URL = "https://orbyn.co";
+export const ORBYN_SITE = "orbyn.co";
+
+/**
+ * "Powered by orbyn.co" by default ("مقدّم من orbyn.co" on an Arabic page). The page turns "orbyn.co" into a link to
+ * ORBYN_URL (components/PoweredBy). Set BRAND_POWERED_BY to your own words (used as they are, in both languages), or
+ * to nothing to hide it.
+ */
+export function poweredBy(env: Env = process.env, locale: string = "en"): string {
+  if (env.BRAND_POWERED_BY !== undefined) return env.BRAND_POWERED_BY.trim();
+  return locale === "ar" ? `مقدّم من ${ORBYN_SITE}` : `Powered by ${ORBYN_SITE}`;
 }
 
 /** The languages this client offers, default first: "en,ar", "ar,en" or just "en". Codes without text are ignored. */
@@ -91,9 +100,9 @@ export function brandLanguages(env: Env = process.env): Locale[] {
   return codes.length ? [...new Set(codes)] : ["en", "ar"];
 }
 
-/** The line under the pages:"<venue> Rewards · Powered by Orbyn" (no "loyalty": Saad, 2026-12-02). */
-export function footerLine(venueName: string, env: Env = process.env): string {
-  return [`${venueName} Rewards`, poweredBy(env)].filter(Boolean).join(" · ");
+/** The line under the pages: "<venue> Rewards · Powered by orbyn.co" (no "loyalty": Saad, 2026-12-02). */
+export function footerLine(venueName: string, env: Env = process.env, locale: string = "en"): string {
+  return [`${venueName} Rewards`, poweredBy(env, locale)].filter(Boolean).join(" · ");
 }
 
 /**

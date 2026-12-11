@@ -7,6 +7,7 @@ import VenueHeader from "@/components/VenueHeader";
 import { footerLine } from "@/lib/brand";
 import { getLocale } from "next-intl/server";
 import { directionOf } from "@/i18n/locale";
+import PoweredBy from "@/components/PoweredBy";
 
 // Live data on every request: allow this page to block instead of prerendering.
 export const instant = false;
@@ -39,7 +40,7 @@ export default async function TermsPage({ params }: PageProps<"/join/[venue]/ter
         </ol>
         <a className="btn" href={`/join/${venue.slug}`}>{ar ? "رجوع" : "Back"}</a>
       </section>
-      <p className="foot">{footerLine(n)}</p>
+      <p className="foot"><PoweredBy text={footerLine(n, process.env, locale)} /></p>
     </main>
   );
 }
