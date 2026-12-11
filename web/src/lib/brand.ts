@@ -85,6 +85,15 @@ export const ORBYN_URL = "https://orbyn.co";
 export const ORBYN_SITE = "orbyn.co";
 
 /**
+ * Where "orbyn.co" sends a guest: Orbyn's site with ?from=<venue>, so the site can say which venue they came from and
+ * the WhatsApp message it opens names it (orbyn.co redesign, 2026-12-11). Orbyn's own deployment gets the plain address.
+ */
+export function orbynLink(venueSlug: string = brandVenue()): string {
+  const v = venueSlug.trim().toLowerCase();
+  return v && v !== "orbyn" && SLUG.test(v) ? `${ORBYN_URL}/?from=${v}` : ORBYN_URL;
+}
+
+/**
  * "Powered by orbyn.co" by default ("مقدّم من orbyn.co" on an Arabic page). The page turns "orbyn.co" into a link to
  * ORBYN_URL (components/PoweredBy). Set BRAND_POWERED_BY to your own words (used as they are, in both languages), or
  * to nothing to hide it.

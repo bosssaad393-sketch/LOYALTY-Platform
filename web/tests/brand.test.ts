@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { SAMPLE_SECRET, serverSecret } from "../src/lib/demo";
 import { brandColors, brandName, brandStyle, brandTokens, brandVenue, footerLine, mix, poweredBy, rgbText, walletColors, DEFAULT_COLORS, offersBoxTicked, brandFinish, isQuietFinish } from "../src/lib/brand";
+import { orbynLink } from "../src/lib/brand";
 
 describe("brand settings", () => {
   it("falls back to the template with no settings", () => {
@@ -179,5 +180,16 @@ describe("the glass finish", () => {
     // No moving network, and the Wallet pass in the brand colour itself, exactly as with matte.
     expect(brandStyle(env)["--net"]).toBe("none");
     expect(walletColors(env).appleBackground).toBe(walletColors({ ...env, BRAND_FINISH: "matte" }).appleBackground);
+  });
+});
+
+describe("orbynLink (where orbyn.co sends a guest)", () => {
+  it("tells Orbyn's site which venue the guest came from", () => {
+    expect(orbynLink("spaloon")).toBe("https://orbyn.co/?from=spaloon");
+    expect(orbynLink("Roshinah")).toBe("https://orbyn.co/?from=roshinah");
+  });
+  it("gives the plain address for Orbyn itself or a bad slug", () => {
+    expect(orbynLink("orbyn")).toBe("https://orbyn.co");
+    expect(orbynLink("a b<")).toBe("https://orbyn.co");
   });
 });

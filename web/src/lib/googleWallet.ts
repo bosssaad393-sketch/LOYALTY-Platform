@@ -5,7 +5,7 @@ import { GoogleAuth } from "google-auth-library";
 import jwt from "jsonwebtoken";
 import type { Card, Venue } from "./supabase";
 import { mapPool } from "./pool";
-import { ORBYN_SITE, ORBYN_URL, walletColors } from "./brand";
+import { ORBYN_SITE, orbynLink, walletColors } from "./brand";
 
 /**
  * Google Wallet loyalty cards.
@@ -109,12 +109,12 @@ export function visitFields(extra: VisitCardExtra) {
  * The links under "Links" on the card: the venue's own (menu, directions, review) and last "Powered by orbyn.co",
  * which opens Orbyn's site (Saad, 2026-12-11). Sent whole on save and on every update, because Google replaces the list.
  */
-export function cardLinks(links: { label: string; url: string }[]) {
+export function cardLinks(links: { label: string; url: string }[], venueSlug?: string) {
   return {
     linksModuleData: {
       uris: [
         ...links.map((l, i) => ({ id: `link${i}`, uri: l.url, description: l.label })),
-        { id: "orbyn", uri: ORBYN_URL, description: `Powered by ${ORBYN_SITE}` },
+        { id: "orbyn", uri: orbynLink(venueSlug), description: `Powered by ${ORBYN_SITE}` },
       ],
     },
   };
@@ -135,14 +135,14 @@ export function cardObject(venue: Venue, card: Card, memberName: string, visit: 
     return {
       ...base,
       ...visitFields(visit),
-      ...cardLinks(visit.links),
+      ...cardLinks(visit.links, venue.slug),
     };
   }
   return {
     ...base,
     loyaltyPoints: { label: "Points", balance: { int: card.points } },
     secondaryLoyaltyPoints: { label: "Reward at", balance: { int: venue.reward_goal } },
-    ...cardLinks([]),
+    ...cardLinks([], venue.slug),
   };
 }
 
