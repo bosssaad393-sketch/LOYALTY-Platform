@@ -68,7 +68,7 @@ ${intro}<div class="curtain" aria-hidden="true"><div class="cw"><small>Orbyn</sm
 <div class="welcome" id="welcome" hidden><div class="wrap"><span>You came from <b data-from></b>. Their guest page and card were made by Orbyn.</span><a data-wa href="/contact">Get the same for your business</a></div></div>
 <header>
   <div class="wrap bar">
-    <a class="logo" href="/" aria-label="Orbyn, home"><img src="/assets/orbyn-logo-horizontal.svg" alt="Orbyn" width="118" height="36"></a>
+    <a class="logo" href="/" aria-label="Orbyn, home"><img src="/assets/orbyn-mark.svg" alt="" width="31" height="36"><span class="wordmark" aria-hidden="true">ORBYN</span></a>
     <nav class="main" aria-label="Main">
       <span class="pill-ind" aria-hidden="true"></span>
       ${navLinks}
@@ -92,7 +92,7 @@ ${content.trim()}
     <div class="foot-big"><a href="/contact">You dream it.<br><span>We build it.</span></a></div>
     <div class="foot">
       <div>
-        <img src="/assets/orbyn-logo-horizontal.svg" alt="Orbyn" width="110" height="34">
+        <div class="logo"><img src="/assets/orbyn-mark.svg" alt="" width="29" height="34"><span class="wordmark">ORBYN</span></div>
         <p class="tagline">A digital start-up from Bahrain. Loyalty cards, table service, websites and custom software, for the cheapest prices we can give.</p>
       </div>
       <div><h4>Pages</h4><ul><li><a href="/packages">Packages</a></li><li><a href="/work">Our work</a></li><li><a href="/process">How we work</a></li><li><a href="/about">About</a></li></ul></div>

@@ -663,3 +663,7 @@ h1 em,h2 em,.band h2 span,.foot-big span,.about .big span{font-family:var(--disp
 }
 .hero h1 .ln:nth-child(1) em{background-image:linear-gradient(100deg,#17F695,#2FF7A8)}
 .hero h1 .ln:nth-child(2) em{background-image:linear-gradient(100deg,#14F1E9,#6FF8F1)}
+/* Wordmark as in Saad's reference: wide geometric capitals beside the mark */
+.logo{gap:12px;text-decoration:none}
+.wordmark{font:400 19px/1 "Michroma",var(--display);letter-spacing:.14em;color:var(--text);-webkit-text-stroke:.6px currentColor;padding-top:1px}
+@media (max-width:600px){.logo{gap:8px}.logo img{height:30px}.wordmark{font-size:14px;letter-spacing:.1em;-webkit-text-stroke:.4px currentColor}}
