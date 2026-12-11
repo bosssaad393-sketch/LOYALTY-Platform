@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
+import "@/components/door.css";
 
 type State = { kind: "idle" | "busy" | "done" } | { kind: "bad"; text: string };
 
