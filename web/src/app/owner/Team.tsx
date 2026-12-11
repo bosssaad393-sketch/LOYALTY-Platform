@@ -136,7 +136,7 @@ export default function Team({ call }: { call: Call }) {
                     {m.waiting && <button type="button" className="ow-btn small primary" onClick={() => toggle(m)} aria-label={t("Approve {name}", { name: m.name })}>{t("Approve")}</button>}
                     {m.waiting && <button type="button" className="ow-btn small" onClick={() => decline(m)} aria-label={t("Turn down {name}", { name: m.name })}>{t("Turn down")}</button>}
                     {m.active && m.role !== "owner" && <button type="button" className="ow-btn small primary" onClick={() => { setRewardFor(m.id); setNote(null); }} aria-label={t("Give {name} a reward", { name: m.name })}>{t("Give a reward")}</button>}
-                    {m.role !== "owner" && !m.waiting && <button type="button" className="ow-btn small" onClick={() => resetPin(m)} aria-label={t("New PIN for {name}", { name: m.name })}>{t("New PIN")}</button>}
+                    {(m.role !== "owner" || m.me) && !m.waiting && <button type="button" className="ow-btn small" onClick={() => resetPin(m)} aria-label={t("New PIN for {name}", { name: m.name })}>{t("New PIN")}</button>}
                     {!m.me && m.role !== "owner" && !m.waiting && <button type="button" className="ow-btn small" onClick={() => toggle(m)} aria-label={`${m.active ? t("Deactivate") : t("Activate")} ${m.name}`}>{m.active ? t("Deactivate") : t("Activate")}</button>}
                   </span>
                 </li>
