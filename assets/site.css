@@ -526,3 +526,4 @@ footer{padding:clamp(72px,9vw,120px) 0 40px;margin-top:var(--gap);border-top:1px
 }
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 @media (max-width:560px){.stage .c1{left:2%;top:0}.stage .c2{right:2%;bottom:6%}.stage{margin-top:8px}}
+@media (max-width:980px){.stage{margin-top:40px}.stage-in{--rx:4deg;--ry:-9deg}.stage .chip{transform:translateZ(120px)}.stage .c1{left:2%;top:0}.stage .c2{right:2%;bottom:4%}}
