@@ -9,6 +9,8 @@ import SpendingPanel from "./SpendingPanel";
 import { RewardFields, RewardState, useRewardEditor } from "./RewardForm";
 import { Arrow, Count, Loading, LoadError, PageHead, Sheet, useGet } from "./ui";
 import type { Call, Points, Rules, Summary, Tab } from "./types";
+import type { Today } from "@/lib/ownerToday";
+import { FloorChart, FloorNow, FloorReviews, FloorSellers, FloorToday, useRefresh } from "./Floor";
 import { useT } from "@/lib/uiLang";
 
 type SheetName = "points" | "reward" | null;
@@ -21,6 +23,9 @@ export default function Overview({ call, isOwner, onSendUpdate, stampVenue = fal
   // the guest insights live under Profiles (2026-12-01): this page keeps the venue's own numbers.
   const week = useGet<Points>(call, "/api/owner/points?range=7d");
   const rules = useGet<Rules>(call, "/api/owner/rules");
+  // Venues with table service (2026-12-11): the floor now, today, tables per day, best sellers and reviews lead the page.
+  const today = useGet<Today | { tables: 0 }>(call, "/api/owner/today");
+  useRefresh(today.reload);
   const [sheet, setSheet] = useState<SheetName>(null);
   const t = useT();
 
@@ -29,6 +34,7 @@ export default function Overview({ call, isOwner, onSendUpdate, stampVenue = fal
   const fresh = s !== undefined && s !== null && s.members === 0;
   // Visit-card venues (0022): no points and no reward ladder, so their figures are visits and gifts.
   const vc = visitVenue ? s?.visitCard : undefined;
+  const fl = today.data && "now" in today.data ? today.data : null;
 
   return (
     <>
@@ -48,7 +54,41 @@ export default function Overview({ call, isOwner, onSendUpdate, stampVenue = fal
           {!stampVenue && <div className="ow-actions"><a className="ow-btn primary" href="/owner/qr-kit" target="_blank" rel="noreferrer">{t("Open the QR kit")}</a></div>}
         </section>
       )}
-      {s && !fresh && (
+      {fl && (
+        <>
+          <FloorNow d={fl} onOpen={onOpen} />
+          <FloorToday d={fl} />
+          <div className="ow-two fl-two">
+            <FloorChart d={fl} />
+            <FloorSellers d={fl} />
+          </div>
+          <div className="ow-two fl-two">
+            <FloorReviews d={fl} onOpen={onOpen} />
+            {s && !fresh && (
+              <section className="ow-panel rv" style={{ "--i": 7 } as CSSProperties} aria-labelledby="fl-h-card">
+                <h2 className="ow-h" id="fl-h-card">{t("Loyalty card")}</h2>
+                <dl className="ow-counts fl-card">
+                  <div><dt>{t("Members")}</dt><dd>{n(s.members)}</dd></div>
+                  <div><dt>{t("Joined this week")}</dt><dd>{n(s.newThisWeek)}</dd></div>
+                  {vc ? (
+                    <>
+                      <div><dt>{t("Gifts waiting")}</dt><dd>{n(vc.giftsWaiting)}</dd></div>
+                      <div><dt>{t("Gifts used, 30 days")}</dt><dd>{n(vc.giftsUsed30d)}</dd></div>
+                    </>
+                  ) : (
+                    <>
+                      <div><dt>{rules.data?.stampTiers ? t("Stamps held") : t("Points held")}</dt><dd>{n(s.pointsHeld)}</dd></div>
+                      <div><dt>{t("Rewards, 30 days")}</dt><dd>{n(s.rewards30d)}</dd></div>
+                    </>
+                  )}
+                  <div><dt>{t("Card visits, 7 days")}</dt><dd>{n(s.visits7d)}</dd></div>
+                </dl>
+              </section>
+            )}
+          </div>
+        </>
+      )}
+      {s && !fresh && !fl && (
         <section className="ow-lead ow-bento" aria-label={t("This week")}>
           <div className="ow-lead-main spot rv" style={{ "--i": 0 } as CSSProperties} onPointerMove={spotMove}>
             <span>{t("Visits in 7 days")}</span>
@@ -70,13 +110,13 @@ export default function Overview({ call, isOwner, onSendUpdate, stampVenue = fal
         </section>
       )}
 
-      <div className="ow-two">
-        {s && !fresh ? (
+      <div className={fl ? "ow-two fl-two fl-dorow" : "ow-two"}>
+        {s && !fresh && !fl ? (
           <section className="ow-panel spot rv" style={{ "--i": 4 } as CSSProperties} onPointerMove={spotMove} aria-labelledby="ow-h-chart">
             <h2 className="ow-h" id="ow-h-chart">{t("Visits per day, last 14 days")}</h2>
             <VisitsChart days={s.perDay14} />
           </section>
-        ) : <div />}
+        ) : fl ? null : <div />}
         <div className="ow-col">
           <section className="ow-panel rv" style={{ "--i": 5 } as CSSProperties} aria-labelledby="ow-h-do">
             <h2 className="ow-h" id="ow-h-do">{t("Do next")}</h2>

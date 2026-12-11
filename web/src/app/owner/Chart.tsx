@@ -24,7 +24,7 @@ function top(max: number): number {
  * Bars for the last days, drawn at the real width of the box so the text stays 11 px on a phone.
  * Today is the last bar and is the only one in full gold.
  */
-export default function VisitsChart({ days }: { days: Day[] }) {
+export default function VisitsChart({ days, tables = false }: { days: Day[]; tables?: boolean }) {
   const t = useT();
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
@@ -44,7 +44,10 @@ export default function VisitsChart({ days }: { days: Day[] }) {
   const plotH = H - PAD_B - PAD_T;
   const total = days.reduce((s, d) => s + d.visits, 0);
   const busiest = days.reduce((a, b) => (b.visits > a.visits ? b : a), days[0]);
-  const summary = total === 0 ? t("No visits in the last 14 days.") : t("Visits per day, last 14 days. {total} in total. Busiest day: {day}, {n} visits.", { total: n(total), day: label(busiest.day, { weekday: "long", day: "numeric", month: "long" }, t.locale), n: n(busiest.visits) });
+  const busy = { total: n(total), day: label(busiest.day, { weekday: "long", day: "numeric", month: "long" }, t.locale), n: n(busiest.visits) };
+  const summary = tables
+    ? (total === 0 ? t("No tables in the last 14 days.") : t("Tables per day, last 14 days. {total} in total. Busiest day: {day}, {n} tables.", busy))
+    : (total === 0 ? t("No visits in the last 14 days.") : t("Visits per day, last 14 days. {total} in total. Busiest day: {day}, {n} visits.", busy));
 
   return (
     <div ref={box} className="ow-chart" dir="ltr">
@@ -65,7 +68,7 @@ export default function VisitsChart({ days }: { days: Day[] }) {
           return (
             <g key={d.day}>
               <rect className={`ow-bar${today ? " today" : ""}`} x={x} y={H - PAD_B - h} width={bw * 0.6} height={h} rx={2}>
-                <title>{t("{day}: {n} visits", { day: label(d.day, { weekday: "short", day: "numeric", month: "short" }, t.locale), n: n(d.visits) })}</title>
+                <title>{tables ? t("{day}: {n} tables", { day: label(d.day, { weekday: "short", day: "numeric", month: "short" }, t.locale), n: n(d.visits) }) : t("{day}: {n} visits", { day: label(d.day, { weekday: "short", day: "numeric", month: "short" }, t.locale), n: n(d.visits) })}</title>
               </rect>
               <text className={`ow-tick${today ? " today" : ""}`} x={x + bw * 0.3} y={H - 9} textAnchor="middle">{label(d.day, { weekday: "narrow" }, t.locale)}</text>
             </g>
