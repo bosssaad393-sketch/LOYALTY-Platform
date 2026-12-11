@@ -1,0 +1,123 @@
+// Builds the Orbyn site's pages from build/pages/*.html and one shared layout.
+// Run: node build/build.mjs   (writes index.html, packages.html, work.html, process.html, about.html, contact.html at the root)
+// Vercel serves the written files as they are; it runs no build.
+import { readFileSync, writeFileSync, readdirSync } from "node:fs";
+import { join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const root = join(here, "..");
+const V = "20261211";
+const part = (n) => readFileSync(join(here, "partials", n), "utf8").trim();
+
+const ICON = {
+  arrow: '<svg class="arr" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  chat: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 19.5 5.6 16A8 8 0 1 1 8.4 18.6Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M9 10.5h6M9 13.5h4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+  out: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7m-8 0h8v8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  plus: '<svg viewBox="0 0 16 16" aria-hidden="true"><line class="h" x1="2" y1="8" x2="14" y2="8"/><line class="v" x1="8" y1="2" x2="8" y2="14"/></svg>',
+  tick: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8.5 3 3 7-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+};
+
+const NAV = [
+  ["index", "/", "Home"],
+  ["packages", "/packages", "Packages"],
+  ["work", "/work", "Our work"],
+  ["process", "/process", "How we work"],
+  ["about", "/about", "About"],
+  ["contact", "/contact", "Contact"],
+];
+
+function letters(t, start) {
+  return [...t].map((c, i) => c === " " ? " " : `<span style="--c:${start + i}">${c}</span>`).join("");
+}
+
+function layout(page, meta, content) {
+  const cur = (k) => (k === page ? ' aria-current="page"' : "");
+  const navLinks = NAV.filter(([k]) => k !== "contact").map(([k, h, t]) => `<a href="${h}"${cur(k)}>${t}</a>`).join("\n      ");
+  const sheetLinks = NAV.map(([k, h, t], i) => `<a href="${h}"${cur(k)}>${t}<small>0${i + 1}</small></a>`).join("\n    ");
+  const intro = page === "index"
+    ? `<div class="intro" id="intro" aria-hidden="true"><div class="intro-glow"></div><div class="intro-in"><div class="intro-logo">${part("intro-svg.html")}</div><div class="intro-line">${letters("You dream it.", 0)}<br>${letters("We build it.", 13)}</div><div class="intro-bar"><i></i></div></div></div>\n`
+    : "";
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${meta.title}</title>
+<meta name="description" content="${meta.desc}">
+<meta name="theme-color" content="#04191D">
+<link rel="canonical" href="https://orbyn.co${meta.path}">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Orbyn">
+<meta property="og:title" content="${meta.title}">
+<meta property="og:description" content="${meta.desc}">
+<meta property="og:url" content="https://orbyn.co${meta.path}">
+<link rel="icon" href="/assets/orbyn-icon.svg" type="image/svg+xml">
+<script src="/assets/head.js?v=${V}"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@800&family=Michroma&family=Outfit:wght@400;500;600;700&family=DM+Sans:opsz,wght@9..40,400;9..40,500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/site.css?v=${V}">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<div class="aurora" aria-hidden="true"><i class="a1"></i><i class="a2"></i><i class="a3"></i><i class="a4"></i></div>
+<div class="grain" aria-hidden="true"></div>
+<div class="grid-bg" aria-hidden="true"></div>
+${intro}<div class="curtain" aria-hidden="true"><div class="cw"><small>Orbyn</small>${meta.curtain}</div></div>
+<div class="welcome" id="welcome" hidden><div class="wrap"><span>You came from <b data-from></b>. Their guest page and card were made by Orbyn.</span><a data-wa href="/contact">Get the same for your business</a></div></div>
+<header>
+  <div class="wrap bar">
+    <a class="logo" href="/" aria-label="Orbyn, home"><img src="/assets/orbyn-mark.svg" alt="" width="31" height="36"><span class="wordmark" aria-hidden="true">ORBYN</span></a>
+    <nav class="main" aria-label="Main">
+      <span class="pill-ind" aria-hidden="true"></span>
+      ${navLinks}
+    </nav>
+    <div class="head-cta">
+      <a class="btn small ghost" data-wa href="/contact">WhatsApp</a>
+      <a class="btn small mag" href="/contact">Start a project</a>
+      <button class="menu-btn" type="button" aria-expanded="false" aria-controls="sheet" aria-label="Open the menu"><svg viewBox="0 0 22 22" aria-hidden="true"><line class="l1" x1="3" y1="5" x2="19" y2="5"/><line class="l2" x1="3" y1="11" x2="19" y2="11"/><line class="l3" x1="3" y1="17" x2="19" y2="17"/></svg></button>
+    </div>
+  </div>
+</header>
+<div class="sheet" id="sheet">
+    ${sheetLinks}
+    <div class="sheet-cta"><a class="btn wa" data-wa href="/contact">${ICON.chat}Message us on WhatsApp</a><a class="btn ghost" data-ig href="/contact">Instagram @orbyn.bh</a></div>
+</div>
+<main id="main">
+${content.trim()}
+</main>
+<footer>
+  <div class="wrap">
+    <div class="foot-big"><a href="/contact">You dream it.<br><span>We build it.</span></a></div>
+    <div class="foot">
+      <div>
+        <div class="logo"><img src="/assets/orbyn-mark.svg" alt="" width="29" height="34"><span class="wordmark">ORBYN</span></div>
+        <p class="tagline">A digital start-up from Bahrain. Loyalty cards, table service, websites and custom software, for the cheapest prices we can give.</p>
+      </div>
+      <div><h4>Pages</h4><ul><li><a href="/packages">Packages</a></li><li><a href="/work">Our work</a></li><li><a href="/process">How we work</a></li><li><a href="/about">About</a></li></ul></div>
+      <div><h4>Packages</h4><ul><li><a href="/packages#p-loyalty">Loyalty Card</a></li><li><a href="/packages#p-tables">Table Service</a></li><li><a href="/packages#p-online">Website and Social</a></li><li><a href="/packages#p-custom">Custom Software</a></li></ul></div>
+      <div><h4>Talk to us</h4><ul><li><a data-wa href="/contact">WhatsApp</a></li><li><a data-ig href="/contact">Instagram</a></li><li><a href="/contact">Write us a brief</a></li></ul></div>
+    </div>
+    <p class="note">© 2026 Orbyn, Kingdom of Bahrain. HYDUR, Spaloon and Al Roshinah are the names and marks of their owners, shown as examples of our work. App screens are shown with sample data. Screens marked "Concept" use invented names and sample data.</p>
+  </div>
+</footer>
+<a class="float-wa" data-wa href="/contact" aria-label="Message Orbyn on WhatsApp">${ICON.chat}WhatsApp</a>
+<script src="/assets/site.js?v=${V}"></script>
+</body>
+</html>
+`;
+}
+
+for (const f of readdirSync(join(here, "pages")).filter((n) => n.endsWith(".html"))) {
+  const src = readFileSync(join(here, "pages", f), "utf8");
+  const m = src.match(/^<!--\s*(\{[\s\S]*?\})\s*-->/);
+  if (!m) throw new Error(f + ": first line must be a JSON comment");
+  const meta = JSON.parse(m[1]);
+  let body = src.slice(m[0].length)
+    .replace(/\{\{icon:(\w+)\}\}/g, (_, n) => ICON[n])
+    .replace(/\{\{part:([\w.-]+)\}\}/g, (_, n) => part(n));
+  const page = f.replace(/\.html$/, "");
+  writeFileSync(join(root, f), layout(page, meta, body));
+  console.log("wrote", f);
+}
