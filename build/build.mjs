@@ -27,12 +27,16 @@ const NAV = [
   ["contact", "/contact", "Contact"],
 ];
 
+function letters(t, start) {
+  return [...t].map((c, i) => c === " " ? " " : `<span style="--c:${start + i}">${c}</span>`).join("");
+}
+
 function layout(page, meta, content) {
   const cur = (k) => (k === page ? ' aria-current="page"' : "");
   const navLinks = NAV.filter(([k]) => k !== "contact").map(([k, h, t]) => `<a href="${h}"${cur(k)}>${t}</a>`).join("\n      ");
   const sheetLinks = NAV.map(([k, h, t], i) => `<a href="${h}"${cur(k)}>${t}<small>0${i + 1}</small></a>`).join("\n    ");
   const intro = page === "index"
-    ? `<div class="intro" id="intro" aria-hidden="true">${part("intro-svg.html")}<div class="line">You dream it. We build it.</div></div>\n`
+    ? `<div class="intro" id="intro" aria-hidden="true"><div class="intro-glow"></div><div class="intro-in"><div class="intro-logo">${part("intro-svg.html")}</div><div class="intro-line">${letters("You dream it.", 0)}<br>${letters("We build it.", 13)}</div><div class="intro-bar"><i></i></div></div></div>\n`
     : "";
   return `<!doctype html>
 <html lang="en">
@@ -52,11 +56,13 @@ function layout(page, meta, content) {
 <script src="/assets/head.js?v=${V}"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600&family=DM+Sans:opsz,wght@9..40,400;9..40,500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Outfit:wght@400;500;600;700&family=DM+Sans:opsz,wght@9..40,400;9..40,500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/assets/site.css?v=${V}">
 </head>
 <body>
 <a class="skip" href="#main">Skip to the content</a>
+<div class="aurora" aria-hidden="true"><i class="a1"></i><i class="a2"></i><i class="a3"></i><i class="a4"></i></div>
+<div class="grain" aria-hidden="true"></div>
 <div class="grid-bg" aria-hidden="true"></div>
 ${intro}<div class="curtain" aria-hidden="true"><div class="cw"><small>Orbyn</small>${meta.curtain}</div></div>
 <div class="welcome" id="welcome" hidden><div class="wrap"><span>You came from <b data-from></b>. Their guest page and card were made by Orbyn.</span><a data-wa href="/contact">Get the same for your business</a></div></div>
