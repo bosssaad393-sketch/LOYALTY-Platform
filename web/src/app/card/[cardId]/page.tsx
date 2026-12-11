@@ -10,6 +10,7 @@ import CardSheet, { SHEET_AR, SHEET_EN } from "./CardSheet";
 import RememberCard from "./RememberCard";
 import { brandColors, footerLine } from "@/lib/brand";
 import { directionOf } from "@/i18n/locale";
+import PoweredBy from "@/components/PoweredBy";
 
 // Live data on every request: allow this page to block instead of prerendering.
 export const instant = false;
@@ -98,7 +99,7 @@ export default async function CardPage({ params, searchParams }: PageProps<"/car
         <p className="note after" style={{ marginTop: 14 }}>{w.tip(unit)}</p>
         {/* Remembering the card only matters for table orders; stamp venues (salons, barbers) have no tables. */}
         {!stamps && <RememberCard cardId={card.id} />}
-        <p className="foot after">{footerLine(venue.name)}</p>
+        <p className="foot after"><PoweredBy text={footerLine(venue.name, process.env, locale)} /></p>
       </main>
     </>
   );
