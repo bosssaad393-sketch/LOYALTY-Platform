@@ -8,6 +8,8 @@ import { payState } from "../tap/rules";
 import { redeemByGuest } from "../ledgerDb";
 import { cardNames, linkCard, pointsFor, rewardFor, venueRate } from "./points";
 import { rewardPaidTab } from "./visitOnPay";
+import { closeMethodAllowed } from "./away";
+import { awayChannelOfTab, awayRows } from "./awayDb";
 import { mealNow, readMealTimes, showsAt, type Meal, type MealTimes } from "./meals";
 export type { MealTimes } from "./meals";
 import {
@@ -116,6 +118,13 @@ const liveTotal = (orders: { id: string; status: string }[], lines: LineRow[]) =
 };
 
 export type OrderOutcome = { ok: true; orderId: string } | { ok: false; unavailable: string[] };
+
+/** Can this cart be ordered now (every dish on this venue's menu and not sold out)? Checked before opening a pick-up or delivery order. */
+export async function cartOrderable(venueId: string, cart: Cart): Promise<boolean> {
+  const ids = [...new Set(cart.items.map((i) => i.id))];
+  const menu = must(await db().from("menu_items").select("id, name_en, name_ar, price_fils, available, active, choices").eq("venue_id", venueId).in("id", ids)) as MenuRow[];
+  return priceCart(cart, menu).ok;
+}
 
 /** Places one round on the table's tab. Prices and names come from the menu here on the server. */
 export async function placeOrder(table: { id: string; venueId: string }, cart: Cart, by: { source: "guest" } | { source: "staff"; staffId: string }): Promise<OrderOutcome> {
@@ -227,6 +236,11 @@ export async function readBoard(venueId: string) {
   const tables = must(await db().from("venue_tables").select("id, label").eq("venue_id", venueId).eq("active", true).order("label")) as { id: string; label: string }[];
   const labelOf = new Map(tables.map((t) => [t.id, t.label]));
   const tabs = must(await db().from("tabs").select("id, table_id, opened_at, card_id").eq("venue_id", venueId).eq("status", "open").order("opened_at")) as TabRow[];
+  // Pick-up and delivery-app orders (0046) sit on hidden tables, which the floor list leaves out: their names come from here.
+  const hiddenIds = [...new Set(tabs.map((t) => t.table_id).filter((id) => !labelOf.has(id)))];
+  const hidden = hiddenIds.length ? (must(await db().from("venue_tables").select("id, label").eq("venue_id", venueId).in("id", hiddenIds)) as { id: string; label: string }[]) : [];
+  for (const h of hidden) labelOf.set(h.id, h.label);
+  const away = await awayRows(venueId, hidden);
   const tabIds = tabs.map((t) => t.id);
   const orders = tabIds.length ? (must(await db().from("orders").select(ORDER_COLUMNS).eq("venue_id", venueId).in("tab_id", tabIds).order("created_at")) as OrderRow[]) : [];
   const lines = await linesFor(orders.map((o) => o.id), venueId);
@@ -255,6 +269,7 @@ export async function readBoard(venueId: string) {
   return {
     now: new Date().toISOString(),
     tables,
+    away,
     calls: calls.map((c) => ({
       id: c.id, table: label(c.table_id), kind: c.kind, at: c.created_at,
       ...(c.kind === REWARD_KIND ? { reward: rewardText, guest: names.get(cardOfTab.get(c.tab_id) ?? "") ?? null } : {}),
@@ -348,16 +363,18 @@ export async function handleRequest(venueId: string, requestId: string, staffId:
 }
 
 /** How the cashier says the bill was paid at the till (0038): cash, the venue's card machine, or BenefitPay. */
-export const TILL_METHODS = ["cash", "card", "benefit"] as const;
+export const TILL_METHODS = ["cash", "card", "benefit", "talabat", "keeta"] as const;
 export type TillMethod = (typeof TILL_METHODS)[number];
 
 /**
  * Marks the rest of a tab paid at the till and closes it, with any calls still open on it. `method` is what the
  * cashier chose (cash when not said). A tab already part-paid online through the guest's phone is "mixed".
  */
-export async function closeTabCash(venueId: string, tabId: string, staffId: string, method: TillMethod = "cash"): Promise<"ok" | "not_found" | "unfinished"> {
+export async function closeTabCash(venueId: string, tabId: string, staffId: string, method: TillMethod = "cash"): Promise<"ok" | "not_found" | "unfinished" | "wrong_method"> {
   const tab = must(await db().from("tabs").select("id").eq("id", tabId).eq("venue_id", venueId).eq("status", "open").maybeSingle());
   if (!tab) return "not_found";
+  // A Talabat or Keeta order is paid through the app, and only such an order may be closed that way (0046).
+  if (!closeMethodAllowed(await awayChannelOfTab(venueId, tabId), method)) return "wrong_method";
   const orders = must(await db().from("orders").select("status").eq("tab_id", tabId).eq("venue_id", venueId)) as { status: string }[];
   if (!tabCanClose(orders)) return "unfinished";
   const now = new Date().toISOString();

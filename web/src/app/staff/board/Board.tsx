@@ -8,6 +8,7 @@ import { tx } from "@/lib/uiArabic";
 import { LangToggle, UiLangProvider, useT, type T, type UiLang } from "@/lib/uiLang";
 import TablesLock, { lockTables } from "../TablesLock";
 import MoveForm from "../MoveForm";
+import { awayLine, awayOf, isApp, placeName, CHANNEL, type AwayRow } from "../away";
 
 type Line = { name: string; nameAr?: string | null; qty: number; note: string | null; pos?: string; posGroup?: string | null };
 type Order = { id: string; table: string; status: "new" | "accepted" | "ready"; source: string; at: string; acceptedAt: string | null; readyMinutes: number | null; lines: Line[] };
@@ -16,7 +17,7 @@ type TabRow = { id: string; table: string; openedAt: string; totalFils: number; 
 type CardPaid = { id: string; table: string; amountFils: number; method: string | null; at: string; closed: boolean };
 type GuestCancelled = { id: string; table: string; at: string; lines: { name: string; nameAr?: string | null; qty: number }[] };
 type MenuCat = { id: string; name: string; nameAr?: string | null; items: { id: string; name: string; nameAr?: string | null; priceFils: number; available: boolean }[] };
-type BoardData = { now: string; tables: { id: string; label: string }[]; calls: Call[]; orders: Order[]; tabs: TabRow[]; cardPaid: CardPaid[]; guestCancelled?: GuestCancelled[]; menu: MenuCat[] };
+type BoardData = { now: string; tables: { id: string; label: string }[]; /** Pick-up and delivery-app orders (0046). */ away?: AwayRow[]; calls: Call[]; orders: Order[]; tabs: TabRow[]; cardPaid: CardPaid[]; guestCancelled?: GuestCancelled[]; menu: MenuCat[] };
 type View = "live" | "tabs" | "add" | "soldout";
 
 const POLL_MS = 4000;
@@ -123,7 +124,7 @@ function BoardScreen({ venue, startLocked }: { venue: string; startLocked: boole
     if (!data) return;
     const items: [string, string][] = [
       ...data.calls.map((c): [string, string] => [c.id, `${t("Table {label}", { label: c.table })}: ${t(KIND[c.kind] ?? c.kind)}`]),
-      ...data.orders.filter((o) => o.status === "new").map((o): [string, string] => [o.id, t("Table {label}: new round", { label: o.table })]),
+      ...data.orders.filter((o) => o.status === "new").map((o): [string, string] => [o.id, t("{place}: new round", { place: placeName(t, o.table, data.away) })]),
       ...(data.cardPaid ?? []).map((p): [string, string] => [p.id, t("Table {label}: paid {money} by card", { label: p.table, money: money(p.amountFils) })]),
       ...(data.guestCancelled ?? []).map((c): [string, string] => [`x:${c.id}`, t("Table {label}: guest cancelled a round", { label: c.table })]),
     ];
@@ -238,7 +239,7 @@ function BoardScreen({ venue, startLocked }: { venue: string; startLocked: boole
               const m = waited(c.at, now);
               return (
                 <article key={c.id} className={`bd-card${m >= 5 ? " late" : ""}${c.kind === "cash" || c.kind === "machine" || c.kind === "reward" ? " cash" : ""}`}>
-                  <div className="bd-row"><strong className="bd-table">{t("Table {label}", { label: c.table })}</strong><span className="bd-clock">{t("{n} min", { n: m })}</span></div>
+                  <div className="bd-row"><strong className="bd-table">{placeName(t, c.table, data.away)}</strong><span className="bd-clock">{t("{n} min", { n: m })}</span></div>
                   <p className="bd-kind">{t(KIND[c.kind] ?? c.kind)}</p>
                   {(c.kind === "cash" || c.kind === "machine") && (() => {
                     const tab = data.tabs.find((x) => x.table === c.table);
@@ -256,7 +257,7 @@ function BoardScreen({ venue, startLocked }: { venue: string; startLocked: boole
               <h2 className="bd-h" id="bd-h-paid">{t("Paid by card")}</h2>
               {data.cardPaid.map((p) => (
                 <article key={p.id} className="bd-card paid">
-                  <div className="bd-row"><strong className="bd-table">{t("Table {label}", { label: p.table })}</strong><span className="bd-clock">{t("{n} min ago", { n: waited(p.at, now) })}</span></div>
+                  <div className="bd-row"><strong className="bd-table">{placeName(t, p.table, data.away)}</strong><span className="bd-clock">{t("{n} min ago", { n: waited(p.at, now) })}</span></div>
                   <p className="bd-kind">{money(p.amountFils)}{p.method ? ` · ${METHOD[p.method] ?? p.method}` : ""}</p>
                   <p className="bd-none">{p.closed ? t("Tab closed. The table can be cleared.") : t("Part paid. The rest is still open on the tab.")}</p>
                 </article>
@@ -269,7 +270,7 @@ function BoardScreen({ venue, startLocked }: { venue: string; startLocked: boole
               <h2 className="bd-h" id="bd-h-gone">{t("Cancelled by guest")}</h2>
               {data.guestCancelled!.map((c) => (
                 <article key={c.id} className="bd-card gone">
-                  <div className="bd-row"><strong className="bd-table">{t("Table {label}", { label: c.table })}</strong><span className="bd-clock">{t("{n} min ago", { n: waited(c.at, now) })}</span></div>
+                  <div className="bd-row"><strong className="bd-table">{placeName(t, c.table, data.away)}</strong><span className="bd-clock">{t("{n} min ago", { n: waited(c.at, now) })}</span></div>
                   <p className="bd-kind">{c.lines.map((l) => `${l.qty}× ${dish(t, l)}`).join(", ")}</p>
                   <p className="bd-none">{t("The guest took this round back before it was accepted. Nothing to make.")}</p>
                 </article>
@@ -285,7 +286,8 @@ function BoardScreen({ venue, startLocked }: { venue: string; startLocked: boole
               const m = waited(o.at, now);
               return (
                 <article key={o.id} className={`bd-card${m >= 15 ? " late" : ""}`}>
-                  <div className="bd-row"><strong className="bd-table">{t("Table {label}", { label: o.table })}</strong><span className="bd-clock">{t("{n} min", { n: m })}</span></div>
+                  <div className="bd-row"><strong className="bd-table">{placeName(t, o.table, data.away)}</strong><span className="bd-clock">{t("{n} min", { n: m })}</span></div>
+                  {(() => { const a = awayOf(data.away, o.table); return a ? <p className="bd-none">{[awayLine(t, a), a.note].filter(Boolean).join(" · ")}</p> : null; })()}
                   {lines(o)}
                   <button type="button" className="btn bd-act primary" onClick={() => act("order", { orderId: o.id, action: "serve" })}>{t("Served")}</button>
                   {o.status !== "ready" && <button type="button" className="bd-quiet" onClick={() => { const reason = (window.prompt(t("Why is it cancelled? The owner sees this.")) ?? "").trim(); if (reason.length >= 3) void act("order", { orderId: o.id, action: "cancel", reason }); }}>{t("Cancel this round")}</button>}
@@ -299,17 +301,19 @@ function BoardScreen({ venue, startLocked }: { venue: string; startLocked: boole
       {view === "tabs" && (
         <section className="bd-list" aria-label={t("Open tabs")}>
           {data.tabs.length === 0 && <p className="bd-none">{t("No open tabs.")}</p>}
-          {data.tabs.map((tb) => (
+          {data.tabs.map((tb) => { const away = awayOf(data.away, tb.table); return (
             <article key={tb.id} className="bd-card">
-              <div className="bd-row"><strong className="bd-table">{t("Table {label}", { label: tb.table })}</strong><b className="bd-total">{money(tb.totalFils)}</b></div>
+              <div className="bd-row"><strong className="bd-table">{placeName(t, tb.table, data.away)}</strong><b className="bd-total">{money(tb.totalFils)}</b></div>
               {tb.paidFils > 0 && <p className="bd-due">{t("Paid by card {paid} · Left {left}", { paid: money(tb.paidFils), left: money(tb.balanceFils) })}</p>}
               <p className="bd-none">{t("Open {n} min", { n: waited(tb.openedAt, now) })}{tb.paying ? ` · ${t("The guest has the card payment page open")}` : ""}</p>
-              <p className="bd-none">{tb.pointsTo ? t("Points go to {name}'s card when paid.", { name: tb.pointsTo }) : t("No guest card on this tab.")}</p>
-              <button type="button" className="btn primary" onClick={() => { const row = data.tables.find((x) => x.label === tb.table); if (row) setTableId(row.id); setError(null); setView("add"); }}>{t("Add items")}</button>
-              <Sure className="btn" disabled={!tb.canClose} label={tb.paidFils > 0 ? t("Rest paid in cash, close tab") : t("Cash paid, close tab")} again={t("Tap again to close the tab")} onSure={() => act("close", { tabId: tb.id })} />
+              {away ? (awayLine(t, away) && <p className="bd-none">{awayLine(t, away)}</p>) : <p className="bd-none">{tb.pointsTo ? t("Points go to {name}'s card when paid.", { name: tb.pointsTo }) : t("No guest card on this tab.")}</p>}
+              {!away && <button type="button" className="btn primary" onClick={() => { const row = data.tables.find((x) => x.label === tb.table); if (row) setTableId(row.id); setError(null); setView("add"); }}>{t("Add items")}</button>}
+              {away && isApp(away.channel)
+                ? <Sure className="btn" disabled={!tb.canClose} label={t("Paid through {app}, close", { app: t(CHANNEL[away.channel]) })} again={t("Tap again to close the tab")} onSure={() => act("close", { tabId: tb.id, method: away.channel })} />
+                : <Sure className="btn" disabled={!tb.canClose} label={tb.paidFils > 0 ? t("Rest paid in cash, close tab") : t("Cash paid, close tab")} again={t("Tap again to close the tab")} onSure={() => act("close", { tabId: tb.id })} />}
               {!tb.canClose && <p className="bd-none">{t("A round is still open on this tab.")}</p>}
               {/* The guests changed tables: the bill goes with them, or joins the bill already on the new table. */}
-              {moving !== tb.id ? (
+              {away ? null : moving !== tb.id ? (
                 <button type="button" className="bd-quiet" onClick={() => { setMoving(tb.id); setMoveTo(""); setError(null); }}>{t("Move to another table")}</button>
               ) : (
                 <MoveForm value={moveTo} onChange={setMoveTo} busy={moveBusy} formClass="bd-move" fieldClass="bd-movefield" noteClass="bd-none" actsClass="bd-moveacts" goClass="btn primary" keepClass="btn"
@@ -318,7 +322,7 @@ function BoardScreen({ venue, startLocked }: { venue: string; startLocked: boole
                   onMove={async (join) => { setMoveBusy(true); const ok = await act("move", { tabId: tb.id, toTableId: moveTo, join }); setMoveBusy(false); if (ok) { setMoving(null); setNotice(t("Moved to table {label}.", { label: data.tables.find((x) => x.id === moveTo)?.label ?? "" })); } }} />
               )}
             </article>
-          ))}
+          ); })}
         </section>
       )}
 
