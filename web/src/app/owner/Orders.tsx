@@ -22,7 +22,7 @@ const LIVE_MS = 15_000;
 const LATE_MINUTES = 20;
 
 const STATUS: Record<string, string> = { new: tx("New"), accepted: tx("Being made"), ready: tx("Ready") };
-const METHOD: Record<PayMethod, string> = { cash: tx("Cash"), card: tx("Card"), benefit: tx("Benefit"), tap: tx("Paid online"), mixed: tx("Split payment"), unknown: tx("Not recorded") };
+const METHOD: Record<PayMethod, string> = { cash: tx("Cash"), card: tx("Card"), benefit: tx("Benefit"), tap: tx("Paid online"), mixed: tx("Split payment"), talabat: tx("Talabat"), keeta: tx("Keeta"), unknown: tx("Not recorded") };
 
 const money = (fils: number) => bhd(fils / 1000);
 
