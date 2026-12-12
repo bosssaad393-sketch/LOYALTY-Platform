@@ -1,6 +1,6 @@
-import { withStaff } from "@/lib/staffApi";
+import { withBoard } from "@/lib/boardLock";
 import { readBoard } from "@/lib/table/db";
 
 export async function GET() {
-  return withStaff(async (staff) => Response.json(await readBoard(staff.venueId)));
+  return withBoard(async (staff) => Response.json(await readBoard(staff.venueId)));
 }

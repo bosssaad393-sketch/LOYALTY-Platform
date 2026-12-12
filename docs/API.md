@@ -22,6 +22,11 @@ All calls are JSON over HTTPS. Errors: `{ "error": "short message for a person" 
 | `POST /api/staff/redeem` | staff, manager | `{ cardId }` | `{ points, rewardsGiven }` |
 | `POST /api/staff/undo` | staff | `{ ledgerId }` (within 10 minutes) | `{ points }` |
 | `GET /api/staff/recent` | staff | none | last actions with staff name and time |
+| `GET /api/staff/board` (and the table actions under `/api/staff/board/*`) | staff + tables unlock | none | the tables; 401 when not signed in, **423 `{ locked: true }`** when this browser has not typed the tables PIN in the last 15 minutes (every answer renews it; `web/src/lib/boardLock.ts`) |
+| `POST /api/staff/board/unlock` | staff | `{ pin }`: any PIN of the same venue's team | `{ ok: true }` + the `loyalty_board` cookie; 403 wrong PIN, 429 too many tries |
+| `POST /api/staff/board/lock` | anyone | none | clears the `loyalty_board` cookie (the Lock button) |
+| `GET /staff/open/<key>` | anyone with the venue's secret link | none | 303 to `/staff` + the `loyalty_door` cookie (400 days); any other key 404. Without the door (or a staff/owner sign-in), `/staff` and `/staff/board` are "not found" and `POST /api/staff/pin-login` for the till answers 404 (`web/src/lib/staffDoor.ts`) |
+| `GET /api/owner/team/staff-link` | owner | none | `{ path }` of the secret staff link, shown under Team |
 | `GET /api/owner/summary` | owner, manager | none | `{ members, visits7d, pointsHeld, rewardsGiven30d, perDay14: [..] }` |
 | `GET /api/owner/guests` | owner | optional `?q=` | guest list (names and visit counts) |
 | `GET /api/owner/export.csv` | owner | none | CSV of guests and points |
