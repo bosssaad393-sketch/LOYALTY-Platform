@@ -936,3 +936,9 @@ header.scrolled{background:#050706!important}
 .intro-line br + span,.intro-line br ~ span{background:none;color:var(--green);-webkit-text-stroke:1.2px var(--green);filter:none}
 .intro-line span{filter:none;transform:translateY(.35em);rotate:0deg}
 @media (max-width:600px){.intro-line{font-size:min(5.2vw,24px);-webkit-text-stroke:.7px currentColor}}
+/* sharper intro lettering (Saad, 12 Dec 22:22) */
+.intro-line{-webkit-text-stroke:2px currentColor;-webkit-font-smoothing:antialiased;text-rendering:geometricPrecision}
+.intro-line br + span,.intro-line br ~ span{-webkit-text-stroke:2px var(--green)}
+.intro-line span{filter:none!important;transform:translateY(.4em);animation-name:letterSharp}
+@keyframes letterSharp{to{opacity:1;transform:none}}
+@media (max-width:600px){.intro-line{-webkit-text-stroke:1.1px currentColor}.intro-line br ~ span{-webkit-text-stroke:1.1px var(--green)}}
