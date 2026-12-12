@@ -1,6 +1,6 @@
 "use client";
 
-import { ago } from "./format";
+import { ago, stamp } from "./format";
 import { Loading, LoadError, PageHead, useGet } from "./ui";
 import type { Call } from "./types";
 import { useT } from "@/lib/uiLang";
@@ -105,7 +105,7 @@ function MemberFeedback({ call }: { call: Call }) {
                   <li key={i.id} className="ow-item">
                     <span className="ow-item-main">
                       <b dir="auto">{i.message || t("No message, rating only.")}</b>
-                      <small>{i.firstName ?? i.contactName ?? t("A guest")}{i.table ? ` · ${t("Table {label}", { label: i.table })}` : ""} · {ago(i.createdAt, t)}</small>
+                      <small>{i.firstName ?? i.contactName ?? t("A guest")}{i.table ? ` · ${t("Table {label}", { label: i.table })}` : ""} · {ago(i.createdAt, t)} · <time dateTime={i.createdAt}>{stamp(i.createdAt)}</time></small>
                       {i.contactPhone && <small dir="ltr"><a href={`tel:${i.contactPhone}`}>{i.contactPhone}</a> · <a href={`https://wa.me/${i.contactPhone.replace(/^\+/, "").replace(/^(\d{8})$/, "973$1")}`} target="_blank" rel="noopener noreferrer">WhatsApp</a></small>}
                       {i.ordered && <small dir="auto">{i.ordered.length ? `${t("Ordered")}: ${i.ordered.join(", ")}` : t("No order on this bill through the menu (taken at the till).")}</small>}
                     </span>
