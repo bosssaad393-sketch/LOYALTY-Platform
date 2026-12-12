@@ -1,6 +1,7 @@
 import "server-only";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
+import { connection } from "next/server";
 import { sampleMode, serverSecret } from "./demo";
 import { brandVenue } from "./brand";
 import { COOKIE_NAMES, readSession } from "./staffAuth";
@@ -52,6 +53,8 @@ export function doorOpenFor(cookieHeader: string | null, venueSlug: string = bra
 /** For pages: the same question, from the request's cookies. */
 export async function staffDoorOpen(venueSlug: string = brandVenue()): Promise<boolean> {
   if (sampleMode()) return true;
+  // The sign-in check reads the clock (session expiry): mark the page as per request first, or Next.js stops on Date.now().
+  await connection();
   const jar = await cookies();
   if (doorMatches(jar.get(DOOR_COOKIE)?.value, venueSlug)) return true;
   return Boolean(readSession(jar.get(COOKIE_NAMES.staff)?.value, "staff") || readSession(jar.get(COOKIE_NAMES.owner)?.value, "owner"));
