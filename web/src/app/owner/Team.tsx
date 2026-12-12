@@ -146,6 +146,7 @@ export default function Team({ call }: { call: Call }) {
         )}
         <div className="ow-stack">
         <JoinLink call={call} />
+        <StaffLink call={call} />
         <form className="ow-panel" onSubmit={invite} aria-labelledby="ow-h-add">
           <h2 className="ow-h" id="ow-h-add">{t("Add someone yourself")}</h2>
           <div className="ow-field"><label className="ow-lbl" htmlFor="ow-t-name">{t("Name")}</label><input className="ow-in" id="ow-t-name" name="name" required maxLength={60} autoComplete="off" /></div>
@@ -235,6 +236,48 @@ function JoinLink({ call }: { call: Call }) {
         </div>
       ) : (
         <div className="ow-actions"><button type="button" className="ow-btn primary" disabled={busy} onClick={make}>{busy ? t("Making…") : t("Make join link")}</button></div>
+      )}
+    </section>
+  );
+}
+
+/**
+ * The secret staff link (lib/staffDoor.ts). Typing the staff address shows "not found"; this link, opened once on a staff
+ * phone or tablet, lets that device in and shows the sign-in. Devices already signed in keep working without it.
+ */
+function StaffLink({ call }: { call: Call }) {
+  const [url, setUrl] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<Note | null>(null);
+  const t = useT();
+
+  async function show() {
+    setBusy(true); setNote(null);
+    const r = await call<{ path: string }>("/api/owner/team/staff-link", "GET");
+    setBusy(false);
+    if (!r.ok) { if (r.status !== 401) setNote({ kind: "bad", text: r.error }); return; }
+    setUrl(`${window.location.origin}${r.data.path}`);
+  }
+
+  async function share(link: string) {
+    setNote(null);
+    if (navigator.share) { await navigator.share({ title: t("Staff sign-in link"), url: link }).catch(() => {}); return; }
+    const copied = await navigator.clipboard?.writeText(link).then(() => true, () => false);
+    setNote(copied ? { kind: "ok", text: t("Link copied.") } : { kind: "bad", text: t("Could not copy. Press and hold the QR code instead.") });
+  }
+
+  return (
+    <section className="ow-panel" aria-labelledby="ow-h-door">
+      <h2 className="ow-h" id="ow-h-door">{t("Staff sign-in link")}</h2>
+      <p className="ow-sub">{t("The staff screens are hidden: typing the address shows \"not found\". Open this link once on each staff phone or tablet to show the sign-in there. Share it only with your team.")}</p>
+      <Msg note={note} />
+      {url ? (
+        <div className="ow-joinlink">
+          <QrSvg text={url} label={t("QR code for the staff sign-in link")} />
+          <div className="ow-actions"><button type="button" className="ow-btn primary" onClick={() => share(url)}>{t("Share link")}</button></div>
+        </div>
+      ) : (
+        <div className="ow-actions"><button type="button" className="ow-btn" disabled={busy} onClick={show}>{busy ? t("Loading…") : t("Show staff link")}</button></div>
       )}
     </section>
   );

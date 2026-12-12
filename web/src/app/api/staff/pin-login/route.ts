@@ -5,6 +5,7 @@ import { signInWithPin } from "@/lib/pin";
 import { brandVenue } from "@/lib/brand";
 import { getVenue } from "@/lib/supabase";
 import { staffPinAllowed, tillCookie, tillKeyFrom } from "@/lib/trustedTills";
+import { doorCookie, doorOpenFor } from "@/lib/staffDoor";
 
 // venue: the venue this screen belongs to (the till and owner screens send it). Without it, the deployment's own venue.
 const Input = z.object({ pin: z.string().regex(/^\d{4,6}$/), area: z.enum(["owner", "staff"]).optional(), venue: z.string().regex(/^[a-z0-9-]{1,60}$/).optional() });
@@ -17,6 +18,10 @@ export async function POST(request: Request) {
   // added. This is decided BEFORE the PIN is looked at, so an unknown device learns nothing about any PIN.
   // The owner's and a manager's PIN (six digits) are never held to it, so the owner cannot be locked out.
   const cookieHeader = request.headers.get("cookie");
+  // The staff door (lib/staffDoor.ts): a till sign-in from a browser that was never let in is answered like an address
+  // that does not exist, before any PIN is looked at. The owner screen keeps its own sign-in.
+  const door = doorOpenFor(cookieHeader);
+  if (parsed.data.area !== "owner" && !door) return fail("Not found.", 404);
   if (parsed.data.pin.length === 4) {
     // Any failure to read the venue or the rule leaves the sign-in as it was before this rule existed.
     const venue = await Promise.resolve().then(() => getVenue(parsed.data.venue ?? brandVenue())).catch(() => null);
@@ -33,9 +38,12 @@ export async function POST(request: Request) {
   // A staff login with a longer PIN (not issued by this app) is held to the same rule, without saying the PIN was right.
   if (r.staff.role === "staff" && !(await staffPinAllowed(r.staff.venueId, cookieHeader).catch(() => true))) return fail("That PIN is not right.", 401);
   const area = areaFor(r.staff.role, parsed.data.area);
+  if (area === "staff" && !door) return fail("That PIN is not right.", 401);
   const session = makeSessionValue(r.staff.id, area);
   const res = Response.json({ name: r.staff.name, role: r.staff.role, venue: r.staff.venueName });
   res.headers.append("set-cookie", sessionCookie(area, session.value, session.maxAge));
+  // Each till sign-in renews the staff door for another 400 days.
+  if (area === "staff") res.headers.append("set-cookie", doorCookie());
   // A till keeps its place: each sign-in on it renews the device cookie for another 400 days.
   const till = tillKeyFrom(cookieHeader);
   if (till) res.headers.append("set-cookie", tillCookie(till));

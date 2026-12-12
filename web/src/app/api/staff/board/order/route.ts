@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { fail, withStaff } from "@/lib/staffApi";
+import { fail } from "@/lib/staffApi";
+import { withBoard } from "@/lib/boardLock";
 import { actOnOrder, readBoard } from "@/lib/table/db";
 import { logTable } from "@/lib/table/audit";
 import { db } from "@/lib/supabase";
@@ -7,7 +8,7 @@ import { db } from "@/lib/supabase";
 const Input = z.object({ orderId: z.uuid(), action: z.enum(["accept", "ready", "serve", "cancel"]), minutes: z.union([z.literal(10), z.literal(20)]).optional(), reason: z.string().trim().min(3).max(200).optional() });
 
 export async function POST(request: Request) {
-  return withStaff(async (staff) => {
+  return withBoard(async (staff) => {
     const parsed = Input.safeParse(await request.json().catch(() => null));
     if (!parsed.success) return fail("Check the action.");
     // Staff say why before a round is cancelled (Saad, 2026-12-01): the owner reads it in the activity log.

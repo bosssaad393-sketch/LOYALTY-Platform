@@ -6,6 +6,7 @@ import "./board.css";
 import { filsMoney } from "@/lib/format";
 import { tx } from "@/lib/uiArabic";
 import { LangToggle, UiLangProvider, useT, type T, type UiLang } from "@/lib/uiLang";
+import TablesLock, { lockTables } from "../TablesLock";
 
 type Line = { name: string; nameAr?: string | null; qty: number; note: string | null; pos?: string; posGroup?: string | null };
 type Order = { id: string; table: string; status: "new" | "accepted" | "ready"; source: string; at: string; acceptedAt: string | null; readyMinutes: number | null; lines: Line[] };
@@ -60,12 +61,16 @@ function Sure({ label, again, className, disabled, onSure }: { label: string; ag
   );
 }
 
-export default function Board({ lang = "en", venue }: { venue: string; lang?: UiLang }) {
-  return <UiLangProvider lang={lang}><BoardScreen venue={venue} /></UiLangProvider>;
+export default function Board({ lang = "en", venue, locked = false }: { venue: string; lang?: UiLang; /** The server says this browser has not unlocked the tables (lib/boardLock.ts). */ locked?: boolean }) {
+  return <UiLangProvider lang={lang}><BoardScreen venue={venue} startLocked={locked} /></UiLangProvider>;
 }
 
-function BoardScreen({ venue }: { venue: string }) {
+function BoardScreen({ venue, startLocked }: { venue: string; startLocked: boolean }) {
   const t = useT();
+  // Locked = the PIN screen shows and nothing is fetched until a PIN opens it again (the server refuses anyway).
+  const [locked, setLockedState] = useState(startLocked);
+  const lockedRef = useRef(startLocked);
+  const setLocked = useCallback((on: boolean) => { lockedRef.current = on; setLockedState(on); }, []);
   const [data, setData] = useState<BoardData | null>(null);
   const [now, setNow] = useState(() => new Date().toISOString());
   const [view, setView] = useState<View>("live");
@@ -91,12 +96,14 @@ function BoardScreen({ venue }: { venue: string }) {
   const seen = useRef<Set<string> | null>(null);
 
   const load = useCallback(async () => {
+    if (lockedRef.current) return;
     const res = await fetch("/api/staff/board").catch(() => null);
     if (!res) { setOffline(true); return; }
     if (res.status === 401) { window.location.assign("/staff"); return; }
+    if (res.status === 423) { setLocked(true); setData(null); return; }
     setOffline(!res.ok);
     if (res.ok) setData(await res.json());
-  }, []);
+  }, [setLocked]);
 
   useEffect(() => {
     const first = setTimeout(load, 0);
@@ -147,6 +154,7 @@ function BoardScreen({ venue }: { venue: string }) {
     if (!res) { setError(t("No connection. Try again.")); return false; }
     const d = await res.json().catch(() => ({}));
     if (res.status === 401) { window.location.assign("/staff"); return false; }
+    if (res.status === 423) { setLocked(true); setData(null); return false; }
     if (!res.ok) { setError(t(d.error ?? "Something went wrong.")); void load(); return false; }
     setData(d);
     setNow(new Date().toISOString());
@@ -163,6 +171,7 @@ function BoardScreen({ venue }: { venue: string }) {
   }
   const bump = (id: string, by: number) => setCart((c) => ({ ...c, [id]: Math.max(0, Math.min(20, (c[id] ?? 0) + by)) }));
 
+  if (locked) return <TablesLock venue={venue} onOpen={() => { setLocked(false); void load(); }} />;
   if (!data) return <main className="app bd" dir={t.dir} lang={t.lang}><p className="bd-empty" role="status">{offline ? t("No connection. Trying again…") : t("Loading…")}</p></main>;
 
   const liveCount = data.calls.length + data.orders.length;
@@ -198,6 +207,7 @@ function BoardScreen({ venue }: { venue: string }) {
           <a className="bd-link" href="/staff/till">{t("Till screen")}</a>
           <a className="bd-link" href="/staff">{t("Guest cards")}</a>
           <LangToggle className="bd-link" staff />
+          <button type="button" className="bd-link" aria-label={t("Lock the tables on this screen")} onClick={() => { setLocked(true); setData(null); void lockTables(); }}>{t("Lock")}</button>
         </div>
       </header>
 

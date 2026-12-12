@@ -9,6 +9,7 @@ import OrderSheet from "./OrderSheet";
 import ScanSheet from "./ScanSheet";
 import { alertIds, filterCounts, freshIds, groupTables, matchesFilter, tileFor, type BoardData, type BoardLine, type Tile, type TillFilter } from "./tillState";
 import "./till.css";
+import TablesLock, { lockTables } from "../TablesLock";
 
 const POLL_MS = 4000;
 /** In the background it still checks, less often, so the alert can reach a screen that is switched away. Same as the board. */
@@ -65,12 +66,16 @@ function stateWord(tile: Tile, t: T): string {
   return t("Free");
 }
 
-export default function Till({ lang = "en", ...props }: { venue: string; lang?: UiLang; role: string }) {
+export default function Till({ lang = "en", ...props }: { venue: string; lang?: UiLang; role: string; /** The server says this browser has not unlocked the tables (lib/boardLock.ts). */ locked?: boolean }) {
   return <UiLangProvider lang={lang}><TillScreen {...props} /></UiLangProvider>;
 }
 
-function TillScreen({ venue, role }: { venue: string; role: string }) {
+function TillScreen({ venue, role, locked: startLocked = false }: { venue: string; role: string; locked?: boolean }) {
   const t = useT();
+  // Locked = the PIN screen shows and nothing is fetched until a PIN opens it again (the server refuses anyway).
+  const [locked, setLockedState] = useState(startLocked);
+  const lockedRef = useRef(startLocked);
+  const setLocked = useCallback((on: boolean) => { lockedRef.current = on; setLockedState(on); }, []);
   const [data, setData] = useState<BoardData | null>(null);
   // Empty until the page is running in the browser, so the clock never differs between the server and the browser.
   const [now, setNow] = useState("");
@@ -88,15 +93,17 @@ function TillScreen({ venue, role }: { venue: string; role: string }) {
   const seen = useRef<Set<string> | null>(null);
 
   const load = useCallback(async () => {
+    if (lockedRef.current) return;
     const res = await fetch("/api/staff/board").catch(() => null);
     if (!res) { setOffline(true); return; }
     if (res.status === 401) { window.location.assign("/staff"); return; }
+    if (res.status === 423) { setLocked(true); setData(null); return; }
     if (!res.ok) { setOffline(true); return; }
     const d = await res.json().catch(() => null);
     if (!d) { setOffline(true); return; }
     setOffline(false);
     setData(d);
-  }, []);
+  }, [setLocked]);
 
   useEffect(() => {
     const first = setTimeout(() => { setNow(new Date().toISOString()); void load(); }, 0);
@@ -155,6 +162,7 @@ function TillScreen({ venue, role }: { venue: string; role: string }) {
     if (!res) { setError(t("No connection. Try again.")); return false; }
     const d = await res.json().catch(() => ({}));
     if (res.status === 401) { window.location.assign("/staff"); return false; }
+    if (res.status === 423) { setLocked(true); setData(null); return false; }
     if (!res.ok) { setError(t(typeof d.error === "string" ? d.error : "Something went wrong.")); void load(); return false; }
     if (!d || !Array.isArray(d.tables)) { void load(); return true; }
     setData(d);
@@ -182,6 +190,8 @@ function TillScreen({ venue, role }: { venue: string; role: string }) {
   const pickedTable = data?.tables.find((x) => x.id === selected) ?? null;
   const picked = pickedTable ? tiles.find((x) => x.id === pickedTable.id) ?? null : null;
 
+  if (locked) return <TablesLock venue={venue} onOpen={() => { setLocked(false); void load(); }} />;
+
   return (
     <main className="tl" dir={t.dir} lang={t.lang}>
       <header className="tl-top">
@@ -196,6 +206,7 @@ function TillScreen({ venue, role }: { venue: string; role: string }) {
           <a className="tl-btn tl-link" href="/staff/board">{t("Table board")}</a>
           <a className="tl-btn tl-link" href="/staff">{t("Staff app")}</a>
           <LangToggle className="tl-btn tl-link" staff />
+          <button type="button" className="tl-btn tl-link" aria-label={t("Lock the tables on this screen")} onClick={() => { setLocked(true); setData(null); void lockTables(); }}>{t("Lock")}</button>
         </div>
       </header>
 
