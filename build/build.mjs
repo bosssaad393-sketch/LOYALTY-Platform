@@ -20,6 +20,7 @@ const ICON = {
 
 const NAV = [
   ["index", "/", "Home"],
+  ["loyalty-pos", "/loyalty-pos", "Loyalty POS"],
   ["packages", "/packages", "Packages"],
   ["work", "/work", "Our work"],
   ["process", "/process", "How we work"],
@@ -94,7 +95,7 @@ ${content.trim()}
         <div class="logo"><img src="/assets/orbyn-mark.svg" alt="" width="29" height="34"><span class="wordmark">ORBYN</span></div>
         <p class="tagline">A technology company from Bahrain. Our own software products, and websites and custom software built to order, for the cheapest prices we can give.</p>
       </div>
-      <div><h4>Pages</h4><ul><li><a href="/packages">Packages</a></li><li><a href="/work">Our work</a></li><li><a href="/process">How we work</a></li><li><a href="/about">About</a></li></ul></div>
+      <div><h4>Pages</h4><ul><li><a href="/loyalty-pos">Orbyn Loyalty POS</a></li><li><a href="/packages">Packages</a></li><li><a href="/work">Our work</a></li><li><a href="/process">How we work</a></li><li><a href="/about">About</a></li></ul></div>
       <div><h4>Packages</h4><ul><li><a href="/packages#p-loyalty">Loyalty Card</a></li><li><a href="/packages#p-tables">Table Service</a></li><li><a href="/packages#p-online">Website and Social</a></li><li><a href="/packages#p-custom">Custom Software</a></li></ul></div>
       <div><h4>Talk to us</h4><ul><li><a data-wa href="/contact">WhatsApp</a></li><li><a data-ig href="/contact">Instagram</a></li><li><a href="/contact">Write us a brief</a></li></ul></div>
     </div>
