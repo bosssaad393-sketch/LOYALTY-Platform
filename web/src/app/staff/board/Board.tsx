@@ -9,15 +9,16 @@ import { LangToggle, UiLangProvider, useT, type T, type UiLang } from "@/lib/uiL
 import TablesLock, { lockTables } from "../TablesLock";
 import MoveForm from "../MoveForm";
 import { awayLine, awayOf, isApp, placeName, CHANNEL, type AwayRow } from "../away";
+import TableTickets from "./TableTickets";
 
-type Line = { name: string; nameAr?: string | null; qty: number; note: string | null; pos?: string; posGroup?: string | null };
+type Line = { name: string; nameAr?: string | null; qty: number; note: string | null; cat?: string | null; pos?: string; posGroup?: string | null };
 type Order = { id: string; table: string; status: "new" | "accepted" | "ready"; source: string; at: string; acceptedAt: string | null; readyMinutes: number | null; lines: Line[] };
 type Call = { id: string; table: string; kind: string; at: string; reward?: string; guest?: string | null };
 type TabRow = { id: string; table: string; openedAt: string; totalFils: number; paidFils: number; balanceFils: number; paying: boolean; pointsTo: string | null; canClose: boolean; lines?: { name: string; nameAr?: string | null; qty: number; priceFils: number }[] };
 type CardPaid = { id: string; table: string; amountFils: number; method: string | null; at: string; closed: boolean };
 type GuestCancelled = { id: string; table: string; at: string; lines: { name: string; nameAr?: string | null; qty: number }[] };
 type MenuCat = { id: string; name: string; nameAr?: string | null; items: { id: string; name: string; nameAr?: string | null; priceFils: number; available: boolean }[] };
-type BoardData = { now: string; tables: { id: string; label: string }[]; /** Pick-up and delivery-app orders (0046). */ away?: AwayRow[]; calls: Call[]; orders: Order[]; tabs: TabRow[]; cardPaid: CardPaid[]; guestCancelled?: GuestCancelled[]; menu: MenuCat[] };
+type BoardData = { now: string; tables: { id: string; label: string }[]; /** Pick-up and delivery-app orders (0046). */ away?: AwayRow[]; calls: Call[]; orders: Order[]; tabs: TabRow[]; cardPaid: CardPaid[]; guestCancelled?: GuestCancelled[]; served?: { table: string }[]; menu: MenuCat[] };
 type View = "live" | "tabs" | "add" | "soldout";
 
 const POLL_MS = 4000;
@@ -195,12 +196,6 @@ function BoardScreen({ venue, startLocked }: { venue: string; startLocked: boole
     .map((c) => ({ ...c, items: c.items.filter((i) => i.available && (!q || i.name.toLowerCase().includes(q) || (i.nameAr ?? "").includes(find.trim()))) }))
     .filter((c) => c.items.length > 0);
 
-  const lines = (o: Order) => (
-    <ul className="bd-lines">
-      {o.lines.map((l, i) => <li key={i}><b>{l.qty}×</b> {dish(t, l)}{l.pos && <small className="pos">Invo: {l.posGroup ? `${l.posGroup} › ` : ""}{l.pos}</small>}{l.note && <small>{l.note}</small>}</li>)}
-    </ul>
-  );
-
   return (
     <main className="app bd" dir={t.dir} lang={t.lang}>
       <header className="bd-head">
@@ -279,21 +274,10 @@ function BoardScreen({ venue, startLocked }: { venue: string; startLocked: boole
           )}
 
           {/* One step (Saad, 2026-12-01): a round is new until staff mark it Served. No time promise, no "being made". */}
-          <section aria-labelledby="bd-h-new">
+          <section className="bd-orders" aria-labelledby="bd-h-new">
             <h2 className="bd-h" id="bd-h-new">{t("Orders")}</h2>
             {data.orders.length === 0 && <p className="bd-none">{t("Nothing new.")}</p>}
-            {data.orders.map((o) => {
-              const m = waited(o.at, now);
-              return (
-                <article key={o.id} className={`bd-card${m >= 15 ? " late" : ""}`}>
-                  <div className="bd-row"><strong className="bd-table">{placeName(t, o.table, data.away)}</strong><span className="bd-clock">{t("{n} min", { n: m })}</span></div>
-                  {(() => { const a = awayOf(data.away, o.table); return a ? <p className="bd-none">{[awayLine(t, a), a.note].filter(Boolean).join(" · ")}</p> : null; })()}
-                  {lines(o)}
-                  <button type="button" className="btn bd-act primary" onClick={() => act("order", { orderId: o.id, action: "serve" })}>{t("Served")}</button>
-                  {o.status !== "ready" && <button type="button" className="bd-quiet" onClick={() => { const reason = (window.prompt(t("Why is it cancelled? The owner sees this.")) ?? "").trim(); if (reason.length >= 3) void act("order", { orderId: o.id, action: "cancel", reason }); }}>{t("Cancel this round")}</button>}
-                </article>
-              );
-            })}
+            <TableTickets t={t} now={now} rounds={data.orders} served={data.served} menu={data.menu} place={(label) => placeName(t, label, data.away)} sub={(label) => { const a = awayOf(data.away, label); return a ? [awayLine(t, a), a.note].filter(Boolean).join(" · ") : null; }} act={act} />
           </section>
         </div>
       )}
