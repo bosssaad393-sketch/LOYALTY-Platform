@@ -14,6 +14,8 @@ vi.mock("../src/lib/supabase", async () => {
   return { db: () => makeDb(h.state) };
 });
 vi.mock("../src/lib/staffAuth", () => ({ currentStaff: async () => h.staff }));
+// These screens need the tables PIN too (boardLock.ts); here it has been typed.
+vi.mock("next/headers", async () => (await import("./helpers/tablesUnlocked")).tablesUnlockedHeaders(() => h.staff?.id));
 
 import { newState } from "./helpers/fakeDb";
 import { POST as close } from "../src/app/api/staff/board/close/route";

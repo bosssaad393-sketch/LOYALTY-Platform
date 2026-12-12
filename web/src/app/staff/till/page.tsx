@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { brandName } from "@/lib/brand";
 import { currentStaff } from "@/lib/staffAuth";
+import { boardIsUnlocked } from "@/lib/boardLock";
 import Till from "./Till";
 
 export function generateMetadata(): Metadata {
@@ -19,5 +20,6 @@ export default async function TillPage() {
   const staff = await currentStaff("staff");
   if (!staff) redirect("/staff");
   const lang = await staffLang();
-  return <Till venue={staff.venueName} lang={lang} role={staff.role} />;
+  // The tables need a PIN of their own on top of the sign-in (lib/boardLock.ts): no unlock = the PIN screen, no data.
+  return <Till venue={staff.venueName} lang={lang} role={staff.role} locked={!(await boardIsUnlocked(staff))} />;
 }
