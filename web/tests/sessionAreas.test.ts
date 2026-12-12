@@ -23,6 +23,7 @@ import { areaFor, COOKIE_NAMES, currentStaff, makeSessionValue, readSession } fr
 import { POST as pinLogin } from "../src/app/api/staff/pin-login/route";
 import { POST as logout } from "../src/app/api/staff/logout/route";
 import { pinLookup } from "../src/lib/pin";
+import { doorKey } from "../src/lib/staffDoor"; // these phones were let in through the staff door (staffDoor.test.ts)
 
 const VA = "venue-a";
 const row = (id: string, name: string, role: string, pin: string | null) => ({ id, venue_id: VA, name, role, active: true, pin_lookup: pin ? pinLookup(pin) : null });
@@ -38,7 +39,7 @@ beforeEach(() => {
 });
 
 const login = (pin: string, area?: string, ip = "1.1.1.1") =>
-  pinLogin(new Request("http://t/api", { method: "POST", headers: { "content-type": "application/json", "x-forwarded-for": ip }, body: JSON.stringify({ pin, area, venue: "a" }) }));
+  pinLogin(new Request("http://t/api", { method: "POST", headers: { "content-type": "application/json", cookie: `loyalty_door=${doorKey()}`, "x-forwarded-for": ip }, body: JSON.stringify({ pin, area, venue: "a" }) }));
 const cookieOf = (r: Response) => r.headers.get("set-cookie") ?? "";
 
 describe("session values", () => {
