@@ -78,7 +78,7 @@ export default function OrderSheet({ data, tableId: startTable, error, send, sen
         <header className="tl-sheethead">
           <h2 id="tl-order-h" ref={head} tabIndex={-1}>{table ? (data.away ?? []).some((a) => a.id === table.id) ? t("Add to {name}", { name: placeName(t, table.label, data.away) }) : t("Order for table {label}", { label: table.label }) : draft ? t("New {channel} order", { channel: t(CHANNEL[draft.channel]) }) : t("Take order")}</h2>
           <div className="tl-tools">
-            {(table || draft) && <button type="button" className="tl-btn tl-link" onClick={() => { setTableId(null); setDraft(null); setReady(false); }}>{t("Change table")}</button>}
+            {(table || draft) && <button type="button" className="tl-btn tl-link" onClick={() => { setTableId(null); setDraft(null); setReady(false); }}>{draft && !table ? t("Back") : t("Change table")}</button>}
             <button type="button" className="tl-btn" onClick={onClose}>{t("Close")}</button>
           </div>
         </header>

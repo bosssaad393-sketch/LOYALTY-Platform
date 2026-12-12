@@ -1461,6 +1461,7 @@ export const AR: Record<string, string> = {
   "Guest's name": "اسم الضيف",
   "Note": "ملاحظة",
   "Next: the dishes": "التالي: الأصناف",
+  "Back": "رجوع",
   "Pick-up or a delivery app?": "استلام أم تطبيق توصيل؟",
   "New order": "طلب جديد",
   "Close a Talabat or Keeta order as paid through that app, and only such an order.": "أغلق طلب طلبات أو كيتا كمدفوع عبر التطبيق نفسه، ولا يُغلق غيره بهذه الطريقة.",

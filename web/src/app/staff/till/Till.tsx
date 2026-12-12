@@ -416,7 +416,7 @@ function TablePanel({ label, tile, data, now, act, onClose, targets, onMoved, on
             {/* The cashier says how it was paid (Saad, 2026-12-01). Tap twice: closing a bill cannot be undone here. */}
             <p className="tl-sub tl-paylabel">{tab.paidFils > 0 ? t("The rest was paid by") : t("Paid by")}</p>
             {away && isApp(away.channel) ? (
-            <div className="tl-pay">
+            <div className="tl-pay one">
               <Sure className="tl-btn tl-close" disabled={!tab.canClose} label={t("Paid through {app}", { app: t(CHANNEL[away.channel]) })} again={t("Tap again to close the tab")} onSure={() => act("close", { tabId: tab.id, method: away.channel })} />
             </div>
             ) : (
