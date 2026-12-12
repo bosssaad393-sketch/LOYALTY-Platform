@@ -147,3 +147,9 @@
   .rg-bar { display: none; }
 }
 .bd-lines small.pos { color: var(--ink, inherit); opacity: .8; font-variant-numeric: tabular-nums; direction: ltr; unicode-bidi: isolate; }
+
+/* Move a bill to another table (or join the bill there). */
+.bd-move { display: grid; gap: 8px; margin-block-start: 10px; }
+.bd-movefield { display: grid; gap: 4px; }
+.bd-movefield select { min-height: 44px; font: inherit; }
+.bd-moveacts { display: flex; gap: 8px; flex-wrap: wrap; }

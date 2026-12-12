@@ -125,6 +125,74 @@ describe("moving a party to another table", () => {
     expect(log()).toEqual([]);
   });
 
+  // Saad, 2026-12-12: a guest orders outside, then sits at a table where their friends already have a bill.
+  describe("onto a table that already has a bill", () => {
+    const O3 = id(33), REQ2 = id(42), CARD = id(61), CARD2 = id(62);
+    const other = (extra: Record<string, unknown> = {}) => {
+      h.state.tables.tabs!.push({ id: TAB2, venue_id: V, table_id: T2, status: "open", paid_method: null, opened_at: AT, closed_at: null, closed_by: null, card_id: null, points_added: null, ...extra });
+      h.state.tables.orders!.push({ id: O3, venue_id: V, table_id: T2, tab_id: TAB2, status: "served", source: "guest", created_at: AT });
+      h.state.tables.order_items!.push({ id: id(53), venue_id: V, order_id: O3, name_en: "Tea", name_ar: null, price_fils: 300, qty: 1, note: null, created_at: AT });
+    };
+    const tabs = () => h.state.tables.tabs!;
+
+    it("joins the two bills into one when staff say so, and logs it", async () => {
+      other();
+      h.state.tables.table_requests!.push({ id: REQ2, venue_id: V, tab_id: TAB2, table_id: T2, kind: "waiter", created_at: AT, handled_at: null, handled_by: null });
+      h.state.tables.tabs![0].card_id = CARD;
+      expect((await move(json({ tabId: TAB, toTableId: T2, join: true }))).status).toBe(200);
+      // One open bill left, on table 2, carrying every round and the moving guest's card.
+      expect(tabs().map((t) => [t.id, t.status, t.table_id])).toEqual([[TAB2, "open", T2]]);
+      expect(tabs()[0].card_id).toBe(CARD);
+      expect(h.state.tables.orders!.map((o) => [o.tab_id, o.table_id])).toEqual([[TAB2, T2], [TAB2, T2], [TAB2, T2]]);
+      // Both tables had a waiter call open: one stays open, the moved one is marked answered (never two of a kind).
+      const calls = h.state.tables.table_requests!;
+      expect(calls.every((c) => c.tab_id === TAB2 && c.table_id === T2)).toBe(true);
+      expect(calls.filter((c) => c.handled_at == null)).toHaveLength(1);
+      expect(log()).toEqual([{ action: "table_moved", actor: "s1", detail: { from: "O-5", to: "2", tab: TAB, table: "2", joined: true } }]);
+      const view = activityView({ id: 1, action: "table_moved", actor: "s1", branchId: null, at: AT, detail: log()[0].detail }, new Map([["s1", "Sara"]]), new Map());
+      expect(view.extra).toBe("Table O-5 to table 2 · Joined its bill");
+    });
+
+    it("keeps the other table's guest card when the moving bill has none", async () => {
+      other({ card_id: CARD2 });
+      expect((await move(json({ tabId: TAB, toTableId: T2, join: true }))).status).toBe(200);
+      expect(tabs().map((t) => [t.id, t.card_id])).toEqual([[TAB2, CARD2]]);
+    });
+
+    it("refuses when each bill has its own guest card, or a card payment is under way, and changes nothing", async () => {
+      other({ card_id: CARD2 });
+      h.state.tables.tabs![0].card_id = CARD;
+      const r = await move(json({ tabId: TAB, toTableId: T2, join: true }));
+      expect(r.status).toBe(409);
+      expect((await r.json()).error).toMatch(/Both bills have a guest card/);
+      h.state.tables.tabs![0].card_id = null;
+      for (const status of ["initiated", "captured", "review"]) {
+        h.state.tables.payments = [{ id: id(71), venue_id: V, tab_id: TAB2, amount_fils: 300, status }];
+        const p = await move(json({ tabId: TAB, toTableId: T2, join: true }));
+        expect(p.status).toBe(409);
+        expect((await p.json()).error).toMatch(/card payment is under way/);
+      }
+      expect(tabs().map((t) => [t.id, t.status, t.table_id])).toEqual([[TAB, "open", T5], [TAB2, "open", T2]]);
+      expect(h.state.tables.orders!.filter((o) => o.tab_id === TAB)).toHaveLength(2);
+      expect(log()).toEqual([]);
+    });
+
+    it("lets a failed card attempt come along: it is not money", async () => {
+      other();
+      h.state.tables.payments = [{ id: id(71), venue_id: V, tab_id: TAB, amount_fils: 300, status: "failed" }];
+      expect((await move(json({ tabId: TAB, toTableId: T2, join: true }))).status).toBe(200);
+      expect(h.state.tables.payments[0].tab_id).toBe(TAB2);
+    });
+
+    it("never touches another venue's bill", async () => {
+      other({ venue_id: id(2) });
+      // The other venue's bill on that table id is invisible: this is a plain move, and its bill is untouched.
+      expect((await move(json({ tabId: TAB, toTableId: T2, join: true }))).status).toBe(200);
+      expect(tabs().find((t) => t.id === TAB2)).toMatchObject({ status: "open", venue_id: id(2) });
+      expect(h.state.tables.orders!.find((o) => o.id === O3)!.tab_id).toBe(TAB2);
+    });
+  });
+
   it("reads a served round's wait and a cancelled round's reason in plain words", () => {
     const row = (action: string, detail: Record<string, unknown>) => activityView({ id: 1, action, actor: "s1", branchId: null, at: AT, detail }, new Map([["s1", "Sara"]]), new Map());
     expect(row("order_served", { table: "7", minutes: 12 }).extra).toBe("Table 7 · Served after 12 min");
