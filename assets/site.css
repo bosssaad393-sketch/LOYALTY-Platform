@@ -900,3 +900,8 @@ header.scrolled{background:#050706!important}
 .t-orb-logo{position:absolute;left:50%;top:50%;width:31%;height:auto;transform:translate(-50%,-50%);animation:logoFloat 8s ease-in-out infinite;filter:drop-shadow(0 18px 40px rgb(0 0 0 / .6))}
 @keyframes logoFloat{50%{transform:translate(-50%,calc(-50% - 10px))}}
 @media (prefers-reduced-motion:reduce){.t-orb-logo{animation:none}}
+
+/* software cards: real screen images */
+.t-sw-art.shot{aspect-ratio:auto;background:#000}
+.t-sw-art.shot::before{display:none}
+.t-sw-art.shot img{display:block;width:100%;height:auto;aspect-ratio:12/5;object-fit:contain}
