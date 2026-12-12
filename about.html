@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>About. Orbyn</title>
 <meta name="description" content="Orbyn is a digital start-up in Bahrain. New, small, and happy to say so: you talk directly to the person who designs and builds your project.">
-<meta name="theme-color" content="#04191D">
+<meta name="theme-color" content="#050908">
 <link rel="canonical" href="https://orbyn.co/about">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Orbyn">
@@ -13,17 +13,16 @@
 <meta property="og:description" content="Orbyn is a digital start-up in Bahrain. New, small, and happy to say so: you talk directly to the person who designs and builds your project.">
 <meta property="og:url" content="https://orbyn.co/about">
 <link rel="icon" href="/assets/orbyn-icon.svg" type="image/svg+xml">
-<script src="/assets/head.js?v=20261211"></script>
+<script src="/assets/head.js?v=20261212"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Syne:wght@800&family=Michroma&family=Outfit:wght@400;500;600;700&family=DM+Sans:opsz,wght@9..40,400;9..40,500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/assets/site.css?v=20261211">
+<link rel="stylesheet" href="/assets/site.css?v=20261212">
 </head>
 <body>
 <a class="skip" href="#main">Skip to the content</a>
-<div class="aurora" aria-hidden="true"><i class="a1"></i><i class="a2"></i><i class="a3"></i><i class="a4"></i></div>
-<div class="grain" aria-hidden="true"></div>
-<div class="grid-bg" aria-hidden="true"></div>
+<div class="atmos" aria-hidden="true"><i class="g1"></i><i class="g2"></i></div>
+<canvas id="space" aria-hidden="true"></canvas>
 <div class="curtain" aria-hidden="true"><div class="cw"><small>Orbyn</small>About</div></div>
 <div class="welcome" id="welcome" hidden><div class="wrap"><span>You came from <b data-from></b>. Their guest page and card were made by Orbyn.</span><a data-wa href="/contact">Get the same for your business</a></div></div>
 <header>
@@ -32,6 +31,8 @@
     <nav class="main" aria-label="Main">
       <span class="pill-ind" aria-hidden="true"></span>
       <a href="/">Home</a>
+      <a href="/loyalty-pos">Loyalty POS</a>
+      <a href="/calabos">CALABOS</a>
       <a href="/packages">Packages</a>
       <a href="/work">Our work</a>
       <a href="/process">How we work</a>
@@ -46,11 +47,13 @@
 </header>
 <div class="sheet" id="sheet">
     <a href="/">Home<small>01</small></a>
-    <a href="/packages">Packages<small>02</small></a>
-    <a href="/work">Our work<small>03</small></a>
-    <a href="/process">How we work<small>04</small></a>
-    <a href="/about" aria-current="page">About<small>05</small></a>
-    <a href="/contact">Contact<small>06</small></a>
+    <a href="/loyalty-pos">Loyalty POS<small>02</small></a>
+    <a href="/calabos">CALABOS<small>03</small></a>
+    <a href="/packages">Packages<small>04</small></a>
+    <a href="/work">Our work<small>05</small></a>
+    <a href="/process">How we work<small>06</small></a>
+    <a href="/about" aria-current="page">About<small>07</small></a>
+    <a href="/contact">Contact<small>08</small></a>
     <div class="sheet-cta"><a class="btn wa" data-wa href="/contact"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 19.5 5.6 16A8 8 0 1 1 8.4 18.6Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M9 10.5h6M9 13.5h4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>Message us on WhatsApp</a><a class="btn ghost" data-ig href="/contact">Instagram @orbyn.bh</a></div>
 </div>
 <main id="main">
@@ -107,9 +110,9 @@
     <div class="foot">
       <div>
         <div class="logo"><img src="/assets/orbyn-mark.svg" alt="" width="29" height="34"><span class="wordmark">ORBYN</span></div>
-        <p class="tagline">A digital start-up from Bahrain. Loyalty cards, table service, websites and custom software, for the cheapest prices we can give.</p>
+        <p class="tagline">A technology company from Bahrain. Our own software products, and websites and custom software built to order, for the cheapest prices we can give.</p>
       </div>
-      <div><h4>Pages</h4><ul><li><a href="/packages">Packages</a></li><li><a href="/work">Our work</a></li><li><a href="/process">How we work</a></li><li><a href="/about">About</a></li></ul></div>
+      <div><h4>Pages</h4><ul><li><a href="/loyalty-pos">Orbyn Loyalty POS</a></li><li><a href="/calabos">CALABOS</a></li><li><a href="/packages">Packages</a></li><li><a href="/work">Our work</a></li><li><a href="/process">How we work</a></li><li><a href="/about">About</a></li></ul></div>
       <div><h4>Packages</h4><ul><li><a href="/packages#p-loyalty">Loyalty Card</a></li><li><a href="/packages#p-tables">Table Service</a></li><li><a href="/packages#p-online">Website and Social</a></li><li><a href="/packages#p-custom">Custom Software</a></li></ul></div>
       <div><h4>Talk to us</h4><ul><li><a data-wa href="/contact">WhatsApp</a></li><li><a data-ig href="/contact">Instagram</a></li><li><a href="/contact">Write us a brief</a></li></ul></div>
     </div>
@@ -117,6 +120,7 @@
   </div>
 </footer>
 <a class="float-wa" data-wa href="/contact" aria-label="Message Orbyn on WhatsApp"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 19.5 5.6 16A8 8 0 1 1 8.4 18.6Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M9 10.5h6M9 13.5h4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>WhatsApp</a>
-<script src="/assets/site.js?v=20261211"></script>
+<script src="/assets/site.js?v=20261212"></script>
+<script src="/assets/space.js?v=20261212"></script>
 </body>
 </html>
