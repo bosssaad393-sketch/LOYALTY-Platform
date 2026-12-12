@@ -9,6 +9,7 @@ import { LangToggle, UiLangProvider, useT, type T, type UiLang } from "@/lib/uiL
 import TablesLock, { lockTables } from "../TablesLock";
 import MoveForm from "../MoveForm";
 import TableTickets from "./TableTickets";
+import { chime } from "../chime";
 
 type Line = { name: string; nameAr?: string | null; qty: number; note: string | null; cat?: string | null; pos?: string; posGroup?: string | null };
 type Order = { id: string; table: string; status: "new" | "accepted" | "ready"; source: string; at: string; acceptedAt: string | null; readyMinutes: number | null; lines: Line[] };
@@ -26,21 +27,6 @@ const HIDDEN_EVERY = 4;
 const KIND: Record<string, string> = { coal: tx("Coal"), waiter: tx("Waiter"), bill: tx("Bill"), cash: tx("Pay cash: bring the bill"), machine: tx("Pay by card: bring the card machine"), reward: tx("Reward: paid with points") };
 const METHOD: Record<string, string> = { BENEFIT: "BENEFIT", APPLE_PAY: "Apple Pay", VISA: "Visa", MASTERCARD: "Mastercard", MADA: "mada", AMEX: "Amex" };
 
-/** A short two-note chime made in the browser, so there is no sound file to load. */
-function chime(ctx: AudioContext) {
-  const t = ctx.currentTime;
-  for (const [i, f] of [880, 1320].entries()) {
-    const o = ctx.createOscillator();
-    const g = ctx.createGain();
-    o.frequency.value = f;
-    g.gain.setValueAtTime(0.0001, t + i * 0.18);
-    g.gain.exponentialRampToValueAtTime(0.35, t + i * 0.18 + 0.02);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + i * 0.18 + 0.5);
-    o.connect(g).connect(ctx.destination);
-    o.start(t + i * 0.18);
-    o.stop(t + i * 0.18 + 0.55);
-  }
-}
 const money = filsMoney;
 /** A dish name in the board's language. */
 const dish = (t: T, x: { name: string; nameAr?: string | null }) => (t.lang === "ar" && x.nameAr) || x.name;
@@ -125,6 +111,8 @@ function BoardScreen({ venue, startLocked }: { venue: string; startLocked: boole
     const items: [string, string][] = [
       ...data.calls.map((c): [string, string] => [c.id, `${t("Table {label}", { label: c.table })}: ${t(KIND[c.kind] ?? c.kind)}`]),
       ...data.orders.filter((o) => o.status === "new").map((o): [string, string] => [o.id, t("Table {label}: new round", { label: o.table })]),
+      // The kitchen screen marked a round ready: the waiters hear it too.
+      ...data.orders.filter((o) => o.status === "ready").map((o): [string, string] => [`r:${o.id}`, t("Table {label}: ready to serve", { label: o.table })]),
       ...(data.cardPaid ?? []).map((p): [string, string] => [p.id, t("Table {label}: paid {money} by card", { label: p.table, money: money(p.amountFils) })]),
       ...(data.guestCancelled ?? []).map((c): [string, string] => [`x:${c.id}`, t("Table {label}: guest cancelled a round", { label: c.table })]),
     ];
@@ -205,6 +193,7 @@ function BoardScreen({ venue, startLocked }: { venue: string; startLocked: boole
         <div className="bd-headlinks">
           <span className={`bd-alerts${sound ? " on" : ""}`} role="status">{sound ? t("Alerts on") : t("Touch the screen once for sound")}</span>
           <a className="bd-link" href="/staff/till">{t("Till screen")}</a>
+          <a className="bd-link" href="/staff/kitchen">{t("Kitchen screen")}</a>
           <a className="bd-link" href="/staff">{t("Guest cards")}</a>
           <LangToggle className="bd-link" staff />
           <button type="button" className="bd-link" aria-label={t("Lock the tables on this screen")} onClick={() => { setLocked(true); setData(null); void lockTables(); }}>{t("Lock")}</button>

@@ -8,6 +8,9 @@ import type { T } from "@/lib/uiLang";
 type Named = { name: string; nameAr?: string | null };
 const dish = (t: T, x: Named) => (t.lang === "ar" && x.nameAr) || x.name;
 const waited = (from: string, now: string) => Math.max(0, Math.floor(minutesBetween(from, now)));
+/** What the kitchen screen says about a round (/staff/kitchen): being made, or ready to take to the table. */
+const Stage = ({ t, status }: { t: T; status: string }) =>
+  status === "ready" ? <span className="bd-stage ready">{t("Ready to serve")}</span> : status === "accepted" ? <span className="bd-stage">{t("Preparing")}</span> : null;
 
 /**
  * The board's Orders: one ticket per table, longest wait first (Saad, 2026-12-12). Each round still waiting is a
@@ -44,9 +47,10 @@ export default function TableTickets({ t, now, rounds, served, menu, place, act 
         const m = waited(tk.since, now);
         const many = tk.rounds.length > 1;
         return (
-          <article key={tk.table} className={`bd-card bd-ticket${m >= 15 ? " late" : ""}`} aria-label={place(tk.table)}>
+          <article key={tk.table} className={`bd-card bd-ticket${m >= 15 ? " late" : ""}${tk.rounds.some((r) => r.status === "ready") ? " ready" : ""}`} aria-label={place(tk.table)}>
             <div className="bd-row">
               <strong className="bd-table">{place(tk.table)}</strong>
+              {!many && <Stage t={t} status={tk.rounds[0].status} />}
               <span className="bd-clock">{t("{n} min", { n: m })}</span>
             </div>
             {tk.rounds.map((r, i) => (
@@ -54,6 +58,7 @@ export default function TableTickets({ t, now, rounds, served, menu, place, act 
                 {(many || r.no > 1) && (
                   <div className="bd-rhead">
                     <b>{t("Round {n}", { n: r.no })}</b>
+                    <Stage t={t} status={r.status} />
                     <span className="bd-clock">{t("{n} min", { n: waited(r.at, now) })}</span>
                   </div>
                 )}

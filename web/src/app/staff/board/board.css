@@ -180,3 +180,8 @@
 .bd-racts { display: flex; align-items: center; gap: 10px; }
 .bd-racts .btn { width: auto; min-height: 40px; padding-inline: 16px; }
 .bd-racts .bd-quiet { min-height: 40px; }
+
+/* What the kitchen screen says about a round (/staff/kitchen). */
+.bd-stage { padding: 2px 9px; border: 1px solid #f5b84b; border-radius: var(--r-xl); color: #f5b84b; font-size: var(--fs-sm); font-weight: 700; white-space: nowrap; }
+.bd-stage.ready { background: var(--ok); border-color: var(--ok); color: #04190f; }
+.bd-card.bd-ticket.ready { border-color: var(--ok); }
