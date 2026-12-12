@@ -12,6 +12,7 @@ import { brandLanguages, poweredBy } from "@/lib/brand";
 import { getVenue } from "@/lib/supabase";
 import { findTable } from "@/lib/table/db";
 import { readLinks } from "@/lib/venueLinks";
+import PoweredBy from "@/components/PoweredBy";
 
 export const metadata: Metadata = { robots: { index: false } };
 // Reads the venue and the guest's language on every request.
@@ -54,7 +55,7 @@ export default async function FeedbackPage({ params, searchParams }: PageProps<"
           <p className="hub-note fb-private">{t("fbPrivate")}</p>
           <FeedbackForm venue={venue.slug} reviewUrl={links.googleReview} table={here ? token : undefined} member={member} />
         </section>
-        <p className="foot">{poweredBy()}</p>
+        <p className="foot"><PoweredBy text={poweredBy(process.env, locale)} /></p>
       </main>
     </NextIntlClientProvider>
   );

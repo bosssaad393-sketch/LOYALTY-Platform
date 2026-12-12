@@ -16,6 +16,7 @@ import { listBranches } from "@/lib/branchesDb";
 import { telUrl } from "@/lib/placeLinks";
 import { GUEST_CARD_COOKIE, guestCardFrom } from "@/lib/table/points";
 import BookForm from "./BookForm";
+import PoweredBy from "@/components/PoweredBy";
 
 // Live data on every request: allow this page to block instead of prerendering.
 export const instant = false;
@@ -53,7 +54,7 @@ export default async function BookPage({ params }: PageProps<"/book/[venue]">) {
         <p className="vh-sub">{t("lead", { venue: venue.name })}</p>
       </header>
       <BookForm venue={venue.slug} locale={locale} days={days} maxParty={BOOK_MAX_PARTY} name={mine?.memberName ?? ""} branches={branches.length > 1 ? branches.map((b) => ({ slug: b.slug, name: (locale === "ar" && b.nameAr) || b.name })) : []} callHref={call} words={words} />
-      <p className="foot">{poweredBy()}</p>
+      <p className="foot"><PoweredBy text={poweredBy(process.env, locale)} /></p>
     </main>
     </NextIntlClientProvider>
   );

@@ -9,7 +9,7 @@ import { Go, Save } from "@/components/doorIcons";
 import LanguageSwitch from "@/components/LanguageSwitch";
 import NetworkBackdrop from "@/components/NetworkBackdrop";
 import { directionOf } from "@/i18n/locale";
-import { brandLanguages, brandVoiceFor, poweredBy } from "@/lib/brand";
+import { brandLanguages, brandVoiceFor, orbynLink, poweredBy } from "@/lib/brand";
 import { findTable, readMenu, tableView } from "@/lib/table/db";
 import { GUEST_CARD_COOKIE, guestCardFrom, venueCard } from "@/lib/table/points";
 import { SENT_COOKIE, sentOrdersFrom } from "@/lib/table/sentOrders";
@@ -17,6 +17,7 @@ import TableApp from "./TableApp";
 import VisitHub from "@/components/VisitHub";
 import { getVenue } from "@/lib/supabase";
 import { tableCallsOn, tableOrdersOn } from "@/lib/tableOrders";
+import PoweredBy from "@/components/PoweredBy";
 
 // Live data on every request: allow this page to block instead of prerendering.
 export const instant = false;
@@ -79,7 +80,7 @@ export default async function TablePage({ params, searchParams }: PageProps<"/t/
               <a className="btn quiet" href={`/api/contact/${slug}`} download={`${table.venueSlug}.vcf`}>{t("save")}<Save /></a>
             </DoorButtons>
           </GuestDoor>
-          <p className="foot">{poweredBy()}</p>
+          <p className="foot"><PoweredBy text={poweredBy(process.env, locale)} /></p>
         </main>
       </NextIntlClientProvider>
     );
@@ -99,7 +100,7 @@ export default async function TablePage({ params, searchParams }: PageProps<"/t/
     <NextIntlClientProvider>
       <main className="app tb" lang={locale} dir={directionOf(locale)}>
         <LanguageSwitch languages={brandLanguages()} />
-        <TableApp token={token} label={table.label} venueName={table.venueName} venueSlug={table.venueSlug} menu={menu} cardHref={cardHref} initialTab={tab} poweredBy={poweredBy()} plain={visitCard} voice={voice} />
+        <TableApp token={token} label={table.label} venueName={table.venueName} venueSlug={table.venueSlug} menu={menu} cardHref={cardHref} initialTab={tab} poweredBy={poweredBy(process.env, locale)} orbynHref={orbynLink()} plain={visitCard} voice={voice} />
       </main>
     </NextIntlClientProvider>
   );

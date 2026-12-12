@@ -14,6 +14,7 @@ import "../../t/[code]/table.css";
 import Link from "next/link";
 import VisitMenuView from "@/components/VisitMenuView";
 import { menuThumb } from "@/lib/menuPhoto";
+import PoweredBy from "@/components/PoweredBy";
 
 // The menu, read only: for guests who open it from the home page or a link, away from a table. Ordering happens at the table.
 export const instant = false;
@@ -63,7 +64,7 @@ export default async function MenuPage({ params }: PageProps<"/menu/[venue]">) {
               dishes: c.items.map((i) => ({ id: i.id, name: name(i), note: ar ? i.noteAr : i.noteEn, price: t("money", { amount: filsText(i.priceFils) }), photo: i.imageUrl, thumb: menuThumb(i.imageUrl), off: !i.available })),
             }))}
           />
-          <p className="foot">{[venue.name, poweredBy()].filter(Boolean).join(" · ")}</p>
+          <p className="foot"><PoweredBy text={[venue.name, poweredBy(process.env, locale)].filter(Boolean).join(" · ")} /></p>
         </main>
       </NextIntlClientProvider>
     );
@@ -109,7 +110,7 @@ export default async function MenuPage({ params }: PageProps<"/menu/[venue]">) {
             </ul>
           </section>
         ))}
-        <p className="foot">{[venue.name, poweredBy()].filter(Boolean).join(" · ")}</p>
+        <p className="foot"><PoweredBy text={[venue.name, poweredBy(process.env, locale)].filter(Boolean).join(" · ")} /></p>
       </main>
     </NextIntlClientProvider>
   );
