@@ -89,6 +89,7 @@ function layout(page, meta, content) {
 <meta name="twitter:description" content="${meta.desc}">
 <meta name="twitter:image" content="https://orbyn.co/assets/og.png">
 <meta name="robots" content="index, follow, max-image-preview:large">
+<meta name="google-site-verification" content="h4P6ObMR5ghjBtHT9WTnpRmtac7aJVyHSokbnzMh2UQ">
 <script type="application/ld+json">${JSON.stringify(ld(page, meta, content))}</script>
 <link rel="icon" href="/assets/orbyn-icon.svg" type="image/svg+xml">
 <script src="/assets/head.js?v=${V}"></script>
