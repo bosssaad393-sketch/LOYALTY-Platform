@@ -289,6 +289,8 @@ export const AR: Record<string, string> = {
   "Part paid. The rest is still open on the tab.": "دُفع جزء. الباقي ما زال مفتوحاً على الحساب.",
   "The guest took back a round: {items}": "ألغى الضيف طلباً: {items}",
   "Cancel this round": "إلغاء هذا الطلب",
+  "Round {n}": "الطلب {n}",
+  "Other": "أخرى",
   "Tap again to cancel it": "اضغط مرة أخرى للإلغاء",
   "Served rounds: {n}": "طلبات تم تقديمها: {n}",
   "Tab total": "إجمالي الحساب",

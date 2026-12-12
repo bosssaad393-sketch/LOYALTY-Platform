@@ -236,6 +236,8 @@ export async function readBoard(venueId: string) {
   // The dish as the venue's own till (Invo) calls it, so staff who key the order in there find the right button.
   const posOf = new Map(items.filter((i) => i.pos_name).map((i) => [i.id, { pos: i.pos_name as string, posGroup: i.pos_group ?? null }]));
   const tillName = (id?: string | null) => (id && posOf.get(id)) || {};
+  // Each dish's menu section, so the board can group a round under Drinks, Grills and so on.
+  const catOf = new Map(items.map((i) => [i.id, i.category_id]));
   const money = new Map(await Promise.all(tabIds.map(async (id) => [id, { ...(await tabMoney(venueId, id)), paying: await payingNow(venueId, id) }] as const)));
   // Tables that paid by card in the last 10 minutes, so staff can clear them.
   const recent = await recentCardPayments(venueId, new Date(Date.now() - 10 * 60_000).toISOString());
@@ -269,7 +271,7 @@ export async function readBoard(venueId: string) {
         at: o.created_at,
         acceptedAt: o.accepted_at,
         readyMinutes: o.ready_minutes,
-        lines: lines.filter((l) => l.order_id === o.id).map((l) => ({ name: l.name_en, nameAr: l.name_ar, qty: l.qty, note: l.note, ...tillName(l.item_id) })),
+        lines: lines.filter((l) => l.order_id === o.id).map((l) => ({ name: l.name_en, nameAr: l.name_ar, qty: l.qty, note: l.note, cat: (l.item_id && catOf.get(l.item_id)) || null, ...tillName(l.item_id) })),
       })),
     guestCancelled: orders
       .filter((o) => o.status === "cancelled" && takenAt.has(o.id))
