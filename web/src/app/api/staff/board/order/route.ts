@@ -1,11 +1,12 @@
 import { z } from "zod";
-import { fail, withStaff } from "@/lib/staffApi";
+import { fail } from "@/lib/staffApi";
+import { withBoard } from "@/lib/boardLock";
 import { actOnOrder, readBoard } from "@/lib/table/db";
 
 const Input = z.object({ orderId: z.uuid(), action: z.enum(["accept", "ready", "serve", "cancel"]), minutes: z.union([z.literal(10), z.literal(20)]).optional() });
 
 export async function POST(request: Request) {
-  return withStaff(async (staff) => {
+  return withBoard(async (staff) => {
     const parsed = Input.safeParse(await request.json().catch(() => null));
     if (!parsed.success) return fail("Check the action.");
     const r = await actOnOrder(staff.venueId, parsed.data.orderId, parsed.data.action, parsed.data.minutes);

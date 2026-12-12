@@ -18,6 +18,8 @@ vi.mock("../src/lib/supabase", async () => {
   return { db: () => makeDb(h.state) };
 });
 vi.mock("../src/lib/staffAuth", () => ({ currentStaff: async () => h.staff }));
+// These screens need the tables PIN too (boardLock.ts); here it has been typed.
+vi.mock("next/headers", async () => (await import("./helpers/tablesUnlocked")).tablesUnlockedHeaders(() => h.staff?.id));
 vi.mock("../src/lib/googleWallet", () => ({ googleWalletConfigured: () => false, updatePoints: async () => {} }));
 vi.mock("../src/lib/apns", () => ({ notifyAppleDevices: async () => {} }));
 vi.mock("../src/lib/ledgerDb", () => ({

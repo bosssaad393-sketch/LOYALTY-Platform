@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { minutesBetween, READY_MINUTES } from "@/lib/table/rules";
 import "./board.css";
+import TablesLock, { lockTables } from "../TablesLock";
 import { filsMoney } from "@/lib/format";
 
 type Line = { name: string; qty: number; note: string | null };
@@ -56,7 +57,11 @@ function Sure({ label, again, className, disabled, onSure }: { label: string; ag
   );
 }
 
-export default function Board({ venue }: { venue: string }) {
+export default function Board({ venue, locked: startLocked = false }: { venue: string; /** The server says this browser has not unlocked the tables (lib/boardLock.ts). */ locked?: boolean }) {
+  // Locked = the PIN screen shows and nothing is fetched until a PIN opens it again (the server refuses anyway).
+  const [locked, setLockedState] = useState(startLocked);
+  const lockedRef = useRef(startLocked);
+  const setLocked = useCallback((on: boolean) => { lockedRef.current = on; setLockedState(on); }, []);
   const [data, setData] = useState<BoardData | null>(null);
   const [now, setNow] = useState(() => new Date().toISOString());
   const [view, setView] = useState<View>("live");
@@ -78,12 +83,14 @@ export default function Board({ venue }: { venue: string }) {
   const seen = useRef<Set<string> | null>(null);
 
   const load = useCallback(async () => {
+    if (lockedRef.current) return;
     const res = await fetch("/api/staff/board").catch(() => null);
     if (!res) { setOffline(true); return; }
     if (res.status === 401) { window.location.assign("/staff"); return; }
+    if (res.status === 423) { setLocked(true); setData(null); return; }
     setOffline(!res.ok);
     if (res.ok) setData(await res.json());
-  }, []);
+  }, [setLocked]);
 
   useEffect(() => {
     const first = setTimeout(load, 0);
@@ -130,6 +137,7 @@ export default function Board({ venue }: { venue: string }) {
     if (!res) { setError("No connection. Try again."); return false; }
     const d = await res.json().catch(() => ({}));
     if (res.status === 401) { window.location.assign("/staff"); return false; }
+    if (res.status === 423) { setLocked(true); setData(null); return false; }
     if (!res.ok) { setError(d.error ?? "Something went wrong."); void load(); return false; }
     setData(d);
     setNow(new Date().toISOString());
@@ -146,6 +154,7 @@ export default function Board({ venue }: { venue: string }) {
   }
   const bump = (id: string, by: number) => setCart((c) => ({ ...c, [id]: Math.max(0, Math.min(20, (c[id] ?? 0) + by)) }));
 
+  if (locked) return <TablesLock venue={venue} onOpen={() => { setLocked(false); void load(); }} />;
   if (!data) return <main className="app bd"><p className="bd-empty" role="status">{offline ? "No connection. Trying again…" : "Loading…"}</p></main>;
 
   const fresh = data.orders.filter((o) => o.status === "new");
@@ -179,6 +188,7 @@ export default function Board({ venue }: { venue: string }) {
         <div className="bd-headlinks">
           <button type="button" className={`bd-alerts${alerts ? " on" : ""}`} aria-pressed={alerts} onClick={() => (alerts ? setAlerts(false) : void turnOnAlerts())}>{alerts ? "Alerts on" : "Turn on alerts"}</button>
           <a className="bd-link" href="/staff">Guest cards</a>
+          <button type="button" className="bd-link" aria-label="Lock the tables on this screen" onClick={() => { setLocked(true); setData(null); void lockTables(); }}>Lock</button>
         </div>
       </header>
 
