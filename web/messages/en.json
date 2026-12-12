@@ -45,6 +45,7 @@
     "birthyear_required": "Please choose your year of birth."
   },
   "table": {
+    "look": { "open": "See {item}", "close": "Close", "add": "Add · BHD {amount}", "inOrder": "{count, plural, one {# already in your order} other {# already in your order}}", "chooseFirst": "Please choose an option first." },
     "money": "BHD {amount}",
     "tableLabel": "Table {label}",
     "back": "Back",
@@ -358,7 +359,6 @@
     "breakfast": "Breakfast",
     "lunch": "Lunch",
     "both": "Both",
-    "catering": "Outside catering orders",
     "full": "Full menu",
     "from": "From {time}",
     "range": "{from} – {to}",

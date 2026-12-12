@@ -45,6 +45,7 @@
     "birthyear_required": "يرجى اختيار سنة ميلادك."
   },
   "table": {
+    "look": { "open": "عرض {item}", "close": "إغلاق", "add": "أضف · {amount} د.ب", "inOrder": "{count, plural, one {# في طلبك} other {# في طلبك}}", "chooseFirst": "الرجاء اختيار خيار أولاً." },
     "money": "{amount} د.ب",
     "tableLabel": "طاولة {label}",
     "back": "رجوع",
@@ -358,7 +359,6 @@
     "breakfast": "الفطور",
     "lunch": "الغداء",
     "both": "الاثنين",
-    "catering": "طلبات البوفيه الخارجية",
     "full": "المنيو كامل",
     "from": "من {time}",
     "range": "{from} – {to}",
