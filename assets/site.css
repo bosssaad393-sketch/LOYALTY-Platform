@@ -931,3 +931,8 @@ header.scrolled{background:#050706!important}
 .count b i{font-style:normal;font-size:.5em;color:var(--green)}
 @media (max-width:1100px){.c-mods{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:640px){.c-mods{grid-template-columns:repeat(2,minmax(0,1fr))}.c-mods .p-mod{min-height:0}}
+/* intro + wordmark: wide geometric face (Saad's reference, 12 Dec) */
+.wordmark{font:600 18px/1 "Orbitron",var(--display);letter-spacing:.12em;-webkit-text-stroke:0;padding-top:2px}
+.intro-line{font:600 clamp(26px,4.2vw,58px)/1.2 'Orbitron',var(--display);letter-spacing:.02em}
+.intro-line span{filter:none;transform:translateY(.35em);rotate:0deg}
+@media (max-width:600px){.intro-line{font-size:min(5.6vw,26px)}}
