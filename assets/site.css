@@ -665,8 +665,8 @@ h1 em,h2 em,.band h2 span,.foot-big span,.about .big span{font-family:var(--disp
 .hero h1 .ln:nth-child(2) em{background-image:linear-gradient(100deg,#14F1E9,#6FF8F1)}
 /* Wordmark as in Saad's reference: wide geometric capitals beside the mark */
 .logo{gap:12px;text-decoration:none}
-.wordmark{font:400 19px/1 "Michroma",var(--display);letter-spacing:.05em;color:#fff;-webkit-text-stroke:1.33px currentColor;paint-order:stroke fill;padding-top:1px}
-@media (max-width:600px){.logo{gap:8px}.logo img{height:30px}.wordmark{font-size:14px;letter-spacing:.1em;-webkit-text-stroke:.4px currentColor}}
+.logo img.wordmark{display:block;height:16px;width:auto;padding-top:1px}
+@media (max-width:600px){.logo{gap:8px}.logo img{height:30px}.logo img.wordmark{height:13px}}
 
 /* ===== 12 Dec: Orbyn as a technology company. Deep near-black, emerald and cyan light, canvas geometry and particles (assets/space.js). ===== */
 :root{--ink:#050908;--ink2:#0A100F;--deep:#0C1413;--panel:#0D1615;--glass:rgb(255 255 255 / .028);--edge:rgb(234 246 244 / .09);--edge2:rgb(234 246 244 / .16);--mono:"Michroma",var(--display)}
