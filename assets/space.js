@@ -35,7 +35,7 @@
       return [x, y, z];
     };
 
-    var geo = function (cx, cy, R, time, alpha) {
+    var geo = function (cx, cy, R, time, alpha, logo) {
       var s = R / 3.1, tiltX = 0.22 + my * 0.18, tiltY = time * 0.12 + mx * 0.25;
       var proj = function (p) { var q = rot(p, tiltX, tiltY, 0), f = 6 / (6 - q[2]); return [cx + q[0] * s * f, cy + q[1] * s * f, q[2]]; };
       /* orbits */
@@ -53,7 +53,7 @@
         ctx.fillStyle = mix(ri / 2, alpha); ctx.beginPath(); ctx.arc(n[0], n[1], 2.6, 0, 6.2832); ctx.fill();
       });
       /* cube, outer and inner */
-      [1.25, 0.62].forEach(function (k, ci) {
+      (logo ? [] : [1.25, 0.62]).forEach(function (k, ci) {
         var P = V.map(function (v) { return proj(rot([v[0] * k, v[1] * k, v[2] * k], 0, ci ? -time * 0.3 : 0, 0)); });
         E.forEach(function (e) {
           var p = P[e[0]], q = P[e[1]], depth = ((p[2] + q[2]) / 2 + 2) / 4;
@@ -84,7 +84,7 @@
           var r = el.getBoundingClientRect();
           if (r.bottom < -80 || r.top > H + 80 || !r.width) return;
           var k = parseFloat(el.getAttribute("data-geo")) || 1;
-          geo(r.left + r.width / 2, r.top + r.height / 2 + (r.top - H * 0.2) * -0.06, Math.min(r.width, r.height) / 2, time, k);
+          geo(r.left + r.width / 2, r.top + r.height / 2 + (r.top - H * 0.2) * -0.06, Math.min(r.width, r.height) / 2, time, k, el.getAttribute("data-core") === "logo");
         });
       } else {
         var fade = Math.max(0, 1 - sy / (H * 0.8));

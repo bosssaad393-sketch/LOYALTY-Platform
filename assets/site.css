@@ -897,3 +897,6 @@ header.scrolled{background:#050706!important}
 @media (max-width:900px){.p-row,.p-price{grid-template-columns:1fr}.p-row.flip .p-row-txt{order:0}.p-mods{grid-template-columns:1fr 1fr}.p-mod{min-height:0}}
 @media (max-width:1180px){nav.main a{padding-inline:12px}}
 .p-head h1{font-size:clamp(38px,5.2vw,80px);max-width:none}.p-head .phead-grid{grid-template-columns:minmax(0,1fr) minmax(0,.8fr)}@media (max-width:900px){.p-head .phead-grid{grid-template-columns:1fr}}
+.t-orb-logo{position:absolute;left:50%;top:50%;width:31%;height:auto;transform:translate(-50%,-50%);animation:logoFloat 8s ease-in-out infinite;filter:drop-shadow(0 18px 40px rgb(0 0 0 / .6))}
+@keyframes logoFloat{50%{transform:translate(-50%,calc(-50% - 10px))}}
+@media (prefers-reduced-motion:reduce){.t-orb-logo{animation:none}}
