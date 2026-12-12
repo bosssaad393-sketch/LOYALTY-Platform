@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "..");
-const V = "20261211";
+const V = "20261212";
 const part = (n) => readFileSync(join(here, "partials", n), "utf8").trim();
 
 const ICON = {
@@ -36,7 +36,7 @@ function layout(page, meta, content) {
   const navLinks = NAV.filter(([k]) => k !== "contact").map(([k, h, t]) => `<a href="${h}"${cur(k)}>${t}</a>`).join("\n      ");
   const sheetLinks = NAV.map(([k, h, t], i) => `<a href="${h}"${cur(k)}>${t}<small>0${i + 1}</small></a>`).join("\n    ");
   const intro = page === "index"
-    ? `<div class="intro" id="intro" aria-hidden="true"><div class="intro-glow"></div><div class="intro-in"><div class="intro-logo">${part("intro-svg.html")}</div><div class="intro-line">${letters("You dream it.", 0)}<br>${letters("We build it.", 13)}</div><div class="intro-bar"><i></i></div></div></div>\n`
+    ? `<div class="intro" id="intro" aria-hidden="true"><div class="intro-in"><div class="intro-logo">${part("intro-svg.html")}</div><div class="intro-line">${letters("You dream it.", 0)}<br>${letters("We build it.", 13)}</div><div class="intro-bar"><i></i></div></div></div>\n`
     : "";
   return `<!doctype html>
 <html lang="en">
@@ -45,7 +45,7 @@ function layout(page, meta, content) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${meta.title}</title>
 <meta name="description" content="${meta.desc}">
-<meta name="theme-color" content="#04191D">
+<meta name="theme-color" content="#050908">
 <link rel="canonical" href="https://orbyn.co${meta.path}">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Orbyn">
@@ -61,9 +61,8 @@ function layout(page, meta, content) {
 </head>
 <body>
 <a class="skip" href="#main">Skip to the content</a>
-<div class="aurora" aria-hidden="true"><i class="a1"></i><i class="a2"></i><i class="a3"></i><i class="a4"></i></div>
-<div class="grain" aria-hidden="true"></div>
-<div class="grid-bg" aria-hidden="true"></div>
+<div class="atmos" aria-hidden="true"><i class="g1"></i><i class="g2"></i></div>
+<canvas id="space" aria-hidden="true"></canvas>
 ${intro}<div class="curtain" aria-hidden="true"><div class="cw"><small>Orbyn</small>${meta.curtain}</div></div>
 <div class="welcome" id="welcome" hidden><div class="wrap"><span>You came from <b data-from></b>. Their guest page and card were made by Orbyn.</span><a data-wa href="/contact">Get the same for your business</a></div></div>
 <header>
@@ -93,7 +92,7 @@ ${content.trim()}
     <div class="foot">
       <div>
         <div class="logo"><img src="/assets/orbyn-mark.svg" alt="" width="29" height="34"><span class="wordmark">ORBYN</span></div>
-        <p class="tagline">A digital start-up from Bahrain. Loyalty cards, table service, websites and custom software, for the cheapest prices we can give.</p>
+        <p class="tagline">A technology company from Bahrain. Our own software products, and websites and custom software built to order, for the cheapest prices we can give.</p>
       </div>
       <div><h4>Pages</h4><ul><li><a href="/packages">Packages</a></li><li><a href="/work">Our work</a></li><li><a href="/process">How we work</a></li><li><a href="/about">About</a></li></ul></div>
       <div><h4>Packages</h4><ul><li><a href="/packages#p-loyalty">Loyalty Card</a></li><li><a href="/packages#p-tables">Table Service</a></li><li><a href="/packages#p-online">Website and Social</a></li><li><a href="/packages#p-custom">Custom Software</a></li></ul></div>
@@ -104,6 +103,7 @@ ${content.trim()}
 </footer>
 <a class="float-wa" data-wa href="/contact" aria-label="Message Orbyn on WhatsApp">${ICON.chat}WhatsApp</a>
 <script src="/assets/site.js?v=${V}"></script>
+<script src="/assets/space.js?v=${V}"></script>
 </body>
 </html>
 `;
