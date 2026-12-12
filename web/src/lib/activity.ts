@@ -66,7 +66,7 @@ export function activityView(row: ActivityRow, staffNames: Map<string, string>, 
   const CALL: Record<string, string> = { waiter: "Waiter", bill: "Bill", cash: "Cash", machine: "Card machine", coal: "Coal", reward: "Reward" };
   const took = typeof d.minutes === "number" && d.minutes >= 0 ? `${row.action === "order_served" ? "Served" : "Paid"} after ${durationText(d.minutes)}` : null;
   const why = row.action === "order_cancelled" && typeof d.reason === "string" && d.reason ? `Reason: ${d.reason}` : null;
-  const where = row.action === "table_moved" && typeof d.from === "string" && typeof d.to === "string" ? `Table ${d.from} to table ${d.to}` : typeof d.table === "string" && d.table ? `Table ${d.table}` : null;
+  const where = row.action === "table_moved" && typeof d.from === "string" && typeof d.to === "string" ? `Table ${d.from} to table ${d.to}${d.joined === true ? " · Joined its bill" : ""}` : typeof d.table === "string" && d.table ? `Table ${d.table}` : null;
   const table = where ? [where, PAID[String(d.method)] ?? null, typeof d.total === "string" ? d.total : null, took, CALL[String(d.kind)] ?? null, why].filter(Boolean).join(" · ") : null;
   const extra = table ?? (row.action === "visit" && Number(d.vouchers_issued) > 0 ? "A gift was unlocked"
     : row.action === "guests_exported" ? `${Number(d.rows) || 0} guests`

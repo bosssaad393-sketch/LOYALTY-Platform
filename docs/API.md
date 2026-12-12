@@ -24,6 +24,7 @@ All calls are JSON over HTTPS. Errors: `{ "error": "short message for a person" 
 | `GET /api/staff/recent` | staff | none | last actions with staff name and time |
 | `GET /api/staff/board` (and the table actions under `/api/staff/board/*`) | staff + tables unlock | none | the tables; 401 when not signed in, **423 `{ locked: true }`** when this browser has not typed the tables PIN in the last 15 minutes (every answer renews it; `web/src/lib/boardLock.ts`) |
 | `POST /api/staff/board/unlock` | staff | `{ pin }`: any PIN of the same venue's team | `{ ok: true }` + the `loyalty_board` cookie; 403 wrong PIN, 429 too many tries |
+| `POST /api/staff/board/move` | staff + tables unlock | `{ tabId, toTableId, join? }` | the board; moves an open bill with its rounds and calls. 409 when the table has a bill and `join` is not `true`; with `join: true` the two bills become one on that table (409 while a card payment is initiated, captured or under review on either, or when each has a different guest card) |
 | `POST /api/staff/board/lock` | anyone | none | clears the `loyalty_board` cookie (the Lock button) |
 | `GET /staff/open/<key>` | anyone with the venue's secret link | none | 303 to `/staff` + the `loyalty_door` cookie (400 days); any other key 404. Without the door (or a staff/owner sign-in), `/staff`, `/staff/board`, `/staff/till` are "not found" and `POST /api/staff/pin-login` for the till answers 404 (`web/src/lib/staffDoor.ts`) |
 | `GET /api/owner/team/staff-link` | owner | none | `{ path }` of the secret staff link, shown under Team |

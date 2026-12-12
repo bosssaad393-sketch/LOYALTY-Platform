@@ -10,6 +10,7 @@ import ScanSheet from "./ScanSheet";
 import { alertIds, filterCounts, freshIds, groupTables, matchesFilter, tileFor, type BoardData, type BoardLine, type Tile, type TillFilter } from "./tillState";
 import "./till.css";
 import TablesLock, { lockTables } from "../TablesLock";
+import MoveForm, { type MoveTarget } from "../MoveForm";
 
 const POLL_MS = 4000;
 /** In the background it still checks, less often, so the alert can reach a screen that is switched away. Same as the board. */
@@ -252,7 +253,7 @@ function TillScreen({ venue, role, locked: startLocked = false }: { venue: strin
             <>
               <div className="tl-panelscrim" aria-hidden="true" onClick={closePanel} />
               <TablePanel key={pickedTable.id} label={pickedTable.label} tile={picked} data={data} now={now} act={act} onClose={closePanel}
-                free={tiles.filter((x) => x.state === "free" && x.calls.length === 0 && x.id !== pickedTable.id).map((x) => ({ id: x.id, label: x.label }))}
+                targets={tiles.filter((x) => x.id !== pickedTable.id).map((x) => ({ id: x.id, label: x.label, busy: x.state !== "free" || x.calls.length > 0 }))}
                 onMoved={(toId) => setSelected(toId)} onTake={() => setTaking(pickedTable.id)} />
             </>
           )}
@@ -283,7 +284,7 @@ function Lines({ lines }: { lines: BoardLine[] }) {
 /** Why a round is cancelled: the usual reasons as one tap, or the cashier's own words. The owner reads it in the activity log. */
 const CANCEL_REASONS = [tx("Guest changed their mind"), tx("Sold out"), tx("Entered by mistake"), tx("Guest left")];
 
-function TablePanel({ label, tile, data, now, act, onClose, free, onMoved, onTake }: { label: string; tile: Tile; data: BoardData; now: string; act: (path: string, body: unknown) => Promise<boolean>; onClose: () => void; /** Tables with nothing open, to move this bill to. */ free: { id: string; label: string }[]; onMoved: (toTableId: string) => void; /** Opens Take order for this table. */ onTake: () => void }) {
+function TablePanel({ label, tile, data, now, act, onClose, targets, onMoved, onTake }: { label: string; tile: Tile; data: BoardData; now: string; act: (path: string, body: unknown) => Promise<boolean>; onClose: () => void; /** The other tables, to move this bill to. `busy` = it has its own bill: moving there joins the two. */ targets: MoveTarget[]; onMoved: (toTableId: string) => void; /** Opens Take order for this table. */ onTake: () => void }) {
   const t = useT();
   // Cancelling asks for a reason first (Saad, 2026-12-01). `cancelling` is the round being cancelled.
   const [cancelling, setCancelling] = useState<string | null>(null);
@@ -406,24 +407,13 @@ function TablePanel({ label, tile, data, now, act, onClose, free, onMoved, onTak
             </div>
             {!tab.canClose && <p className="tl-sub">{t("A round is still open on this tab.")}</p>}
 
-            {/* The guests changed tables: the bill, its rounds and its calls go with them. */}
+            {/* The guests changed tables: the bill, its rounds and its calls go with them (or join the bill already there). */}
             {!moving ? (
               <button type="button" className="tl-quiet tl-movebtn" onClick={() => { setMoving(true); setMoveTo(""); }}>{t("Move to another table")}</button>
             ) : (
-              <form className="tl-why" onSubmit={async (e) => { e.preventDefault(); if (!moveTo || busy) return; setBusy(true); const ok = await act("move", { tabId: tab.id, toTableId: moveTo }); setBusy(false); if (ok) { setMoving(false); onMoved(moveTo); } }}>
-                <label className="tl-whyfield">
-                  <span className="tl-sub">{t("Move this bill and its orders to")}</span>
-                  <select value={moveTo} onChange={(e) => setMoveTo(e.target.value)}>
-                    <option value="">{t("Choose a free table")}</option>
-                    {free.map((f) => <option key={f.id} value={f.id}>{t("Table {label}", { label: f.label })}</option>)}
-                  </select>
-                </label>
-                {free.length === 0 && <p className="tl-sub">{t("No table is free right now.")}</p>}
-                <div className="tl-whyacts">
-                  <button type="submit" className="tl-btn tl-do" disabled={!moveTo || busy}>{t("Move")}</button>
-                  <button type="button" className="tl-btn" onClick={() => setMoving(false)}>{t("Keep it here")}</button>
-                </div>
-              </form>
+              <MoveForm targets={targets} value={moveTo} onChange={setMoveTo} busy={busy} formClass="tl-why" fieldClass="tl-whyfield" noteClass="tl-sub" actsClass="tl-whyacts" goClass="tl-btn tl-do" keepClass="tl-btn"
+                onCancel={() => setMoving(false)}
+                onMove={async (join) => { setBusy(true); const ok = await act("move", { tabId: tab.id, toTableId: moveTo, join }); setBusy(false); if (ok) { setMoving(false); onMoved(moveTo); } }} />
             )}
           </section>
         )}

@@ -7,6 +7,7 @@ import { filsMoney } from "@/lib/format";
 import { tx } from "@/lib/uiArabic";
 import { LangToggle, UiLangProvider, useT, type T, type UiLang } from "@/lib/uiLang";
 import TablesLock, { lockTables } from "../TablesLock";
+import MoveForm from "../MoveForm";
 
 type Line = { name: string; nameAr?: string | null; qty: number; note: string | null; pos?: string; posGroup?: string | null };
 type Order = { id: string; table: string; status: "new" | "accepted" | "ready"; source: string; at: string; acceptedAt: string | null; readyMinutes: number | null; lines: Line[] };
@@ -85,6 +86,10 @@ function BoardScreen({ venue, startLocked }: { venue: string; startLocked: boole
   const [cat, setCat] = useState("");
   const [adding, setAdding] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  // "Move to another table" on an open bill: which bill is being moved, and to where.
+  const [moving, setMoving] = useState<string | null>(null);
+  const [moveTo, setMoveTo] = useState("");
+  const [moveBusy, setMoveBusy] = useState(false);
   useEffect(() => {
     if (!notice) return;
     const t = setTimeout(() => setNotice(null), 5000);
@@ -303,6 +308,15 @@ function BoardScreen({ venue, startLocked }: { venue: string; startLocked: boole
               <button type="button" className="btn primary" onClick={() => { const row = data.tables.find((x) => x.label === tb.table); if (row) setTableId(row.id); setError(null); setView("add"); }}>{t("Add items")}</button>
               <Sure className="btn" disabled={!tb.canClose} label={tb.paidFils > 0 ? t("Rest paid in cash, close tab") : t("Cash paid, close tab")} again={t("Tap again to close the tab")} onSure={() => act("close", { tabId: tb.id })} />
               {!tb.canClose && <p className="bd-none">{t("A round is still open on this tab.")}</p>}
+              {/* The guests changed tables: the bill goes with them, or joins the bill already on the new table. */}
+              {moving !== tb.id ? (
+                <button type="button" className="bd-quiet" onClick={() => { setMoving(tb.id); setMoveTo(""); setError(null); }}>{t("Move to another table")}</button>
+              ) : (
+                <MoveForm value={moveTo} onChange={setMoveTo} busy={moveBusy} formClass="bd-move" fieldClass="bd-movefield" noteClass="bd-none" actsClass="bd-moveacts" goClass="btn primary" keepClass="btn"
+                  targets={data.tables.filter((x) => x.label !== tb.table).map((x) => ({ id: x.id, label: x.label, busy: data.tabs.some((o) => o.table === x.label) }))}
+                  onCancel={() => setMoving(null)}
+                  onMove={async (join) => { setMoveBusy(true); const ok = await act("move", { tabId: tb.id, toTableId: moveTo, join }); setMoveBusy(false); if (ok) { setMoving(null); setNotice(t("Moved to table {label}.", { label: data.tables.find((x) => x.id === moveTo)?.label ?? "" })); } }} />
+              )}
             </article>
           ))}
         </section>
