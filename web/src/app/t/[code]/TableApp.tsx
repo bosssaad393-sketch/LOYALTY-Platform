@@ -49,6 +49,11 @@ export default function TableApp({ token, label, venueName, venueSlug, menu: ini
   const [section, setSection] = useState(initialMenu[0]?.id ?? "");
   const [review, setReview] = useState(false);
   const sheet = useRef<HTMLDialogElement>(null);
+  /** The dish the guest tapped to look at: big photo, both names, description, options, how many, Add to order. */
+  const [look, setLook] = useState<string | null>(null);
+  const [lookQty, setLookQty] = useState(1);
+  const [lookError, setLookError] = useState(false);
+  const lookSheet = useRef<HTMLDialogElement>(null);
   const paySheet = useRef<HTMLDialogElement>(null);
   const [paying, setPaying] = useState(false);
   const [payOpen, setPayOpen] = useState(false);
@@ -138,7 +143,15 @@ export default function TableApp({ token, label, venueName, venueSlug, menu: ini
     if (!review && d.open) d.close();
   }, [review]);
 
+  useEffect(() => {
+    const d = lookSheet.current;
+    if (!d) return;
+    if (look && !d.open) d.showModal();
+    if (!look && d.open) d.close();
+  }, [look]);
+
   const allItems = useMemo(() => menu.flatMap((c) => c.items), [menu]);
+  const looked = look ? allItems.find((i) => i.id === look) ?? null : null;
   const picked = allItems.filter((i) => i.available && (qty[i.id] ?? 0) > 0);
   const count = picked.reduce((n, i) => n + qty[i.id], 0);
   /** One dish with the options the guest picked on it. The server prices the order again from its own menu. */
@@ -177,13 +190,46 @@ export default function TableApp({ token, label, venueName, venueSlug, menu: ini
     return null;
   }
 
+  /** A dish that asks for a choice ("Crispy" / "Not crispy") and has none picked yet. */
+  const missing = (i: (typeof picked)[number]) => {
+    const asked = new Set((i.choices ?? []).filter((c) => !c.extra).map(choiceGroup));
+    for (const k of opt[i.id] ?? []) { const c = i.choices?.[k]; if (c && !c.extra) asked.delete(choiceGroup(c)); }
+    return asked.size > 0;
+  };
+
+  function openLook(id: string) {
+    setError(null);
+    setLookError(false);
+    setLookQty(1);
+    setLook(id);
+  }
+
+  /** Add from the dish preview: the options chosen there are the dish's options in the order too. */
+  function addLooked() {
+    if (!looked || !looked.available) return;
+    if (missing(looked)) { setLookError(true); return; }
+    change(looked.id, lookQty);
+    setLook(null);
+  }
+
+  /** The option rows of one dish: "Choose one" groups first, then the extras. Used in the dish preview and the order sheet. */
+  const choiceRows = (i: (typeof picked)[number]) => i.choices && i.choices.length > 0 && (
+    <>
+      {[...new Set(i.choices.filter((c) => !c.extra).map(choiceGroup))].sort().map(String).concat(i.choices.some((c) => c.extra) ? ["extra"] : []).map((row) => (
+        <div key={row} className="tb-choices" role="group" aria-label={t(row === "extra" ? "extras" : "choose")}>
+          <small className="tb-choicecap">{t(row === "extra" ? "extras" : "choose")}</small>
+          {i.choices!.map((c, k) => (c.extra ? "extra" : String(choiceGroup(c))) === row && (
+            <button key={k} type="button" className={`tb-choice${(opt[i.id] ?? []).includes(k) ? " on" : ""}`} aria-pressed={(opt[i.id] ?? []).includes(k)} onClick={() => { setLookError(false); choose(i, k); }}>
+              {(ar && c.ar) || c.en}{c.fils ? <span dir="ltr"> +{money(c.fils)}</span> : null}
+            </button>
+          ))}
+        </div>
+      ))}
+    </>
+  );
+
   /** The guest's own Send: every dish that asks for a choice needs one, and the choice travels in the kitchen note. */
   function sendCart() {
-    const missing = (i: (typeof picked)[number]) => {
-      const asked = new Set((i.choices ?? []).filter((c) => !c.extra).map(choiceGroup));
-      for (const k of opt[i.id] ?? []) { const c = i.choices?.[k]; if (c && !c.extra) asked.delete(choiceGroup(c)); }
-      return asked.size > 0;
-    };
     if (picked.some(missing)) { setError(t("chooseFirst")); return; }
     void send(picked.map((i) => ({ id: i.id, qty: qty[i.id], ...((notes[i.id] ?? "").trim() ? { note: notes[i.id].trim() } : {}), ...(opt[i.id]?.length ? { opts: opt[i.id] } : {}) })));
   }
@@ -472,16 +518,18 @@ export default function TableApp({ token, label, venueName, venueSlug, menu: ini
               const note = ar ? i.noteAr : i.noteEn;
               return (
                 <li key={i.id} className={`tb-item rv${i.available ? "" : " off"}${n > 0 ? " picked" : ""}`} style={{ "--i": 2 + Math.min(k, 6) } as CSSProperties}>
-                  <div className="tb-item-main">
+                  <button type="button" className="tb-item-main" aria-haspopup="dialog" onClick={() => openLook(i.id)}>
                     <b>{name(i)}</b>
                     {note && <small>{note}</small>}
                     <span className="tb-price">{i.available ? money(i.priceFils) : t("soldOut")}</span>
-                  </div>
+                  </button>
                   {(i.imageUrl || i.available) && (
                     <div className={`tb-media${i.imageUrl ? "" : " bare"}`}>
                       {i.imageUrl && (
-                        /* eslint-disable-next-line @next/next/no-img-element -- venue photos live in the venue's own storage */
-                        <img className="tb-photo" src={i.imageUrl} alt="" width={112} height={112} loading="lazy" decoding="async" />
+                        <button type="button" className="tb-photobtn" aria-haspopup="dialog" aria-label={t("look.open", { item: name(i) })} onClick={() => openLook(i.id)}>
+                          {/* eslint-disable-next-line @next/next/no-img-element -- venue photos live in the venue's own storage */}
+                          <img className="tb-photo" src={i.imageUrl} alt="" width={112} height={112} loading="lazy" decoding="async" />
+                        </button>
                       )}
                       {i.available && (
                         <div className="tb-step">
@@ -502,7 +550,7 @@ export default function TableApp({ token, label, venueName, venueSlug, menu: ini
       {poweredBy && <p className="foot">{poweredBy}</p>}
       {allItems.some((i) => i.imageUrl?.startsWith("/menu-photos/")) && <p className="foot"><a href="/menu-photos/CREDITS.txt">{t("photoCredits")}</a></p>}
 
-      {!review && !payOpen && <div role="alert">{error && <p className="tb-error">{error}</p>}</div>}
+      {!review && !payOpen && !look && <div role="alert">{error && <p className="tb-error">{error}</p>}</div>}
 
       {count > 0 && (
         <div className="tb-bar">
@@ -512,6 +560,46 @@ export default function TableApp({ token, label, venueName, venueSlug, menu: ini
           </div>
         </div>
       )}
+
+      <dialog ref={lookSheet} className="tb-sheet tb-look" aria-labelledby="tb-h-look" onClose={() => setLook(null)} onClick={(e) => { if (e.target === e.currentTarget) setLook(null); }}>
+        {looked && (() => {
+          const other = ar ? looked.nameEn : looked.nameAr;
+          const about = (ar ? looked.noteAr || looked.noteEn : looked.noteEn || looked.noteAr) ?? "";
+          const inOrder = qty[looked.id] ?? 0;
+          return (
+            <div className="tb-sheet-in">
+              {!looked.imageUrl && <div className="tb-grip" aria-hidden="true" />}
+              <button type="button" className="tb-lookx" aria-label={t("look.close")} onClick={() => setLook(null)}>×</button>
+              {looked.imageUrl && (
+                /* eslint-disable-next-line @next/next/no-img-element -- venue photos live in the venue's own storage */
+                <img className={`tb-lookphoto${looked.available ? "" : " off"}`} src={looked.imageUrl} alt={name(looked)} width={480} height={360} decoding="async" />
+              )}
+              <h2 className="tb-h" id="tb-h-look">{name(looked)}</h2>
+              {other && other !== name(looked) && <p className="tb-lookother" dir="auto">{other}</p>}
+              {about && <p className="tb-lookabout" dir="auto">{about}</p>}
+              <p className="tb-lookprice">{looked.available ? money(looked.priceFils) : t("soldOut")}</p>
+              {looked.available && (
+                <>
+                  <div className="tb-lineextra">
+                    {choiceRows(looked)}
+                    <input className="tb-noteinput" type="text" dir="auto" maxLength={80} placeholder={t("notePh")} aria-label={t("noteFor", { item: name(looked) })} value={notes[looked.id] ?? ""} onChange={(e) => setNotes((x) => ({ ...x, [looked.id]: e.target.value }))} />
+                  </div>
+                  {inOrder > 0 && <p className="tb-lookin">{t("look.inOrder", { count: inOrder })}</p>}
+                  {lookError && <p className="tb-error" role="alert" style={{ marginBlock: "12px 0" }}>{t("look.chooseFirst")}</p>}
+                  <div className="tb-lookadd">
+                    <div className="tb-step">
+                      <button type="button" aria-label={t("less", { item: name(looked) })} disabled={lookQty <= 1} onClick={() => setLookQty((n) => Math.max(1, n - 1))}>−</button>
+                      <span aria-live="polite">{lookQty}</span>
+                      <button type="button" className="add" aria-label={t("more", { item: name(looked) })} disabled={inOrder + lookQty >= 20} onClick={() => setLookQty((n) => Math.min(20 - inOrder, n + 1))}>+</button>
+                    </div>
+                    <button type="button" className="btn primary" disabled={inOrder >= 20} onClick={addLooked}>{t("look.add", { amount: filsText(unit(looked) * lookQty) })}</button>
+                  </div>
+                </>
+              )}
+            </div>
+          );
+        })()}
+      </dialog>
 
       <dialog ref={sheet} className="tb-sheet" aria-labelledby="tb-h-order" onClose={() => setReview(false)} onClick={(e) => { if (e.target === e.currentTarget) setReview(false); }}>
         <div className="tb-sheet-in">
@@ -528,20 +616,7 @@ export default function TableApp({ token, label, venueName, venueSlug, menu: ini
                 <b>{name(i)}</b>
                 <em>{money(unit(i) * qty[i.id])}</em>
                 <div className="tb-lineextra">
-                  {i.choices && i.choices.length > 0 && (
-                    <>
-                      {[...new Set(i.choices.filter((c) => !c.extra).map(choiceGroup))].sort().map(String).concat(i.choices.some((c) => c.extra) ? ["extra"] : []).map((row) => (
-                        <div key={row} className="tb-choices" role="group" aria-label={t(row === "extra" ? "extras" : "choose")}>
-                          <small className="tb-choicecap">{t(row === "extra" ? "extras" : "choose")}</small>
-                          {i.choices!.map((c, k) => (c.extra ? "extra" : String(choiceGroup(c))) === row && (
-                            <button key={k} type="button" className={`tb-choice${(opt[i.id] ?? []).includes(k) ? " on" : ""}`} aria-pressed={(opt[i.id] ?? []).includes(k)} onClick={() => choose(i, k)}>
-                              {(ar && c.ar) || c.en}{c.fils ? <span dir="ltr"> +{money(c.fils)}</span> : null}
-                            </button>
-                          ))}
-                        </div>
-                      ))}
-                    </>
-                  )}
+                  {choiceRows(i)}
                   <input className="tb-noteinput" type="text" dir="auto" maxLength={80} placeholder={t("notePh")} aria-label={t("noteFor", { item: name(i) })} value={notes[i.id] ?? ""} onChange={(e) => setNotes((x) => ({ ...x, [i.id]: e.target.value }))} />
                 </div>
               </li>

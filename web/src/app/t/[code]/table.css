@@ -132,3 +132,20 @@ p.tb-card { cursor: default; }
 .tb-noteinput { width: 100%; min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface2); color: inherit; font: inherit; font-size: 16px; }
 .tb-choices { align-items: center; }
 .tb-choicecap { flex-basis: 100%; color: var(--muted); font-size: var(--fs-xs); }
+
+/* Dish preview: tapping a dish's photo or words opens it large, with both names, its description, options and Add. */
+button.tb-item-main { background: none; border: 0; padding: 2px 0; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.tb-photobtn { display: block; padding: 0; border: 0; background: none; border-radius: var(--r-sm); cursor: zoom-in; }
+.tb-photobtn:focus-visible, button.tb-item-main:focus-visible { outline: 2px solid var(--gold2); outline-offset: 2px; }
+.tb-look .tb-sheet-in { position: relative; }
+.tb-lookx { position: absolute; inset-block-start: 8px; inset-inline-end: 12px; z-index: 1; width: 40px; height: 40px; border-radius: 50%; border: 0; background: rgb(0 0 0 / 0.55); color: #fff; font-size: 24px; line-height: 1; cursor: pointer; }
+.tb-lookphoto { display: block; width: calc(100% + 40px); max-width: none; margin: -10px -20px 16px; aspect-ratio: 4 / 3; height: auto; max-height: 40dvh; object-fit: cover; background: var(--surface2); }
+.tb-lookphoto.off { filter: grayscale(1); opacity: 0.5; }
+.tb-lookother { margin-block-start: 2px; color: var(--muted); font-size: var(--fs-md); }
+.tb-lookabout { margin-block-start: 10px; color: var(--text); font-size: var(--fs-base); line-height: 1.5; }
+.tb-lookprice { margin-block: 10px 14px; color: var(--gold2); font-size: var(--fs-lg); font-weight: 700; font-variant-numeric: tabular-nums; }
+.tb-lookin { margin-block-start: 10px; color: var(--muted); font-size: var(--fs-sm); }
+.tb-lookadd { position: sticky; inset-block-end: 0; z-index: 1; display: flex; align-items: center; gap: 12px; margin: 16px -20px 0; padding: 12px 20px max(4px, env(safe-area-inset-bottom)); background: var(--surface); border-block-start: 1px solid var(--line); }
+.tb-look .tb-sheet-in { padding-block-end: 0; }
+.tb-lookadd .btn { flex: 1; min-width: 0; }
+.tb-lookadd .tb-step button:disabled { opacity: 0.4; cursor: default; }
