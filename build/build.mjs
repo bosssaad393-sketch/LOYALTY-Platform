@@ -33,6 +33,31 @@ function letters(t, start) {
   return [...t].map((c, i) => c === " " ? " " : `<span style="--c:${start + i}">${c}</span>`).join("");
 }
 
+const ORG = {
+  "@type": "Organization", "@id": "https://orbyn.co/#org", "name": "Orbyn", "url": "https://orbyn.co/",
+  "logo": "https://orbyn.co/assets/og.png",
+  "description": "Technology company in the Kingdom of Bahrain: Orbyn Loyalty POS, the CALABOS AI agent, websites and e-commerce, and custom software in Arabic and English.",
+  "address": { "@type": "PostalAddress", "addressCountry": "BH" },
+  "areaServed": "BH",
+  "sameAs": ["https://www.instagram.com/orbyn.bh"],
+  "contactPoint": [{ "@type": "ContactPoint", "contactType": "sales", "url": "https://orbyn.co/contact", "availableLanguage": ["en", "ar"] }],
+};
+function stripTags(h) { return h.replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim(); }
+function ld(page, meta, content) {
+  const graph = [ORG, { "@type": "WebSite", "@id": "https://orbyn.co/#site", "url": "https://orbyn.co/", "name": "Orbyn", "publisher": { "@id": "https://orbyn.co/#org" }, "inLanguage": "en" }];
+  const webPage = { "@type": "WebPage", "@id": `https://orbyn.co${meta.path}#page`, "url": `https://orbyn.co${meta.path}`, "name": meta.title, "description": meta.desc, "isPartOf": { "@id": "https://orbyn.co/#site" }, "about": { "@id": "https://orbyn.co/#org" }, "inLanguage": "en" };
+  if (page !== "index") webPage.breadcrumb = { "@type": "BreadcrumbList", "itemListElement": [
+    { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://orbyn.co/" },
+    { "@type": "ListItem", "position": 2, "name": meta.curtain, "item": `https://orbyn.co${meta.path}` }] };
+  graph.push(webPage);
+  if (page === "loyalty-pos") graph.push({ "@type": "SoftwareApplication", "name": "Orbyn Loyalty POS", "url": "https://orbyn.co/loyalty-pos", "applicationCategory": "BusinessApplication", "operatingSystem": "Web, iOS, Android", "description": meta.desc, "author": { "@id": "https://orbyn.co/#org" }, "inLanguage": ["en", "ar"] });
+  if (page === "calabos") graph.push({ "@type": "SoftwareApplication", "name": "CALABOS", "url": "https://orbyn.co/calabos", "applicationCategory": "BusinessApplication", "operatingSystem": "Windows, macOS", "description": meta.desc, "author": { "@id": "https://orbyn.co/#org" } });
+  const faq = [...content.matchAll(/<details>\s*<summary>([\s\S]*?)<\/summary>\s*<div class="ans">([\s\S]*?)<\/div>\s*<\/details>/g)]
+    .map((m) => ({ "@type": "Question", "name": stripTags(m[1]), "acceptedAnswer": { "@type": "Answer", "text": stripTags(m[2]) } }));
+  if (faq.length) graph.push({ "@type": "FAQPage", "mainEntity": faq });
+  return { "@context": "https://schema.org", "@graph": graph };
+}
+
 function layout(page, meta, content) {
   const cur = (k) => (k === page ? ' aria-current="page"' : "");
   const navLinks = NAV.filter(([k]) => k !== "contact").map(([k, h, t]) => `<a href="${h}"${cur(k)}>${t}</a>`).join("\n      ");
@@ -54,6 +79,17 @@ function layout(page, meta, content) {
 <meta property="og:title" content="${meta.title}">
 <meta property="og:description" content="${meta.desc}">
 <meta property="og:url" content="https://orbyn.co${meta.path}">
+<meta property="og:image" content="https://orbyn.co/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Orbyn. You dream it. We build it.">
+<meta property="og:locale" content="en_GB">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="${meta.title}">
+<meta name="twitter:description" content="${meta.desc}">
+<meta name="twitter:image" content="https://orbyn.co/assets/og.png">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<script type="application/ld+json">${JSON.stringify(ld(page, meta, content))}</script>
 <link rel="icon" href="/assets/orbyn-icon.svg" type="image/svg+xml">
 <script src="/assets/head.js?v=${V}"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -123,3 +159,8 @@ for (const f of readdirSync(join(here, "pages")).filter((n) => n.endsWith(".html
   writeFileSync(join(root, f), layout(page, meta, body));
   console.log("wrote", f);
 }
+
+const today = new Date().toISOString().slice(0, 10);
+const urls = NAV.map(([k, h]) => `  <url><loc>https://orbyn.co${h}</loc><lastmod>${today}</lastmod><changefreq>${k === "index" ? "weekly" : "monthly"}</changefreq><priority>${k === "index" ? "1.0" : (k === "loyalty-pos" || k === "calabos") ? "0.9" : "0.7"}</priority></url>`).join("\n");
+writeFileSync(join(root, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`);
+console.log("wrote sitemap.xml");
