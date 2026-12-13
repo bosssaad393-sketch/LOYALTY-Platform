@@ -1,12 +1,13 @@
 import { z } from "zod";
-import { fail, withStaff } from "@/lib/staffApi";
+import { fail } from "@/lib/staffApi";
+import { withBoard } from "@/lib/boardLock";
 import { closeTabCash, readBoard } from "@/lib/table/db";
 
 const Input = z.object({ tabId: z.uuid() });
 
 /** Cash paid for what is left: closes the tab. Card and BENEFIT payments close the tab by themselves (lib/tap/payments.ts). */
 export async function POST(request: Request) {
-  return withStaff(async (staff) => {
+  return withBoard(async (staff) => {
     const parsed = Input.safeParse(await request.json().catch(() => null));
     if (!parsed.success) return fail("Check the tab.");
     const r = await closeTabCash(staff.venueId, parsed.data.tabId, staff.id);

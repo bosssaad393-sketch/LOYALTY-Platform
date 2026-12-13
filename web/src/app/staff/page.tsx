@@ -5,6 +5,8 @@ import { brandName, brandProps } from "@/lib/brand";
 import { appIcons } from "@/lib/appIcons";
 import { getLocale } from "next-intl/server";
 import { isStampVenue } from "@/lib/venueKind";
+import { notFound } from "next/navigation";
+import { staffDoorOpen } from "@/lib/staffDoor";
 import StaffApp from "./StaffApp";
 
 export function generateMetadata(): Metadata {
@@ -16,6 +18,8 @@ export function generateMetadata(): Metadata {
 export const instant = false;
 
 export default async function StaffPage({ searchParams }: PageProps<"/staff">) {
+  // Typing the address is not enough: a browser that was never let in sees "not found" (lib/staffDoor.ts).
+  if (!(await staffDoorOpen())) notFound();
   const { look } = await searchParams;
   const staff = await currentStaff("staff");
   const lang = (await getLocale()) === "ar" ? "ar" : "en";
