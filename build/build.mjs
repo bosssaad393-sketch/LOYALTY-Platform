@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "..");
-const V = "20261212";
+const V = "20261213";
 const part = (n) => readFileSync(join(here, "partials", n), "utf8").trim();
 
 const ICON = {
@@ -70,7 +70,7 @@ function layout(page, meta, content) {
   const navLinks = NAV.filter(([k]) => k !== "contact").map(([k, h, t]) => `<a href="${h}"${cur(k)}>${t}</a>`).join("\n      ");
   const sheetLinks = NAV.map(([k, h, t], i) => `<a href="${h}"${cur(k)}>${t}<small>0${i + 1}</small></a>`).join("\n    ");
   const intro = page === "index"
-    ? `<div class="intro" id="intro" aria-hidden="true"><div class="intro-in"><div class="intro-logo">${part("intro-svg.html")}</div><div class="intro-line">${letters("You dream it.", 0)}<br>${letters("We build it.", 13)}</div><div class="intro-bar"><i></i></div></div></div>\n`
+    ? `<div class="intro" id="intro" aria-hidden="true"><div class="intro-in"><div class="intro-logo">${part("intro-svg.html")}<div class="intro-sheen"></div><div class="intro-mirror">${part("intro-svg.html").replace(/id="h-/g, 'id="r-').replace(/url\(#h-/g, "url(#r-").replace(/class="(pc|wm|rule)"/g, 'class="$1 m"')}</div></div><div class="intro-line">${letters("You dream it.", 0)}<br>${letters("We build it.", 13)}</div><div class="intro-bar"><i></i></div></div></div>\n`
     : "";
   return `<!doctype html>
 <html lang="en">
@@ -109,7 +109,7 @@ function layout(page, meta, content) {
 <a class="skip" href="#main">Skip to the content</a>
 <div class="atmos" aria-hidden="true"><i class="g1"></i><i class="g2"></i></div>
 <canvas id="space" aria-hidden="true"></canvas>
-${intro}<div class="curtain" aria-hidden="true"><div class="cw"><small>Orbyn</small>${meta.curtain}</div></div>
+${intro}<div class="curtain" aria-hidden="true"><div class="cw"><img class="cw-mark" src="/assets/orbyn-mark.svg" alt="" width="62" height="72"><img class="cw-word" src="/assets/orbyn-wordmark.svg" alt="" width="221" height="35"><small>${meta.curtain}</small></div></div>
 <div class="welcome" id="welcome" hidden><div class="wrap"><span>You came from <b data-from></b>. Their guest page and card were made by Orbyn.</span><a data-wa href="/contact">Get the same for your business</a></div></div>
 <header>
   <div class="wrap bar">
@@ -150,6 +150,7 @@ ${content.trim()}
 <a class="float-wa" data-wa href="/contact" aria-label="Message Orbyn on WhatsApp">${ICON.chat}WhatsApp</a>
 <script src="/assets/site.js?v=${V}"></script>
 <script src="/assets/space.js?v=${V}"></script>
+${page === "index" ? `<script src="/assets/intro.js?v=${V}"></script>\n` : ""}
 </body>
 </html>
 `;

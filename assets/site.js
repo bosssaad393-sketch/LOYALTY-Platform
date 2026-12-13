@@ -89,7 +89,7 @@ var INSTAGRAM = "orbyn.bh";     // Orbyn's Instagram handle, without the @
     var done = false, finish = function () { if (!done) { done = true; ready(); } };
     intro.addEventListener("click", function () { intro.classList.add("skip"); setTimeout(finish, 650); });
     intro.addEventListener("animationend", function (e) { if (e.animationName === "introOut") finish(); });
-    setTimeout(finish, 4400);
+    setTimeout(finish, 5600);
   } else setTimeout(ready, 380);
 
   // Leaving: the curtain rises over the page, then the next page opens with its own.
