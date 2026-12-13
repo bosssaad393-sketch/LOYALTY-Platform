@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "..");
-const V = "20261213g";
+const V = "20261213h";
 const part = (n) => readFileSync(join(here, "partials", n), "utf8").trim();
 
 const ICON = {

@@ -11,14 +11,14 @@
     return;
   }
   var $ = function (id) { return document.getElementById(id); };
-  var status = $("talk-status"), lines = $("talk-lines"), secs = $("talk-secs");
+  var status = $("talk-status"), lines = $("talk-lines"), secs = $("talk-secs"), liveTxt = $("talk-live-txt");
   var start = $("talk-start"), stop = $("talk-stop"), wa = $("talk-wa"), again = $("talk-again");
   var ring = box.querySelector(".talk-ring .left"), orb = box.querySelector(".talk-orb");
   var conv = null, timer = null, tick = null, t0 = 0, ended = false, spoke = false;
 
   wa.href = "https://wa.me/" + WHATSAPP + "?text=" + encodeURIComponent("Hello Orbyn, I just talked to Noorah on your website. I'd like an AI voice assistant like her for my business.");
 
-  function state(s) { box.setAttribute("data-state", s); }
+  function state(s) { box.setAttribute("data-state", s); liveTxt.textContent = s === "live" ? "Live call" : s === "connecting" ? "Connecting" : s === "done" ? "Call ended" : "Ready"; }
   function say(t) { status.textContent = t; }
   function show(el, on) { el.hidden = !on; }
   function line(role, text) {
@@ -35,7 +35,7 @@
     lines.textContent = ""; setLeft(LIMIT); spoke = false; ended = false;
     show(start, true); show(stop, false); show(wa, false); show(again, false);
     orb.style.setProperty("--lvl", "0");
-    state("idle"); say("One press, one call. She starts the moment you connect.");
+    state("idle"); say("One press, one call.");
   }
   function clear() {
     if (timer) { clearTimeout(timer); timer = null; }
