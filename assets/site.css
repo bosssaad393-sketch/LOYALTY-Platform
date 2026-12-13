@@ -1096,3 +1096,6 @@ nav.main a{white-space:nowrap}
 .t-face.back .t-status{margin-top:0}
 @media (hover:hover){.t-flip:hover{box-shadow:none}.t-flip:hover .t-face.front>img{transform:scale(1.03)}}
 @media (prefers-reduced-motion:reduce){.t-flip-in{transition:none}.t-flip.is-flipped .t-flip-in{transform:none}.t-face{transition:opacity .3s}.t-flip.is-flipped .t-face.front{opacity:0;visibility:hidden}.t-face.back{transform:none;opacity:0;visibility:hidden}.t-flip.is-flipped .t-face.back{opacity:1;visibility:visible}}
+.t-lab.four{grid-template-columns:repeat(2,minmax(0,1fr))}
+.t-face.back p a{color:var(--cyan);text-decoration:underline;text-underline-offset:3px}
+@media (max-width:900px){.t-lab.four{grid-template-columns:1fr}}
