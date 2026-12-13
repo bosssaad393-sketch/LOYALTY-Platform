@@ -943,3 +943,11 @@ header.scrolled{background:#050706!important}
 .intro-line span{filter:none!important;transform:translateY(.4em);animation-name:letterSharp}
 @keyframes letterSharp{to{opacity:1;transform:none}}
 @media (max-width:600px){.intro-line{-webkit-text-stroke:1.1px currentColor}.intro-line br ~ span{-webkit-text-stroke:1.1px var(--green)}}
+
+/* About: facts list */
+.facts{margin:0;display:grid;gap:0;border-top:1px solid var(--line)}
+.facts>div{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,9fr);gap:16px 32px;padding:16px 0;border-bottom:1px solid var(--line)}
+.facts dt{font-weight:600;font-size:12px;line-height:1.6;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.facts dd{margin:0;font-size:16px;line-height:1.6;color:var(--text)}
+.facts dd a{color:var(--cyan);text-decoration:none;border-bottom:1px solid rgba(20,241,233,.35)}
+@media (max-width:720px){.facts>div{grid-template-columns:1fr;gap:4px}}
