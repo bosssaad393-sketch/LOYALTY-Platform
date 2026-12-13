@@ -103,3 +103,12 @@ runs out, mark its dishes sold out") and give each dish its recipe (one portion 
 tomatoes). When a round is **served**, its dishes' recipes come off stock, once per round. Any staff can record a
 delivery received or waste; a shelf count needs a manager or their PIN. Every change is listed with who and when
 (`stock_moves`). Owners switch the module off in Till settings (`stock`); serving never fails because of stock.
+
+### Offline till (migration 0052)
+
+When the internet drops, the till says so and keeps working on the tablet: staff take orders and tap Served as usual;
+those steps are kept on the tablet ("Waiting to send: 2", with the table and time) and sent in order when the internet is
+back. Every round carries the tablet's own reference (`orders.client_ref`), so a round sent twice is placed once. Closing
+or paying a bill needs the internet (the money must be on the server). The staff service worker keeps the till page and
+its files, and the tab keeps its last board, so even a reload with no internet opens the till. A round refused after the
+internet comes back (a dish sold out meanwhile) is listed in red for staff to tell the guests. Lock clears the kept board.

@@ -13,6 +13,7 @@ import Reservations from "./Reservations";
 import { tableHolds, type Reservation } from "@/lib/table/reservations";
 import { hasZones, openMinutes, zonesOf } from "@/lib/table/floor";
 import ScanSheet from "./ScanSheet";
+import { canQueue, enqueue, flush, newRef, readOutbox, type Queued } from "./outbox";
 import { alertIds, filterCounts, freshIds, matchesFilter, tileFor, tillGroups, type BoardData, type BoardLine, type BoardTable, type Tile, type TillFilter } from "./tillState";
 import "./till.css";
 import TablesLock, { lockTables } from "../TablesLock";
@@ -107,10 +108,21 @@ function TillScreen({ venue, role, locked: startLocked = false }: { venue: strin
   const audio = useRef<AudioContext | null>(null);
   const seen = useRef<Set<string> | null>(null);
 
+  // The offline till (0052): rounds and "served" taps kept on this tablet while the internet is down.
+  const [outbox, setOutbox] = useState<Queued[]>([]);
+  const [refused, setRefused] = useState<Queued[]>([]);
+  const flushing = useRef(false);
+  const store = () => (typeof window === "undefined" ? null : window.localStorage);
+
   const load = useCallback(async () => {
     if (lockedRef.current) return;
     const res = await fetch("/api/staff/board").catch(() => null);
-    if (!res) { setOffline(true); return; }
+    if (!res) {
+      setOffline(true);
+      // A reload with no internet: the last board this tab saw, so staff can still see tables and take orders.
+      setData((d) => d ?? (() => { try { return JSON.parse(sessionStorage.getItem("till-board") ?? "null"); } catch { return null; } })());
+      return;
+    }
     if (res.status === 401) { window.location.assign("/staff"); return; }
     if (res.status === 423) { setLocked(true); setData(null); return; }
     if (!res.ok) { setOffline(true); return; }
@@ -118,7 +130,33 @@ function TillScreen({ venue, role, locked: startLocked = false }: { venue: strin
     if (!d) { setOffline(true); return; }
     setOffline(false);
     setData(d);
-  }, [setLocked]);
+    try { sessionStorage.setItem("till-board", JSON.stringify(d)); } catch { /* full or private mode: no copy */ }
+    // Back online: send what was kept on the tablet, in order, then show the board with it.
+    const st = store();
+    if (st && !flushing.current && readOutbox(st, venue).length) {
+      flushing.current = true;
+      const r = await flush(st, venue, async (q) => {
+        const sent = await fetch(`/api/staff/board/${q.path}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(q.body) }).catch(() => null);
+        if (!sent || sent.status >= 500 || sent.status === 423 || sent.status === 401) return "offline";
+        return sent.ok ? "sent" : "refused";
+      }).finally(() => { flushing.current = false; });
+      setOutbox(readOutbox(st, venue));
+      if (r.refused.length) setRefused((x) => [...x, ...r.refused]);
+      if (r.sent || r.refused.length) {
+        const again = await fetch("/api/staff/board").catch(() => null);
+        if (again?.ok) setData(await again.json());
+      }
+    }
+  }, [setLocked, venue]);
+
+  useEffect(() => {
+    const first = setTimeout(() => { const st = store(); if (st) setOutbox(readOutbox(st, venue)); }, 0);
+    const back = () => void load();
+    window.addEventListener("online", back);
+    // The page itself is kept by the staff worker, so a reload without internet still opens the till.
+    void navigator.serviceWorker?.register("/staff-sw.js").catch(() => {});
+    return () => { clearTimeout(first); window.removeEventListener("online", back); };
+  }, [load, venue]);
 
   useEffect(() => {
     const first = setTimeout(() => { setNow(new Date().toISOString()); void load(); }, 0);
@@ -179,10 +217,24 @@ function TillScreen({ venue, role, locked: startLocked = false }: { venue: strin
   }
   const made = useRef<string | null>(null);
   const [lastClosed, setLastClosed] = useState<{ id: string; changeFils: number } | null>(null);
-  async function send(path: string, body: unknown): Promise<boolean> {
+  async function send(path: string, rawBody: unknown): Promise<boolean> {
     setError(null);
+    // Every round carries the tablet's own reference, so a retry or the offline queue never places it twice (0052).
+    const body = path === "add" ? { clientRef: newRef(), ...(rawBody as Record<string, unknown>) } : rawBody;
     const res = await fetch(`/api/staff/board/${path}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
-    if (!res) { setError(t("No connection. Try again.")); return false; }
+    if (!res) {
+      const st = store();
+      if (st && canQueue(path, body)) {
+        const b = body as Record<string, unknown>;
+        const where = data?.tables.find((x) => x.id === b.tableId)?.label ?? data?.orders.find((o) => o.id === b.orderId)?.table ?? "";
+        const label = path === "add" ? t("Table {label}: {n} items", { label: where, n: ((b.items as { qty: number }[]) ?? []).reduce((n, i) => n + i.qty, 0) }) : t("Table {label}: served", { label: where });
+        setOutbox(enqueue(st, venue, { ref: path === "add" ? String(b.clientRef) : newRef(), path: path as Queued["path"], body: b, at: new Date().toISOString(), label }));
+        setOffline(true);
+        return true;
+      }
+      setError(path === "close" || path === "pay" ? t("Closing or paying a bill needs the internet. Try again when it is back.") : t("No connection. Try again."));
+      return false;
+    }
     const d = await res.json().catch(() => ({}));
     if (res.status === 401) { window.location.assign("/staff"); return false; }
     if (res.status === 423) { setLocked(true); setData(null); return false; }
@@ -269,11 +321,24 @@ function TillScreen({ venue, role, locked: startLocked = false }: { venue: strin
           <a className="tl-btn tl-link" href="/staff/board">{t("Table board")}</a>
           <a className="tl-btn tl-link" href="/staff">{t("Staff app")}</a>
           <LangToggle className="tl-btn tl-link" staff />
-          <button type="button" className="tl-btn tl-link" aria-label={t("Lock the tables on this screen")} onClick={() => { setLocked(true); setData(null); void lockTables(); }}>{t("Lock")}</button>
+          <button type="button" className="tl-btn tl-link" aria-label={t("Lock the tables on this screen")} onClick={() => { setLocked(true); setData(null); try { sessionStorage.removeItem("till-board"); } catch { /* nothing kept */ } void lockTables(); }}>{t("Lock")}</button>
         </div>
       </header>
 
-      {offline && <p className="tl-banner bad" role="alert">{t("No connection. This screen may be out of date.")}</p>}
+      {offline && <p className="tl-banner bad" role="alert">{t("No internet. Keep taking orders: they are kept on this tablet and sent when it is back.")}</p>}
+      {outbox.length > 0 && (
+        <div className="tl-banner ob-wait" role="status">
+          <b>{t("Waiting to send: {n}", { n: outbox.length })}</b>
+          <ul>{outbox.map((q) => <li key={q.ref}>{bahrainTime(q.at)} · {q.label}</li>)}</ul>
+        </div>
+      )}
+      {refused.length > 0 && (
+        <div className="tl-banner bad" role="alert">
+          <b>{t("Not placed after the internet came back (sold out or changed). Tell the guests:")}</b>
+          <ul>{refused.map((q) => <li key={q.ref}>{bahrainTime(q.at)} · {q.label}</li>)}</ul>
+          <button type="button" className="tl-btn" onClick={() => setRefused([])}>{t("Dismiss")}</button>
+        </div>
+      )}
       <div role="alert">{error && <p className="tl-banner bad">{error}</p>}</div>
       {lastClosed && (
         <div className="tl-banner bt-closed" role="status">

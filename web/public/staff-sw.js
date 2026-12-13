@@ -23,3 +23,23 @@ self.addEventListener("notificationclick", (event) => {
     return self.clients.openWindow(url);
   })());
 });
+
+// The offline till (2026-12-13): the till page and the app's own files are kept on the staff device, so a reload with no
+// internet still opens the till (its last board and the orders kept on the tablet come from the page itself). Only
+// these requests are touched; everything else (every API call included) goes to the network as before.
+const TILL_CACHE = "till-v1";
+self.addEventListener("fetch", (event) => {
+  const req = event.request;
+  if (req.method !== "GET") return;
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return;
+  if (url.pathname.startsWith("/_next/static/")) {
+    // Built files never change under the same name: the kept copy first.
+    event.respondWith(caches.open(TILL_CACHE).then(async (c) => (await c.match(req)) || fetch(req).then((res) => { if (res.ok) c.put(req, res.clone()); return res; })));
+    return;
+  }
+  if (req.mode === "navigate" && url.pathname === "/staff/till") {
+    // The page: the network first (always fresh when online), the kept copy only when offline.
+    event.respondWith(fetch(req).then((res) => { if (res.ok) { const copy = res.clone(); event.waitUntil(caches.open(TILL_CACHE).then((c) => c.put("/staff/till", copy))); } return res; }).catch(async () => (await caches.match("/staff/till")) || Response.error()));
+  }
+});

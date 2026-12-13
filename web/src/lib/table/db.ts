@@ -130,20 +130,27 @@ export async function cartOrderable(venueId: string, cart: Cart): Promise<boolea
 }
 
 /** Places one round on the table's tab. Prices and names come from the menu here on the server. */
-export async function placeOrder(table: { id: string; venueId: string }, cart: Cart, by: { source: "guest" } | { source: "staff"; staffId: string }): Promise<OrderOutcome> {
+export async function placeOrder(table: { id: string; venueId: string }, cart: Cart, by: { source: "guest" } | { source: "staff"; staffId: string }, clientRef?: string): Promise<OrderOutcome> {
+  // The offline till (0052): a round the tablet already sent (a retry, or its queue sent again) is placed only once.
+  if (clientRef) {
+    const seen = await orderByRef(table.venueId, clientRef);
+    if (seen) return { ok: true, orderId: seen };
+  }
   const ids = [...new Set(cart.items.map((i) => i.id))];
   const menu = must(await db().from("menu_items").select("id, name_en, name_ar, price_fils, available, active, choices").eq("venue_id", table.venueId).in("id", ids)) as MenuRow[];
   const priced = priceCart(cart, menu);
   if (!priced.ok) return priced;
 
   const tab = await ensureTab(table.id, table.venueId);
-  const order = must(await db().from("orders").insert({
-    venue_id: table.venueId,
-    tab_id: tab.id,
-    table_id: table.id,
-    source: by.source,
-    created_by: by.source === "staff" ? by.staffId : null,
-  }).select("id").single()) as { id: string };
+  const row: Record<string, unknown> = { venue_id: table.venueId, tab_id: tab.id, table_id: table.id, source: by.source, created_by: by.source === "staff" ? by.staffId : null };
+  let made = await db().from("orders").insert(clientRef ? { ...row, client_ref: clientRef } : row).select("id").single();
+  if (made.error && clientRef) {
+    // Two copies of the same round at once: the unique index let one in, the other answers with it.
+    if (made.error.code === "23505") { const seen = await orderByRef(table.venueId, clientRef); if (seen) return { ok: true, orderId: seen }; }
+    // A database without 0052: placed without the reference, as before.
+    if (missingColumn(made.error)) made = await db().from("orders").insert(row).select("id").single();
+  }
+  const order = must(made) as { id: string };
 
   const { error } = await db().from("order_items").insert(priced.lines.map((l) => ({ ...l, venue_id: table.venueId, order_id: order.id })));
   if (error) {
@@ -153,6 +160,13 @@ export async function placeOrder(table: { id: string; venueId: string }, cart: C
   }
   return { ok: true, orderId: order.id };
 }
+
+/** The round a tablet sent with this reference (0052), or null; null too on a database without 0052. */
+async function orderByRef(venueId: string, clientRef: string): Promise<string | null> {
+  const r = await db().from("orders").select("id").eq("venue_id", venueId).eq("client_ref", clientRef).maybeSingle();
+  return r.error || !r.data ? null : String((r.data as { id: string }).id);
+}
+const missingColumn = (e: { code?: string; message?: string }) => e.code === "42703" || e.code === "PGRST204" || /client_ref|schema cache/i.test(e.message ?? "");
 
 /** Coal, waiter or bill. Answers the new call's id, or null when one was already open. A second tap while the first is still open changes nothing, so the clock keeps the first time. */
 export async function addRequest(table: { id: string; venueId: string }, kind: RequestKind | typeof REWARD_KIND): Promise<string | null> {

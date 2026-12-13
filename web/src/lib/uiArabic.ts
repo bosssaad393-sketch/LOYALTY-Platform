@@ -1732,4 +1732,10 @@ export const AR: Record<string, string> = {
   "There is already an item with that name.": "يوجد صنف بهذا الاسم.",
   "Dish not found.": "الطبق غير موجود.",
   "Check the name, unit and amounts.": "تحقق من الاسم والوحدة والكميات.",
+  "Table {label}: {n} items": "طاولة {label}: {n} أصناف",
+  "Table {label}: served": "طاولة {label}: تم التقديم",
+  "Closing or paying a bill needs the internet. Try again when it is back.": "إغلاق الفاتورة أو دفعها يحتاج الإنترنت. حاول مرة أخرى عند عودته.",
+  "No internet. Keep taking orders: they are kept on this tablet and sent when it is back.": "لا يوجد إنترنت. استمر في أخذ الطلبات: تُحفظ على هذا الجهاز وتُرسل عند عودته.",
+  "Waiting to send: {n}": "بانتظار الإرسال: {n}",
+  "Not placed after the internet came back (sold out or changed). Tell the guests:": "لم تُرسل بعد عودة الإنترنت (نفدت أو تغيّرت). أخبر الضيوف:",
 };
