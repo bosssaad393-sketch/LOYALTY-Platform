@@ -14,7 +14,7 @@ const waited = (from: string, now: string) => Math.max(0, Math.floor(minutesBetw
  * numbered block on the ticket; its dishes sit under their menu section with the quantity first. A round is served
  * on its own (drinks often go out first), or the whole table at once.
  */
-export default function TableTickets({ t, now, rounds, served, menu, place, act }: {
+export default function TableTickets({ t, now, rounds, served, menu, place, sub, act }: {
   t: T;
   now: string;
   rounds: TicketRound[];
@@ -22,6 +22,8 @@ export default function TableTickets({ t, now, rounds, served, menu, place, act 
   menu: (Named & { id: string })[];
   /** The ticket's heading for a table label ("Table O-14"). */
   place: (table: string) => string;
+  /** A line under the heading, e.g. a Talabat order's number and the guest's name. */
+  sub?: (table: string) => string | null;
   act: (path: string, body: unknown) => Promise<boolean>;
 }) {
   const [busy, setBusy] = useState<string | null>(null);
@@ -49,6 +51,7 @@ export default function TableTickets({ t, now, rounds, served, menu, place, act 
               <strong className="bd-table">{place(tk.table)}</strong>
               <span className="bd-clock">{t("{n} min", { n: m })}</span>
             </div>
+            {(() => { const line = sub?.(tk.table); return line ? <p className="bd-none">{line}</p> : null; })()}
             {tk.rounds.map((r, i) => (
               <section key={r.id} className={`bd-round${i > 0 ? " later" : ""}`} aria-label={t("Round {n}", { n: r.no })}>
                 {(many || r.no > 1) && (

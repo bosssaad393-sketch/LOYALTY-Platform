@@ -2,6 +2,7 @@ import { z } from "zod";
 import { fail } from "@/lib/staffApi";
 import { withBoard } from "@/lib/boardLock";
 import { placeOrder, readBoard, venueTable } from "@/lib/table/db";
+import { openAwayTable } from "@/lib/table/awayDb";
 import { CartInput } from "@/lib/table/rules";
 import { logTable } from "@/lib/table/audit";
 
@@ -12,7 +13,8 @@ export async function POST(request: Request) {
   return withBoard(async (staff) => {
     const parsed = Input.safeParse(await request.json().catch(() => null));
     if (!parsed.success) return fail("Pick a table and at least one item.");
-    const table = await venueTable(staff.venueId, parsed.data.tableId);
+    // A table, or a pick-up / delivery-app order whose bill is still open (0046).
+    const table = (await venueTable(staff.venueId, parsed.data.tableId)) ?? (await openAwayTable(staff.venueId, parsed.data.tableId));
     if (!table) return fail("Table not found.", 404);
     const r = await placeOrder(table, { items: parsed.data.items }, { source: "staff", staffId: staff.id });
     if (!r.ok) return fail("Something in this order is sold out.", 409);
