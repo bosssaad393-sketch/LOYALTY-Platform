@@ -11,6 +11,7 @@ import { directionOf } from "@/i18n/locale";
 import { brandLanguages, brandMark, poweredBy, offersBoxTicked } from "@/lib/brand";
 import { joinFields } from "@/lib/joinFields";
 import JoinForm from "./JoinForm";
+import PoweredBy from "@/components/PoweredBy";
 
 // Live data on every request: allow this page to block instead of prerendering.
 export const instant = false;
@@ -27,7 +28,7 @@ export default async function JoinPage({ params, searchParams }: PageProps<"/joi
   if (!venue) notFound();
   const locale = await getLocale();
   const t = await getTranslations("join");
-  const foot = [t("footer", { venue: venue.name }), poweredBy()].filter(Boolean).join(" · ");
+  const foot = [t("footer", { venue: venue.name }), poweredBy(process.env, locale)].filter(Boolean).join(" · ");
 
   return (
     <NextIntlClientProvider>
@@ -54,7 +55,7 @@ export default async function JoinPage({ params, searchParams }: PageProps<"/joi
       </div>
       {invite && <p className="note jn-invited">{t("invited")}</p>}
       <JoinForm invite={invite} venue={venue.slug} venueName={venue.name} fields={joinFields(venue.join_fields)} branch={branch} markType={markType} newsTicked={offersBoxTicked()} />
-      <p className="foot">{foot}</p>
+      <p className="foot"><PoweredBy text={foot} /></p>
     </main>
     </NextIntlClientProvider>
   );

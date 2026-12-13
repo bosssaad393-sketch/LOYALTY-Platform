@@ -68,9 +68,10 @@ describe("store card layout (the default)", () => {
     expect(get(store.backFields, "togo")).toMatchObject({ label: "To your reward", value: 180 });
   });
 
-  it("keeps the header (Powered by Orbyn) and the logo file", async () => {
+  it("keeps the header (Powered by orbyn.co) and the logo file", async () => {
     const { store, files } = await pass(320);
-    expect(store.headerFields).toEqual([{ key: "by", label: "POWERED BY", value: "Orbyn" }]);
+    expect(store.headerFields).toEqual([{ key: "by", label: "POWERED BY", value: "orbyn.co" }]);
+    expect(get(store.backFields, "powered")).toMatchObject({ label: "Powered by", value: "orbyn.co", attributedValue: '<a href="https://orbyn.co">orbyn.co</a>' });
     expect(files.has("logo.png") && files.has("logo@2x.png") && files.has("logo@3x.png")).toBe(true);
   });
 

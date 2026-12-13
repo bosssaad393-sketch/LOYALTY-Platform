@@ -5,6 +5,7 @@ import VenueHeader from "@/components/VenueHeader";
 import LanguageSwitch from "@/components/LanguageSwitch";
 import { directionOf } from "@/i18n/locale";
 import { brandLanguages, brandName, brandVenue, poweredBy } from "@/lib/brand";
+import PoweredBy from "@/components/PoweredBy";
 
 // The guest's language comes from their cookie, so this page is made at request time.
 export const instant = false;
@@ -24,7 +25,7 @@ export default async function NotFound() {
           <a className="btn primary" href={`/join/${venue}`}>{t("join")}</a>
         </div>
         <p className="note" style={{ marginTop: 14 }}>{t("hasCard")}</p>
-        {poweredBy() && <p className="foot">{poweredBy()}</p>}
+        {poweredBy() && <p className="foot"><PoweredBy text={poweredBy(process.env, locale)} /></p>}
       </main>
     </NextIntlClientProvider>
   );

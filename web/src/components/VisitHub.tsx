@@ -22,6 +22,7 @@ import { voucherState } from "@/lib/vouchers";
 import { cardVouchers, listVouchers } from "@/lib/vouchersDb";
 import type { Venue } from "@/lib/supabase";
 import { lampGlow, lampLevel } from "@/lib/lamp";
+import PoweredBy from "@/components/PoweredBy";
 
 const Icon = ({ d }: { d: string }) => (
   <svg className="hub-ic" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>
@@ -228,7 +229,7 @@ export default async function VisitHub({ venue, branchSlug, tableLabel, orderHre
           {own.map((b) => (b.id === here?.id ? <b key={b.id} aria-current="true">{b.name}</b> : <a key={b.id} href={`?b=${encodeURIComponent(b.slug)}`}>{b.name}</a>))}
         </p>
       )}
-      <p className="foot">{poweredBy()}</p>
+      <p className="foot"><PoweredBy text={poweredBy(process.env, locale)} /></p>
     </main>
   );
 }
