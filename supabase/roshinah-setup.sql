@@ -1,5 +1,5 @@
 -- Al Roshinah: the whole database in one file.
--- Made by web/scripts/make-roshinah-setup.py, run from the repository root (do not edit by hand): migrations 0001 to 0046 in order, then the two seeds.
+-- Made by web/scripts/make-roshinah-setup.py, run from the repository root (do not edit by hand): migrations 0001 to 0047 in order, then the two seeds.
 -- Run ONCE on Al Roshinah's OWN new, EMPTY Supabase project (SQL editor, or as one migration). Not a second time:
 -- the earliest parts stop with "already exists" on a database that has them.
 -- Checked by web/tests/roshinahSetup.test.ts, which runs this exact file on a real Postgres engine and walks a guest
@@ -2205,6 +2205,15 @@ alter table away_orders enable row level security;
 
 alter table tabs drop constraint if exists tabs_paid_method_check;
 alter table tabs add constraint tabs_paid_method_check check (paid_method in ('cash', 'card', 'benefit', 'tap', 'mixed', 'talabat', 'keeta'));
+
+-- ===================================================================================================
+-- 0047_kitchen_marks.sql
+-- ===================================================================================================
+-- The kitchen screen (/staff/kitchen, 2026-12-12): the cook ticks each dish when it is made. A round turns "ready" for the
+-- waiters once every dish on it is ticked, so the bar and the kitchen can each finish their own part of the same round.
+-- Additive only; a database without it still runs the kitchen screen, with "Ready" per round instead of per dish.
+alter table order_items add column if not exists done_at timestamptz;
+alter table order_items add column if not exists done_by uuid references staff_users(id) on delete set null;
 
 -- ===================================================================================================
 -- roshinah.sql

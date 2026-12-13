@@ -1,0 +1,232 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import "./kitchen.css";
+import { LangToggle, UiLangProvider, useT, type T, type UiLang } from "@/lib/uiLang";
+import { cleanStation, clockText, freshRounds, kitchenView, minutesSince, waitTone, type KitchenOrder, type KitchenTicket } from "@/lib/table/kitchen";
+import TablesLock, { lockTables } from "../TablesLock";
+import { chime } from "../chime";
+
+type Section = { id: string; name: string; nameAr?: string | null };
+type KitchenData = { now: string; marks: boolean; orders: KitchenOrder[]; sections: Section[] };
+
+const POLL_MS = 4000;
+const STATION_KEY = "orbyn-kitchen-station";
+const named = (t: T, x: { name: string; nameAr?: string | null }) => (t.lang === "ar" && x.nameAr) || x.name;
+
+export default function Kitchen({ lang = "en", venue, locked = false }: { venue: string; lang?: UiLang; locked?: boolean }) {
+  return <UiLangProvider lang={lang}><KitchenScreen venue={venue} startLocked={locked} /></UiLangProvider>;
+}
+
+function KitchenScreen({ venue, startLocked }: { venue: string; startLocked: boolean }) {
+  const t = useT();
+  const [locked, setLockedState] = useState(startLocked);
+  const lockedRef = useRef(startLocked);
+  const setLocked = useCallback((on: boolean) => { lockedRef.current = on; setLockedState(on); }, []);
+  const [data, setData] = useState<KitchenData | null>(null);
+  const [now, setNow] = useState(() => new Date().toISOString());
+  const [offline, setOffline] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [saved, setSaved] = useState<unknown>(() => {
+    if (typeof window === "undefined") return [];
+    try { return JSON.parse(localStorage.getItem(STATION_KEY) ?? "[]"); } catch { return []; }
+  });
+  const [picking, setPicking] = useState(false);
+  const [sound, setSound] = useState(false);
+  const audio = useRef<AudioContext | null>(null);
+  const seen = useRef<Set<string> | null>(null);
+  // The server's clock minus this screen's, so a tablet set to the wrong time still shows true waits.
+  const skew = useRef(0);
+
+  const take = useCallback((d: KitchenData) => {
+    skew.current = Date.parse(d.now) - Date.now();
+    setData(d);
+    setNow(d.now);
+  }, []);
+
+  const load = useCallback(async () => {
+    if (lockedRef.current) return;
+    const res = await fetch("/api/staff/kitchen", { cache: "no-store" }).catch(() => null);
+    if (!res) { setOffline(true); return; }
+    if (res.status === 401) { window.location.assign("/staff"); return; }
+    if (res.status === 423) { setLocked(true); setData(null); return; }
+    setOffline(!res.ok);
+    if (res.ok) take(await res.json());
+  }, [setLocked, take]);
+
+  useEffect(() => {
+    const first = setTimeout(load, 0);
+    const poll = setInterval(() => void load(), POLL_MS);
+    const clock = setInterval(() => setNow(new Date(Date.now() + skew.current).toISOString()), 1000);
+    return () => { clearTimeout(first); clearInterval(poll); clearInterval(clock); };
+  }, [load]);
+
+  const catOrder = useMemo(() => data?.sections.map((s) => s.id) ?? [], [data]);
+  // The station this screen was set to, kept on this tablet only; sections the menu no longer has are dropped.
+  const station = useMemo(() => cleanStation(saved, catOrder), [saved, catOrder]);
+  const saveStation = (next: string[]) => {
+    setSaved(next);
+    try { localStorage.setItem(STATION_KEY, JSON.stringify(next)); } catch { /* private mode: this visit only */ }
+    seen.current = null; // a new station does not ring for what was already waiting
+  };
+
+  const view = useMemo(() => (data ? kitchenView(data.orders, catOrder, station, now) : { active: [], done: [] }), [data, catOrder, station, now]);
+
+  // A new round for this station rings: chime, a buzz, and the ticket flashes.
+  useEffect(() => {
+    if (!data) return;
+    if (!seen.current) { seen.current = new Set(view.active.map((x) => x.id)); return; }
+    const fresh = freshRounds(seen.current, view.active);
+    for (const id of fresh) seen.current.add(id);
+    if (fresh.length && audio.current) chime(audio.current, [660, 880, 1320]);
+    if (fresh.length) navigator.vibrate?.([200, 100, 200]);
+  }, [data, view.active]);
+
+  // The first touch lets the browser play sound; the screen is also asked to stay awake while it is open.
+  useEffect(() => {
+    let lock: { release: () => Promise<void> } | null = null;
+    const wake = () => {
+      const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (Ctx) {
+        const first = !audio.current;
+        audio.current ??= new Ctx();
+        void audio.current.resume().then(() => { if (first && audio.current) chime(audio.current); setSound(true); }).catch(() => {});
+      }
+      const wl = (navigator as unknown as { wakeLock?: { request: (k: "screen") => Promise<{ release: () => Promise<void> }> } }).wakeLock;
+      if (wl && !lock) void wl.request("screen").then((l) => { lock = l; }).catch(() => {});
+    };
+    window.addEventListener("click", wake);
+    window.addEventListener("keydown", wake);
+    return () => { window.removeEventListener("click", wake); window.removeEventListener("keydown", wake); void lock?.release().catch(() => {}); };
+  }, []);
+
+  async function send(body: unknown, key: string) {
+    setBusy(key); setError(null);
+    const res = await fetch("/api/staff/kitchen", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
+    setBusy(null);
+    if (!res) { setError(t("No connection. Try again.")); return; }
+    if (res.status === 401) { window.location.assign("/staff"); return; }
+    if (res.status === 423) { setLocked(true); setData(null); return; }
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) { setError(t(typeof d.error === "string" ? d.error : "Something went wrong.")); void load(); return; }
+    take(d);
+  }
+  const start = (tk: KitchenTicket) => send({ action: "start", orderId: tk.id }, tk.id);
+  const mark = (tk: KitchenTicket, lineIds: string[], done: boolean) => lineIds.length && send({ action: "mark", orderId: tk.id, lineIds, done }, tk.id);
+
+  if (locked) return <TablesLock venue={venue} onOpen={() => { setLocked(false); void load(); }} />;
+  if (!data) return <main className="kd" dir={t.dir} lang={t.lang}><p className="kd-empty" role="status">{offline ? t("No connection. Trying again…") : t("Loading…")}</p></main>;
+
+  const stationName = station.length === 0 ? t("Whole menu") : data.sections.filter((s) => station.includes(s.id)).map((s) => named(t, s)).join(" · ");
+  const left = view.active.reduce((n, x) => n + x.left, 0);
+  const catName = new Map(data.sections.map((s) => [s.id, s]));
+
+  return (
+    <main className="kd" dir={t.dir} lang={t.lang}>
+      <header className="kd-head">
+        <div className="kd-titles">
+          <p className="kd-venue">{venue}</p>
+          <h1 className="kd-title">{t("Kitchen")}</h1>
+        </div>
+        <p className="kd-count" role="status">
+          <b>{view.active.length}</b> {t("rounds")} <span aria-hidden="true">·</span> <b>{left}</b> {t("dishes to make")}
+        </p>
+        <div className="kd-tools">
+          <button type="button" className={`kd-btn kd-station${station.length ? " on" : ""}`} aria-expanded={picking} onClick={() => setPicking((p) => !p)}>
+            <span className="kd-small">{t("Station")}</span> {stationName}
+          </button>
+          <span className={`kd-btn kd-sound${sound ? " on" : ""}`} role="status">{sound ? t("Sound on") : t("Touch once for sound")}</span>
+          <a className="kd-btn" href="/staff/board">{t("Table board")}</a>
+          <LangToggle className="kd-btn" staff />
+          <button type="button" className="kd-btn" onClick={() => { if (document.fullscreenElement) void document.exitFullscreen(); else void document.documentElement.requestFullscreen?.().catch(() => {}); }}>{t("Full screen")}</button>
+          <button type="button" className="kd-btn" aria-label={t("Lock the tables on this screen")} onClick={() => { setLocked(true); setData(null); void lockTables(); }}>{t("Lock")}</button>
+        </div>
+      </header>
+
+      {picking && (
+        <div className="kd-pick" role="group" aria-label={t("Which sections does this screen make?")}>
+          <p className="kd-pickh">{t("Which sections does this screen make?")}</p>
+          <div className="kd-chips">
+            <button type="button" className={station.length === 0 ? "on" : ""} aria-pressed={station.length === 0} onClick={() => saveStation([])}>{t("Whole menu")}</button>
+            {data.sections.map((s) => {
+              const on = station.includes(s.id);
+              return <button key={s.id} type="button" className={on ? "on" : ""} aria-pressed={on} onClick={() => saveStation(on ? station.filter((x) => x !== s.id) : [...station, s.id])}>{named(t, s)}</button>;
+            })}
+          </div>
+          <button type="button" className="kd-btn kd-pickdone" onClick={() => setPicking(false)}>{t("Done")}</button>
+        </div>
+      )}
+
+      {offline && <p className="kd-alert" role="alert">{t("No connection. This screen may be out of date.")}</p>}
+      <div role="alert">{error && <p className="kd-alert">{error}</p>}</div>
+      {!data.marks && <p className="kd-hint">{t("Dish ticks switch on after the next update. Until then, Ready marks the whole round.")}</p>}
+
+      {view.active.length === 0 ? (
+        <div className="kd-calm"><p className="kd-calmh">{t("All caught up")}</p><p>{t("New rounds appear here with a chime.")}</p></div>
+      ) : (
+        <section className="kd-grid" aria-label={t("Rounds to make")}>
+          {view.active.map((tk) => {
+            const m = minutesSince(tk.at, now);
+            const tone = waitTone(m);
+            const isNew = tk.status === "new";
+            return (
+              <article key={tk.id} className={`kd-ticket ${tone}${isNew ? " new" : ""}`} aria-label={`${t("Table {label}", { label: tk.table })}, ${t("Round {n}", { n: tk.no })}`} aria-busy={busy === tk.id}>
+                <div className="kd-thead">
+                  <div>
+                    <strong className="kd-table">{tk.table}</strong>
+                    <span className="kd-round">{t("Round {n}", { n: tk.no })}{tk.source === "guest" ? ` · ${t("from the table")}` : ""}</span>
+                  </div>
+                  <div className="kd-timebox">
+                    <span className="kd-time">{clockText(tk.at, now)}</span>
+                    <span className={`kd-state ${tk.status}`}>{isNew ? t("New") : t("Preparing")}</span>
+                  </div>
+                </div>
+                <div className="kd-body">
+                  {tk.sections.map((s) => (
+                    <div key={s.cat ?? "-"} className="kd-sec">
+                      <p className="kd-sech">{s.cat && catName.get(s.cat) ? named(t, catName.get(s.cat)!) : t("Other")}</p>
+                      <ul className="kd-dishes">
+                        {s.dishes.map((d) => (
+                          <li key={d.ids.join()}>
+                            <button type="button" className={`kd-dish${d.done ? " done" : ""}`} disabled={!data.marks || busy === tk.id} aria-pressed={d.done}
+                              aria-label={`${d.qty} ${named(t, d)}${d.note ? `, ${d.note}` : ""}: ${d.done ? t("made, tap to undo") : t("tap when made")}`}
+                              onClick={() => mark(tk, d.ids, !d.done)}>
+                              <b className={`kd-qty${d.qty > 1 ? " many" : ""}`}>{d.qty}</b>
+                              <span className="kd-name">{named(t, d)}{d.note && <small className="kd-note">{d.note}</small>}</span>
+                              <span className="kd-tick" aria-hidden="true">{d.done ? "✓" : ""}</span>
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ))}
+                </div>
+                <div className="kd-foot">
+                  {isNew
+                    ? <button type="button" className="kd-go start" disabled={busy === tk.id} onClick={() => start(tk)}>{t("Start")}</button>
+                    : <button type="button" className="kd-go ready" disabled={busy === tk.id} onClick={() => mark(tk, tk.open, true)}>{t("Ready")} <span className="kd-small">{t("{n} left", { n: tk.left })}</span></button>}
+                  {isNew && <button type="button" className="kd-go quiet" disabled={busy === tk.id} onClick={() => mark(tk, tk.open, true)}>{t("Ready")}</button>}
+                </div>
+              </article>
+            );
+          })}
+        </section>
+      )}
+
+      {view.done.length > 0 && (
+        <section className="kd-done" aria-label={t("Just done")}>
+          <p className="kd-doneh">{t("Just done")}</p>
+          <ul>
+            {view.done.map((tk) => (
+              <li key={tk.id}>
+                <span><b>{t("Table {label}", { label: tk.table })}</b> · {t("Round {n}", { n: tk.no })}</span>
+                <button type="button" className="kd-undo" disabled={busy === tk.id} onClick={() => mark(tk, tk.mine, false)}>{t("Undo")}</button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </main>
+  );
+}
