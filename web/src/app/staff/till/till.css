@@ -291,3 +291,4 @@
 .op-qty { margin-block: 16px 12px; align-items: center; }
 .op-add { width: 100%; }
 .tl-topts { display: block; color: var(--muted); font-size: 13px; font-weight: 400; }
+.tl-btn.sk-warn { border-color: var(--bad); color: var(--bad); }

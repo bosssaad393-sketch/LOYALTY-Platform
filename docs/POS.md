@@ -94,3 +94,12 @@ whose options are its picks (Choice 1: the drink, Choice 2: the eggs), set by th
 cost extra. Each dish + options is its own line on the ticket ("Karak, less sugar" and "Karak, no sugar"). The server
 prices options again from its own menu and writes them into the kitchen note, so the board, kitchen screen and bill show
 them. The sample menu adds example options to four dishes for the demo only.
+
+### Stock and recipes (migration 0051)
+
+**Stock** on the till opens `/staff/stock` (it reads "Stock: 2 low" in red when items are at or under their warning
+level). Managers add what the kitchen keeps (name, unit: pieces, grams, kg, ml, litres, packs; warning level; "when it
+runs out, mark its dishes sold out") and give each dish its recipe (one portion of Shakshooka = 3 eggs + 150 g
+tomatoes). When a round is **served**, its dishes' recipes come off stock, once per round. Any staff can record a
+delivery received or waste; a shelf count needs a manager or their PIN. Every change is listed with who and when
+(`stock_moves`). Owners switch the module off in Till settings (`stock`); serving never fails because of stock.

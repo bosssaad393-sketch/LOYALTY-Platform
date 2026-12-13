@@ -41,6 +41,20 @@ const SAMPLE_CHOICES: Record<string, { en: string; ar: string | null; g?: number
 };
 const OWN_MENU: OwnMenu | null = OWN_MENUS[OWN_MENU_NAME] ?? null;
 
+/** The sample id of one of the venue's own dishes, by its English name (null when the menu has no such dish). */
+const ownItemId = (en: string): string | null => {
+  if (!OWN_MENU) return null;
+  for (const [ci, c] of OWN_MENU.categories.entries()) { const i = c.items.findIndex((it) => it.en === en); if (i >= 0) return fakeId(41_000 + ci * 100 + i); }
+  return null;
+};
+/** Sample stock and recipes for the till demo (0051). Amounts are examples only; the venue enters its own. */
+const SAMPLE_STOCK: [number, string, string, number, number | null][] = [
+  [45_001, "Eggs", "pcs", 30, 24], [45_002, "Tomatoes", "g", 4000, 1000], [45_003, "Milk", "ml", 6000, 2000], [45_004, "Karak tea leaves", "g", 180, 200], [45_005, "Halloumi", "g", 900, 500],
+];
+const SAMPLE_RECIPES: [string, number, number][] = [
+  ["Sunny Side Up", 45_001, 2], ["Shakshooka", 45_001, 3], ["Shakshooka", 45_002, 150], ["Plain Omelete", 45_001, 3], ["Cheese Omelette", 45_001, 3],
+  ["Karak Tea Cup", 45_003, 80], ["Karak Tea Cup", 45_004, 5], ["Fried Halloumi", 45_005, 120],
+];
 // Sample photos are open-licence pictures, for the sample only: public/menu-photos/CREDITS.txt
 const sampleCategories = [
   { n: 101, en: "Coffee and tea", ar: "قهوة وشاي" },
@@ -177,6 +191,9 @@ const store: Record<string, Row[]> = (globalThis as { __fakeDb?: Record<string, 
   offer_schedules: [],
   message_log: [],
   // Sample reservations for the till's diary (0050), relative to now so the demo always has today's bookings.
+  stock_items: OWN_MENU ? SAMPLE_STOCK.map(([n, name, unit, onHand, lowAt]) => ({ id: fakeId(n), venue_id: VENUE, name, unit, on_hand: onHand, low_at: lowAt, auto_sold_out: true, active: true, created_at: new Date().toISOString() })) : [],
+  recipe_lines: OWN_MENU ? SAMPLE_RECIPES.flatMap(([dish, stock, qty], i) => { const item = ownItemId(dish); return item ? [{ id: fakeId(46_000 + i), venue_id: VENUE, item_id: item, stock_id: fakeId(stock), qty }] : []; }) : [],
+  stock_moves: [],
   bookings: [
     { mins: 45, name: "Hashem Al-Sayed", phone: "+97333000101", party: 4, status: "confirmed", source: "staff", table: 13, note: "Birthday: cake at 21:00" },
     { mins: 120, name: "Maryam", phone: "+97333000102", party: 2, status: "pending", source: "guest", table: null, note: null },

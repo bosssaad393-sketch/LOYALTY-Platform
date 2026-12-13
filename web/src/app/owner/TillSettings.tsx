@@ -17,6 +17,7 @@ export const FEATURE_LABELS: [string, string][] = [
   ["split", tx("Split and part payments, cash change")],
   ["shifts", tx("Shifts, cash in/out, X and Z reports")],
   ["floor", tx("Floor plan with zones, named bills and guests")],
+  ["stock", tx("Stock and recipes: served dishes use stock, low-stock warning, auto sold out")],
   ["reservations", tx("Reservations: phone bookings, held tables, seat guests")],
 ];
 

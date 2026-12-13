@@ -1,5 +1,6 @@
 import "server-only";
 import { liveReservations } from "./reservationsDb";
+import { lowStockCount, serveStock } from "../till/stockDb";
 import { must } from "../must";
 import { randomBytes } from "node:crypto";
 import { db } from "../supabase";
@@ -300,7 +301,7 @@ export async function readBoard(venueId: string) {
     now: new Date().toISOString(),
     tables,
     away,
-    till: { shift: shift ? { id: shift.id, zNo: shift.z_no, openedAt: shift.opened_at } : null, vatRateBp: tax.rateBp, pricesIncludeVat: tax.inclusive, features: tax.features },
+    till: { shift: shift ? { id: shift.id, zNo: shift.z_no, openedAt: shift.opened_at } : null, vatRateBp: tax.rateBp, pricesIncludeVat: tax.inclusive, features: tax.features, lowStock: tax.features.stock ? await lowStockCount(venueId) : 0 },
     reservations,
     calls: calls.map((c) => ({
       id: c.id, table: label(c.table_id), kind: c.kind, at: c.created_at,
@@ -374,6 +375,8 @@ export async function actOnOrder(venueId: string, orderId: string, action: Order
   let saved = await save(patch);
   if (staffId && noStaffColumns(saved.error)) saved = await save(orderPatch(order.status, action, minutes, now)!);
   const moved = must(saved) as unknown[];
+  // A served round takes its dishes' recipes off stock (0051); best effort, never stops the serve.
+  if (moved.length && action === "serve") await serveStock(venueId, orderId, staffId ?? null);
   return moved.length ? "ok" : "changed";
 }
 

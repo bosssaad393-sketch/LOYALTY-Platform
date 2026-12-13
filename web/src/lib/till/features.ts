@@ -11,6 +11,7 @@ export const TILL_FEATURES = {
   split: { en: "Split and part payments, cash change", ar: "تقسيم الفاتورة والدفع الجزئي والباقي" },
   shifts: { en: "Shifts, cash in/out, X and Z reports", ar: "الورديات والنقد والتقارير" },
   floor: { en: "Floor plan with zones, named bills and guests", ar: "مخطط الصالة بالمناطق وأسماء الفواتير وعدد الضيوف" },
+  stock: { en: "Stock and recipes: served dishes use stock, low-stock warning, auto sold out", ar: "المخزون والوصفات: خصم الأطباق المقدمة وتنبيه نقص المخزون ونفاد تلقائي" },
   reservations: { en: "Reservations: phone bookings, held tables, seat guests", ar: "الحجوزات: حجز بالهاتف وحجز الطاولات وإجلاس الضيوف" },
 } as const;
 

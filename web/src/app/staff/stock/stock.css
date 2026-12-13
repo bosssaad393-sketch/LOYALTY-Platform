@@ -1,0 +1,25 @@
+/* Stock and recipes (0051): one row per item with its amount on hand, and the recipe editor. */
+.sk-pin { max-width: 360px; }
+.sk-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.sk-row { padding: 12px; border: 1px solid var(--line); border-radius: var(--r-sm); }
+.sk-row.low { border-color: var(--gold2); }
+.sk-row.out { border-color: var(--bad); }
+.sk-row.off { opacity: 0.55; }
+.sk-top { display: grid; grid-template-columns: 1fr auto auto; gap: 12px; align-items: center; }
+.sk-top small { display: block; color: var(--muted); }
+.sk-qty { font: 700 20px/1 var(--sans); font-variant-numeric: tabular-nums; }
+.sk-state { min-width: 44px; font-size: 13px; font-weight: 700; text-transform: uppercase; text-align: end; }
+.sk-row.low .sk-state { color: var(--gold2); }
+.sk-row.out .sk-state { color: var(--bad); }
+.sk-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-block-start: 10px; align-items: center; }
+.sk-check { display: flex; gap: 8px; align-items: center; min-height: 44px; }
+.sk-check input { width: 22px; height: 22px; }
+.sk-line { display: grid; grid-template-columns: minmax(0, 1fr) 96px 40px auto; gap: 8px; align-items: center; }
+.sk-line select, .sk-line input { min-height: 48px; padding: 0 10px; border: 1px solid var(--line); border-radius: var(--r-sm); background: transparent; color: inherit; font: inherit; font-size: 16px; }
+.sk-line select option { color: #111; }
+.sk-unit { color: var(--muted); }
+.sk-dish { width: 100%; display: flex; justify-content: space-between; gap: 12px; }
+.sk-dish small { color: var(--muted); }
+.sk-moves .sh-bill { font-size: 14px; }
+.sk-neg { color: var(--bad); }
+.sk-pos { color: var(--ok); }
