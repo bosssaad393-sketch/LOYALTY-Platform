@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "..");
-const V = "20261213b";
+const V = "20261213c";
 const part = (n) => readFileSync(join(here, "partials", n), "utf8").trim();
 
 const ICON = {
@@ -138,6 +138,8 @@ ${content.trim()}
       <div>
         <div class="logo"><img src="/assets/orbyn-mark.svg" alt="" width="29" height="34"><img class="wordmark" src="/assets/orbyn-wordmark-small.svg" alt="ORBYN" height="18"></div>
         <p class="tagline">A technology company from Bahrain. Our own software products, and websites and custom software built to order, for the cheapest prices we can give.</p>
+        <p class="foot-line">Loyalty POS · AI agents · Websites and e‑commerce · Custom software</p>
+        <p class="foot-contact">Manama, Kingdom of Bahrain<br><a data-wa href="/contact">WhatsApp +973 3395 6787</a><br><a data-ig href="/contact">Instagram @orbyn.bh</a></p>
       </div>
       <div><h4>Pages</h4><ul><li><a href="/loyalty-pos">Orbyn Loyalty POS</a></li><li><a href="/calabos">CALABOS</a></li><li><a href="/packages">Packages</a></li><li><a href="/work">Our work</a></li><li><a href="/process">How we work</a></li><li><a href="/about">About</a></li></ul></div>
       <div><h4>Packages</h4><ul><li><a href="/packages#p-loyalty">Loyalty Card</a></li><li><a href="/packages#p-tables">Table Service</a></li><li><a href="/packages#p-online">Website and Social</a></li><li><a href="/packages#p-custom">Custom Software</a></li></ul></div>
