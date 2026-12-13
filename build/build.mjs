@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "..");
-const V = "20261213d";
+const V = "20261213c";
 const part = (n) => readFileSync(join(here, "partials", n), "utf8").trim();
 
 const ICON = {
@@ -39,7 +39,7 @@ const ORG = {
   "description": "Technology company in the Kingdom of Bahrain: Orbyn Loyalty POS, the CALABOS AI agent, websites and e-commerce, and custom software in Arabic and English.",
   "alternateName": ["Orbyn Bahrain", "orbyn.co", "Orbyn Technology Company"],
   "slogan": "You dream it. We build it.",
-  "founder": { "@type": "Person", "@id": "https://orbyn.co/about#founder", "name": "Saad Dridri", "jobTitle": ["Founder, Orbyn", "Founder, Athletix", "Head of Sales, GreenEx"], "description": "Founder of Orbyn (loyalty software for F&B and hospitality) and of Athletix (coaching platform, Bahrain); Head of Sales at GreenEx.", "worksFor": { "@id": "https://orbyn.co/#org" } },
+  "founder": { "@type": "Person", "@id": "https://orbyn.co/about#founder", "name": "Saad Dridri", "jobTitle": "Founder", "worksFor": { "@id": "https://orbyn.co/#org" } },
   "address": { "@type": "PostalAddress", "addressLocality": "Manama", "addressCountry": "BH" },
   "location": { "@type": "Place", "name": "Manama, Kingdom of Bahrain", "address": { "@type": "PostalAddress", "addressLocality": "Manama", "addressCountry": "BH" } },
   "areaServed": [{ "@type": "Country", "name": "Bahrain" }, { "@type": "Country", "name": "Saudi Arabia" }, { "@type": "Country", "name": "United Arab Emirates" }],
