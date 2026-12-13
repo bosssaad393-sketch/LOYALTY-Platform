@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "..");
-const V = "20261213f";
+const V = "20261213g";
 const part = (n) => readFileSync(join(here, "partials", n), "utf8").trim();
 
 const ICON = {
@@ -26,6 +26,7 @@ const NAV = [
   ["work", "/work", "Our work"],
   ["process", "/process", "How we work"],
   ["about", "/about", "About"],
+  ["talk", "/talk", "Noorah"],
   ["contact", "/contact", "Contact"],
 ];
 
@@ -141,7 +142,7 @@ ${content.trim()}
         <p class="foot-line">Loyalty POS · AI agents · Websites and e‑commerce · Custom software</p>
         <p class="foot-contact">Manama, Kingdom of Bahrain<br><a data-wa href="/contact">WhatsApp +973 3395 6787</a><br><a data-ig href="/contact">Instagram @orbyn.bh</a></p>
       </div>
-      <div><h4>Pages</h4><ul><li><a href="/loyalty-pos">Orbyn Loyalty POS</a></li><li><a href="/calabos">CALABOS</a></li><li><a href="/packages">Packages</a></li><li><a href="/work">Our work</a></li><li><a href="/process">How we work</a></li><li><a href="/about">About</a></li></ul></div>
+      <div><h4>Pages</h4><ul><li><a href="/loyalty-pos">Orbyn Loyalty POS</a></li><li><a href="/calabos">CALABOS</a></li><li><a href="/packages">Packages</a></li><li><a href="/work">Our work</a></li><li><a href="/process">How we work</a></li><li><a href="/about">About</a></li><li><a href="/talk">Talk to Noorah</a></li></ul></div>
       <div><h4>Packages</h4><ul><li><a href="/packages#p-loyalty">Loyalty Card</a></li><li><a href="/packages#p-tables">Table Service</a></li><li><a href="/packages#p-online">Website and Social</a></li><li><a href="/packages#p-custom">Custom Software</a></li></ul></div>
       <div><h4>Talk to us</h4><ul><li><a data-wa href="/contact">WhatsApp</a></li><li><a data-ig href="/contact">Instagram</a></li><li><a href="/contact">Write us a brief</a></li></ul></div>
     </div>
@@ -151,7 +152,7 @@ ${content.trim()}
 <a class="float-wa" data-wa href="/contact" aria-label="Message Orbyn on WhatsApp">${ICON.chat}WhatsApp</a>
 <script src="/assets/site.js?v=${V}"></script>
 <script src="/assets/space.js?v=${V}"></script>
-${page === "index" ? `<script src="/assets/intro.js?v=${V}"></script>\n` : ""}
+${page === "index" ? `<script src="/assets/intro.js?v=${V}"></script>\n` : ""}${page === "talk" ? `<script src="/assets/el/elevenlabs-client.js?v=${V}"></script>\n<script src="/assets/talk.js?v=${V}"></script>\n` : ""}
 </body>
 </html>
 `;
