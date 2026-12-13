@@ -136,6 +136,12 @@ var INSTAGRAM = "orbyn.bh";     // Orbyn's Instagram handle, without the @
       });
     });
 
+    each(".t-flip", function (c) {
+      function flip() { var on = c.classList.toggle("is-flipped"); c.setAttribute("aria-pressed", on ? "true" : "false"); }
+      c.addEventListener("click", function (e) { if (e.target.closest("a")) return; flip(); });
+      c.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); flip(); } });
+    });
+
     each(".mag", function (b) {
       b.addEventListener("pointermove", function (e) {
         var r = b.getBoundingClientRect();
