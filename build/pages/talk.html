@@ -20,17 +20,21 @@
       <i class="talk-corner tl" aria-hidden="true"></i><i class="talk-corner tr" aria-hidden="true"></i><i class="talk-corner bl" aria-hidden="true"></i><i class="talk-corner br" aria-hidden="true"></i>
       <div class="talk-bar">
         <img src="/assets/orbyn-wordmark-small.svg" alt="ORBYN" height="14">
-        <span class="talk-live"><i></i><span id="talk-live-txt">Ready</span></span>
+        <span class="talk-tele" id="talk-tele">T-00:30.000</span><span class="talk-live"><i></i><span id="talk-live-txt">Ready</span></span>
       </div>
       <div class="talk-stage">
-        <div class="talk-orb" aria-hidden="true">
-          <svg class="talk-ring" viewBox="0 0 200 200"><defs><linearGradient id="talk-grad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#17F695"/><stop offset="1" stop-color="#14F1E9"/></linearGradient></defs><circle class="halo" cx="100" cy="100" r="94"/><circle class="track" cx="100" cy="100" r="94"/><circle class="left" cx="100" cy="100" r="94" pathLength="100"/><circle class="inner" cx="100" cy="100" r="80"/><circle class="inner2" cx="100" cy="100" r="66"/></svg>
-          <div class="talk-core"><i></i><i></i><i></i><i></i><i></i></div>
+        <canvas class="talk-cv" id="talk-cv" width="360" height="360" aria-hidden="true"></canvas>
+        <div class="talk-hud" aria-hidden="true">
+          <span class="hud tl">SIG <b id="hud-sig">--</b></span>
+          <span class="hud tr">LANG <b>AR / EN</b></span>
+          <span class="hud bl">MIC <b id="hud-mic">▯▯▯▯▯</b></span>
+          <span class="hud br">OUT <b id="hud-out">▯▯▯▯▯</b></span>
         </div>
       </div>
       <div class="talk-side">
         <p class="talk-status" id="talk-status" aria-live="polite">One press, one call.</p>
         <p class="talk-ar" lang="ar" dir="rtl">هلا والله، معك نورة من أوربن</p>
+        <div class="talk-meta" aria-hidden="true"><span>AGENT <b>NOORAH-01</b></span><span>LINK <b id="hud-link">IDLE</b></span><span>LIMIT <b>30S</b></span></div>
         <div class="talk-lines" id="talk-lines" aria-live="polite"></div>
       </div>
       <div class="talk-foot">
