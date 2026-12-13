@@ -37,9 +37,15 @@ const ORG = {
   "@type": "Organization", "@id": "https://orbyn.co/#org", "name": "Orbyn", "url": "https://orbyn.co/",
   "logo": "https://orbyn.co/assets/og.png",
   "description": "Technology company in the Kingdom of Bahrain: Orbyn Loyalty POS, the CALABOS AI agent, websites and e-commerce, and custom software in Arabic and English.",
-  "address": { "@type": "PostalAddress", "addressCountry": "BH" },
-  "areaServed": "BH",
+  "alternateName": ["Orbyn Bahrain", "orbyn.co", "Orbyn Technology Company"],
+  "slogan": "You dream it. We build it.",
+  "address": { "@type": "PostalAddress", "addressLocality": "Manama", "addressCountry": "BH" },
+  "location": { "@type": "Place", "name": "Manama, Kingdom of Bahrain", "address": { "@type": "PostalAddress", "addressLocality": "Manama", "addressCountry": "BH" } },
+  "areaServed": [{ "@type": "Country", "name": "Bahrain" }, { "@type": "Country", "name": "Saudi Arabia" }, { "@type": "Country", "name": "United Arab Emirates" }],
+  "telephone": "+973 3395 6787",
+  "knowsAbout": ["Loyalty programmes", "Point of sale software", "AI agents", "Web design", "E-commerce", "Custom software", "Arabic and English software"],
   "sameAs": ["https://www.instagram.com/orbyn.bh"],
+  "disambiguatingDescription": "Orbyn (orbyn.co) is an independent technology company in Manama, Bahrain. It is not connected to the Madrid fintech group or the ERP vendor that share the name.",
   "contactPoint": [{ "@type": "ContactPoint", "contactType": "sales", "url": "https://orbyn.co/contact", "availableLanguage": ["en", "ar"] }],
 };
 function stripTags(h) { return h.replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim(); }
