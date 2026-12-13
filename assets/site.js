@@ -173,7 +173,7 @@ var INSTAGRAM = "orbyn.bh";     // Orbyn's Instagram handle, without the @
   // ---------- Tabs with a sliding indicator ----------
   each("[data-tabs]", function (wrap) {
     var bar = $(".tabs", wrap), tabs = bar.querySelectorAll("button"), mark = $(".ind", bar), cur = 0;
-    function place(t) { mark.style.width = t.offsetWidth + "px"; mark.style.transform = "translateX(" + (t.offsetLeft - 5) + "px)"; }
+    function place(t) { mark.style.width = t.offsetWidth + "px"; mark.style.height = t.offsetHeight + "px"; mark.style.transform = "translate(" + (t.offsetLeft - 5) + "px," + (t.offsetTop - 5) + "px)"; }
     function pick(i, focus) {
       var dir = i < cur ? "from-left" : "";
       [].forEach.call(tabs, function (t, j) {
