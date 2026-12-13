@@ -83,14 +83,14 @@ var INSTAGRAM = "orbyn.bh";     // Orbyn's Instagram handle, without the @
 
   // ---------- Page arrival and departure ----------
   var intro = $("#intro"), introShown = intro && !root.classList.contains("seen") && !still;
-  function ready() { root.classList.add("ready"); setTimeout(function () { root.classList.add("settled"); }, 2400); }
+  function ready() { root.classList.add("ready"); setTimeout(function () { root.classList.add("settled"); }, 1800); }
   if (still) ready();
   else if (introShown) {
     var done = false, finish = function () { if (!done) { done = true; ready(); } };
     intro.addEventListener("click", function () { intro.classList.add("skip"); setTimeout(finish, 650); });
     intro.addEventListener("animationend", function (e) { if (e.animationName === "introOut") finish(); });
     setTimeout(finish, 5600);
-  } else setTimeout(ready, 380);
+  } else setTimeout(ready, 120);
 
   // Leaving: the curtain rises over the page, then the next page opens with its own.
   if (!still) doc.addEventListener("click", function (e) {
@@ -103,8 +103,18 @@ var INSTAGRAM = "orbyn.bh";     // Orbyn's Instagram handle, without the @
     e.preventDefault();
     body.classList.remove("menu-open");
     root.classList.add("leaving");
-    setTimeout(function () { location.href = url.href; }, 520);
+    setTimeout(function () { location.href = url.href; }, 300);
   });
+  // The next page is fetched the moment a link is hovered or touched, so it opens from cache.
+  var fetched = {};
+  function warm(a) {
+    var url = new URL(a.href, location.href);
+    if (url.origin !== location.origin || url.pathname === location.pathname || fetched[url.pathname]) return;
+    fetched[url.pathname] = 1;
+    var l = doc.createElement("link"); l.rel = "prefetch"; l.href = url.pathname; l.as = "document"; doc.head.appendChild(l);
+  }
+  doc.addEventListener("pointerover", function (e) { var a = e.target.closest && e.target.closest("a[href]"); if (a && !a.target) warm(a); }, { passive: true });
+  doc.addEventListener("touchstart", function (e) { var a = e.target.closest && e.target.closest("a[href]"); if (a && !a.target) warm(a); }, { passive: true });
   addEventListener("pageshow", function (e) { if (e.persisted) { root.classList.remove("leaving"); ready(); } });
 
   // ---------- Pointer: background light, card spotlight, magnetic buttons, hero tilt ----------
@@ -112,13 +122,12 @@ var INSTAGRAM = "orbyn.bh";     // Orbyn's Instagram handle, without the @
     var px = 0, py = 0, queued = false, stage = $(".stage-in");
     var frame = function () {
       queued = false;
-      root.style.setProperty("--mx", px + "px"); root.style.setProperty("--my", py + "px");
       if (stage && root.classList.contains("settled")) {
         var rx = 8 - (py / innerHeight - .5) * 8, ry = -16 + (px / innerWidth - .5) * 14;
         stage.style.setProperty("--rx", rx.toFixed(2) + "deg"); stage.style.setProperty("--ry", ry.toFixed(2) + "deg");
       }
     };
-    addEventListener("pointermove", function (e) { px = e.clientX; py = e.clientY; if (!queued) { queued = true; requestAnimationFrame(frame); } }, { passive: true });
+    if (stage) addEventListener("pointermove", function (e) { px = e.clientX; py = e.clientY; if (!queued) { queued = true; requestAnimationFrame(frame); } }, { passive: true });
 
     each(".spot", function (el) {
       el.addEventListener("pointermove", function (e) {

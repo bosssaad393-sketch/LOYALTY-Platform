@@ -1,3 +1,7 @@
+/* Fonts served from orbyn.co itself (no Google round trip). Variable files: one request per family. */
+@font-face{font-family:"Outfit";font-style:normal;font-weight:100 900;font-display:swap;src:url(/assets/fonts/outfit.woff2) format("woff2")}
+@font-face{font-family:"DM Sans";font-style:normal;font-weight:100 1000;font-display:swap;src:url(/assets/fonts/dm-sans.woff2) format("woff2")}
+@font-face{font-family:"Michroma";font-style:normal;font-weight:400;font-display:swap;src:url(/assets/fonts/michroma.woff2) format("woff2")}
 /* Orbyn site. One stylesheet for every page. Motion lives at the bottom, behind prefers-reduced-motion. */
 :root{
   --ink:#04191D; --ink2:#051E23; --deep:#06242A; --panel:#0A3138;
@@ -469,9 +473,9 @@ footer{padding:clamp(72px,9vw,120px) 0 40px;margin-top:var(--gap);border-top:1px
 
 /* ============ Motion. Everything above is the finished page; this only runs when the visitor allows motion. ============ */
 @media (prefers-reduced-motion:no-preference){
-  html.js .curtain{transform:none;animation:curtainOut .9s var(--snap) .35s forwards}
+  html.js .curtain{transform:none;animation:curtainOut .6s var(--snap) .15s forwards;will-change:transform}
   html.js .curtain .cw{animation:cwIn .5s var(--ease) forwards, cwOut .3s ease .45s forwards}
-  html.js.leaving .curtain{animation:curtainIn .55s var(--snap) forwards;transform-origin:bottom}
+  html.js.leaving .curtain{animation:curtainIn .3s var(--snap) forwards;transform-origin:bottom}
   html.js.leaving .curtain .cw{animation:none;opacity:0}
   @keyframes curtainOut{to{transform:translateY(-100%)}}
   @keyframes curtainIn{from{transform:translateY(100%)}to{transform:none}}
@@ -959,8 +963,8 @@ header.scrolled{background:#050706!important}
 .curtain .cw-word{width:clamp(150px,18vw,230px);height:auto;margin-top:4px}
 .curtain .cw small{display:block;margin:6px 0 0;font:400 11px/1 var(--display);letter-spacing:.3em;text-transform:uppercase;color:var(--muted)}
 @media (prefers-reduced-motion:no-preference){
-  html.js .curtain .cw{animation:cwIn .45s var(--ease) forwards, cwOut .3s ease .5s forwards}
-  html.js .curtain .cw-mark{transform:scale(.86);animation:cwMark .6s cubic-bezier(.2,.8,.2,1) forwards}
+  html.js .curtain .cw{animation:cwIn .3s var(--ease) forwards, cwOut .25s ease .32s forwards}
+  html.js .curtain .cw-mark{transform:scale(.86);animation:cwMark .45s cubic-bezier(.2,.8,.2,1) forwards}
   @keyframes cwMark{to{transform:none}}
 }
 
@@ -1001,3 +1005,8 @@ header.scrolled{background:#050706!important}
   .intro-line span{animation-delay:calc(2.15s + var(--c) * 34ms)}
   .intro-bar i{animation-duration:3.7s}
 }
+
+/* Speed pass (13 Dec): looping motion gets its own layer so the page is not repainted around it. */
+.t-orb-logo,.t-node{will-change:transform}
+.t-status i{will-change:transform,opacity}
+#space{will-change:transform}
