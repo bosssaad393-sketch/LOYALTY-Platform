@@ -15,7 +15,7 @@
   var tele = $("talk-tele"), hudSig = $("hud-sig"), hudMic = $("hud-mic"), hudOut = $("hud-out"), hudLink = $("hud-link");
   var start = $("talk-start"), stop = $("talk-stop"), wa = $("talk-wa"), again = $("talk-again");
   var cv = $("talk-cv"), cx = cv.getContext("2d");
-  var conv = null, timer = null, t0 = 0, ended = false, spoke = false, mode = "listening";
+  var conv = null, timer = null, armTimer = null, t0 = 0, ended = false, spoke = false, mode = "listening";
   var lvlOut = 0, lvlIn = 0, freq = null, raf = null, lastHud = 0;
 
   wa.href = "https://wa.me/" + WHATSAPP + "?text=" + encodeURIComponent("Hello Orbyn, I just talked to Noorah on your website. I'd like an AI voice assistant like her for my business.");
@@ -34,7 +34,15 @@
     lines.appendChild(p);
     while (lines.children.length > 4) lines.removeChild(lines.firstChild);
   }
-  function left() { return st() === "live" ? Math.max(0, LIMIT - (performance.now() - t0) / 1000) : st() === "done" ? 0 : LIMIT; }
+  function left() { return st() === "live" && t0 ? Math.max(0, LIMIT - (performance.now() - t0) / 1000) : st() === "done" ? 0 : LIMIT; }
+  // The thirty seconds start once Noorah has finished her introduction, not on connect.
+  function arm() {
+    if (ended || t0) return;
+    if (armTimer) { clearTimeout(armTimer); armTimer = null; }
+    t0 = performance.now();
+    timer = setTimeout(function () { finish("time"); }, LIMIT * 1000);
+    say("Your thirty seconds start now. Tell her what business you run.");
+  }
   function pad(n, w) { n = String(n); while (n.length < w) n = "0" + n; return n; }
   function meter(v) { var n = Math.round(Math.min(1, v) * 5), s = ""; for (var i = 0; i < 5; i++) s += i < n ? "▮" : "▯"; return s; }
 
@@ -119,7 +127,7 @@
     raf = requestAnimationFrame(tick);
   }
   function reset() {
-    lines.textContent = ""; spoke = false; ended = false; mode = "listening"; box.removeAttribute("data-mode");
+    lines.textContent = ""; spoke = false; ended = false; t0 = 0; mode = "listening"; box.removeAttribute("data-mode");
     show(start, true); show(stop, false); show(wa, false); show(again, false);
     state("idle"); say("One press, one call.");
   }
@@ -127,6 +135,7 @@
     if (ended) return;
     ended = true;
     if (timer) { clearTimeout(timer); timer = null; }
+    if (armTimer) { clearTimeout(armTimer); armTimer = null; }
     var c = conv; conv = null;
     if (c) { try { c.endSession(); } catch (e) {} }
     state("done");
@@ -154,9 +163,9 @@
         libsampleratePath: "/assets/el/libsamplerate.worklet.js",
         onConnect: function () {
           if (ended) return;
-          t0 = performance.now();
-          state("live"); say("Noorah is listening. Tell her what business you run.");
-          timer = setTimeout(function () { finish("time"); }, LIMIT * 1000);
+          t0 = 0;
+          state("live"); say("Noorah is introducing herself.");
+          armTimer = setTimeout(arm, 20000);
         },
         onDisconnect: function (d) {
           if (ended) return;
@@ -165,9 +174,11 @@
         },
         onModeChange: function (m) {
           if (ended) return;
+          var was = mode;
           mode = (m && m.mode) || "listening";
           box.setAttribute("data-mode", mode);
-          say(mode === "speaking" ? "Noorah is speaking." : "Noorah is listening.");
+          if (!t0 && was === "speaking" && mode === "listening") { arm(); return; }
+          if (t0) say(mode === "speaking" ? "Noorah is speaking." : "Noorah is listening.");
         },
         onMessage: function (m) {
           if (!m || ended) return;
