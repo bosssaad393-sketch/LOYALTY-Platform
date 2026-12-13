@@ -353,7 +353,7 @@ export async function readBoard(venueId: string) {
       id: c.id,
       name: c.name_en,
       nameAr: c.name_ar,
-      items: items.filter((i) => i.category_id === c.id).map((i) => ({ id: i.id, name: i.name_en, nameAr: i.name_ar, priceFils: i.price_fils, available: i.available })),
+      items: items.filter((i) => i.category_id === c.id).map((i) => ({ id: i.id, name: i.name_en, nameAr: i.name_ar, priceFils: i.price_fils, available: i.available, ...(i.choices?.length ? { choices: i.choices } : {}) })),
     })),
   };
 }

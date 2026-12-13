@@ -282,3 +282,12 @@
 .tl-tile.held { min-width: 0; overflow: hidden; }
 .rv-acts .rv-table { flex: 1 1 100%; }
 .rv-acts .tl-btn { flex: 1 1 0; width: auto; min-width: 120px; }
+
+/* ---- Dish options and combo picks in Take order (0043 at the till) ---- */
+.op-scrim { z-index: 40; }
+.op-group { margin: 12px 0 0; padding: 0; border: 0; }
+.op-group legend { margin-block-end: 8px; font-weight: 700; color: var(--muted); }
+.op-group.open legend { color: var(--gold2); }
+.op-qty { margin-block: 16px 12px; align-items: center; }
+.op-add { width: 100%; }
+.tl-topts { display: block; color: var(--muted); font-size: 13px; font-weight: 400; }

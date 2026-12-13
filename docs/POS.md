@@ -85,3 +85,12 @@ the time and the name; the table's panel has **Guests arrived: seat**, which mar
 that table. **No-show** and **Guest cancelled** close it. Everything is in the owner's activity log. Owners switch the
 module off in Rules > Till settings (`reservations`). Without 0050 the diary still lists bookings, but holding tables and
 seating answer "needs the update".
+
+### Dish options and combos at the till (0043, no new migration)
+
+Take order now asks the same options the guest page asks: a dish with options opens a small picker (each "choose one"
+question must be answered, extras are any number), with how many and the price including options. A combo is a dish
+whose options are its picks (Choice 1: the drink, Choice 2: the eggs), set by the owner in the menu editor; options can
+cost extra. Each dish + options is its own line on the ticket ("Karak, less sugar" and "Karak, no sugar"). The server
+prices options again from its own menu and writes them into the kitchen note, so the board, kitchen screen and bill show
+them. The sample menu adds example options to four dishes for the demo only.

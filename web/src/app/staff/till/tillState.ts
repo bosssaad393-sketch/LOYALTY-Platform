@@ -1,5 +1,6 @@
 import type { AwayRow } from "../away";
 import type { Reservation } from "@/lib/table/reservations";
+import type { Choice } from "@/lib/table/rules";
 
 /**
  * The till screen's view of GET /api/staff/board: every table as a tile, in floor order, with its state at a glance.
@@ -39,7 +40,8 @@ export type BoardData = {
   /** Bookings that hold a table now and guest requests still waiting (0050). Older servers leave it out. */
   reservations?: Reservation[];
 };
-export type BoardMenuItem = { id: string; name: string; nameAr?: string | null; priceFils: number; available: boolean };
+/** `choices`: the dish's options and combo picks (0043), the same the guest sees on the table page. */
+export type BoardMenuItem = { id: string; name: string; nameAr?: string | null; priceFils: number; available: boolean; choices?: Choice[] | null };
 export type BoardMenuSection = { id: string; name: string; nameAr?: string | null; items: BoardMenuItem[] };
 
 /** A label starting with "O-" is an outside table (Al Roshinah: "O-1".."O-30"). */

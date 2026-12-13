@@ -1674,4 +1674,13 @@ export const AR: Record<string, string> = {
   "Check the name, mobile, guests (1 to 30), date and time.": "تحقق من الاسم والجوال وعدد الضيوف (1 إلى 30) والتاريخ والوقت.",
   "Check the date and time.": "تحقق من التاريخ والوقت.",
   "Reserved": "محجوزة",
+  "options": "خيارات",
+  "Choice {n}: pick one": "الاختيار {n}: اختر واحدًا",
+  "Pick one": "اختر واحدًا",
+  "Extras (any)": "إضافات (اختياري)",
+  "How many": "الكمية",
+  "One less": "واحد أقل",
+  "One more": "واحد أكثر",
+  "Pick an answer to each choice": "اختر إجابة لكل اختيار",
+  "Add to the round": "أضف إلى الطلب",
 };

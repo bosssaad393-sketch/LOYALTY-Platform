@@ -26,6 +26,19 @@ const fakeId = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, 
 type OwnMenu = { categories: { en: string; ar: string | null; items: { en: string; ar: string | null; noteEn: string | null; noteAr: string | null; fils: number; photo: string | null }[] }[] };
 const OWN_MENUS: Record<string, OwnMenu> = { roshinah: roshinahMenu };
 const OWN_MENU_NAME = (process.env.SAMPLE_MENU ?? "").trim().toLowerCase();
+/**
+ * Example dish options and combo picks for the till demo (0043), on a few of the venue's own dishes. They are SAMPLE
+ * data only, never written to a real menu, and cost nothing extra: the venue sets its own options and prices.
+ */
+const SAMPLE_CHOICES: Record<string, { en: string; ar: string | null; g?: number; extra?: boolean }[]> = {
+  "Sunny Side Up": [{ en: "Runny", ar: "سائل" }, { en: "Well done", ar: "مستوي" }],
+  "Karak Tea Cup": [{ en: "Normal sugar", ar: "سكر عادي" }, { en: "Less sugar", ar: "سكر قليل" }, { en: "No sugar", ar: "بدون سكر" }],
+  "Plain Omelete": [{ en: "No onion", ar: "بدون بصل", extra: true }, { en: "Extra spicy", ar: "حار زيادة", extra: true }],
+  "Turkish Platter": [
+    { en: "Karak tea", ar: "شاي كرك", g: 0 }, { en: "Tea", ar: "شاي", g: 0 }, { en: "Rose milk", ar: "حليب ورد", g: 0 },
+    { en: "Sunny side up", ar: "بيض عيون", g: 1 }, { en: "Omelette", ar: "أومليت", g: 1 },
+  ],
+};
 const OWN_MENU: OwnMenu | null = OWN_MENUS[OWN_MENU_NAME] ?? null;
 
 // Sample photos are open-licence pictures, for the sample only: public/menu-photos/CREDITS.txt
@@ -182,7 +195,7 @@ const store: Record<string, Row[]> = (globalThis as { __fakeDb?: Record<string, 
     ? OWN_MENU.categories.map((c, i) => ({ id: fakeId(40_000 + i), venue_id: VENUE, name_en: c.en, name_ar: c.ar, sort: i, active: true }))
     : sampleCategories.map((c, i) => ({ id: fakeId(c.n), venue_id: VENUE, name_en: c.en, name_ar: c.ar, sort: i, active: true })),
   menu_items: OWN_MENU
-    ? OWN_MENU.categories.flatMap((c, ci) => c.items.map((it, i) => ({ id: fakeId(41_000 + ci * 100 + i), venue_id: VENUE, category_id: fakeId(40_000 + ci), name_en: it.en, name_ar: it.ar, note_en: it.noteEn, note_ar: it.noteAr, image_url: it.photo ? `/venues/${OWN_MENU_NAME}/menu/${it.photo}.webp` : null, price_fils: it.fils, available: true, active: true, sort: i })))
+    ? OWN_MENU.categories.flatMap((c, ci) => c.items.map((it, i) => ({ id: fakeId(41_000 + ci * 100 + i), venue_id: VENUE, category_id: fakeId(40_000 + ci), name_en: it.en, name_ar: it.ar, note_en: it.noteEn, note_ar: it.noteAr, image_url: it.photo ? `/venues/${OWN_MENU_NAME}/menu/${it.photo}.webp` : null, price_fils: it.fils, available: true, active: true, sort: i, choices: SAMPLE_CHOICES[it.en] ?? null })))
     : sampleItems.map(([n, cat, en, ar, fils, photo], i) => ({ id: fakeId(n), venue_id: VENUE, category_id: fakeId(cat), name_en: en, name_ar: ar, note_en: null, note_ar: null, image_url: `/menu-photos/${photo}.webp`, price_fils: fils, available: true, active: true, sort: i })),
   tabs: [],
   orders: [],
