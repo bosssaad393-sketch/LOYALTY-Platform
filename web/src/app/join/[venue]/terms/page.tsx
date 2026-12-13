@@ -5,6 +5,7 @@ import { customTermsFor } from "@/lib/termsDb";
 import { defaultClauses, parseTerms } from "@/lib/terms";
 import VenueHeader from "@/components/VenueHeader";
 import { footerLine } from "@/lib/brand";
+import PoweredBy from "@/components/PoweredBy";
 
 // Live data on every request: allow this page to block instead of prerendering.
 export const instant = false;
@@ -34,7 +35,7 @@ export default async function TermsPage({ params }: PageProps<"/join/[venue]/ter
         </ol>
         <a className="btn" href={`/join/${venue.slug}`}>Back</a>
       </section>
-      <p className="foot">{footerLine(n)}</p>
+      <p className="foot"><PoweredBy text={footerLine(n)} /></p>
     </main>
   );
 }

@@ -7,6 +7,7 @@ import type { PayMethod } from "@/lib/tap/rules";
 import type { MenuView } from "@/lib/table/db";
 import "./table.css";
 import { UUID_RE as UUID } from "@/lib/ids";
+import PoweredBy from "@/components/PoweredBy";
 
 type Round = { id: string; status: string; readyMinutes: number | null; acceptedAt: string | null; canCancel?: boolean; lines: { nameEn: string; nameAr: string | null; qty: number; note: string | null }[] };
 type PayState = "off" | "nothing" | "wait" | "paying" | "ready";
@@ -15,11 +16,11 @@ type Reward = { points: number; goal: number; text: string; ready: boolean };
 type Tab = { rounds: Round[]; totalFils: number; paidFils: number; balanceFils: number; pay: PayState; points?: Points; reward?: Reward | null; calls: string[] };
 /** After coming back from Tap: what the payment turned out to be. */
 type PayResult = "checking" | "captured" | "failed" | "review" | "initiated" | null;
-type Props = { token: string; label: string; venueName: string; venueSlug: string; menu: MenuView; initialTab: Tab; poweredBy: string; cardHref: string };
+type Props = { token: string; label: string; venueName: string; venueSlug: string; menu: MenuView; initialTab: Tab; poweredBy: string; orbynHref?: string; cardHref: string };
 
 const POLL_MS = 5000;
 
-export default function TableApp({ token, label, venueName, venueSlug, menu: initialMenu, initialTab, poweredBy, cardHref }: Props) {
+export default function TableApp({ token, label, venueName, venueSlug, menu: initialMenu, initialTab, poweredBy, orbynHref, cardHref }: Props) {
   const t = useTranslations("table");
   const locale = useLocale();
   const ar = locale === "ar";
@@ -393,7 +394,7 @@ export default function TableApp({ token, label, venueName, venueSlug, menu: ini
         </section>
       ))}
 
-      {poweredBy && <p className="foot">{poweredBy}</p>}
+      {poweredBy && <p className="foot"><PoweredBy text={poweredBy} href={orbynHref} /></p>}
       {allItems.some((i) => i.imageUrl?.startsWith("/menu-photos/")) && <p className="foot"><a href="/menu-photos/CREDITS.txt">{t("photoCredits")}</a></p>}
 
       {!review && !payOpen && <div role="alert">{error && <p className="tb-error">{error}</p>}</div>}

@@ -14,6 +14,7 @@ import { getVenue } from "@/lib/supabase";
 import { GUEST_CARD_COOKIE, guestCardFrom, venueCard } from "@/lib/table/points";
 import FeedbackForm from "./FeedbackForm";
 import { readLinks } from "@/lib/venueLinks";
+import PoweredBy from "@/components/PoweredBy";
 
 // Reads the guest's card cookie on every request.
 export const instant = false;
@@ -56,7 +57,7 @@ export default async function CounterPage({ params }: PageProps<"/counter/[venue
             )}
           </section>
         </GuestDoor>
-        <p className="foot">{poweredBy()}</p>
+        <p className="foot"><PoweredBy text={poweredBy(process.env, locale)} /></p>
       </main>
     </NextIntlClientProvider>
   );

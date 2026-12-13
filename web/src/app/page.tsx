@@ -8,6 +8,7 @@ import { directionOf } from "@/i18n/locale";
 import { brandLanguages, brandName, brandVenue, poweredBy } from "@/lib/brand";
 import { getVenue } from "@/lib/supabase";
 import { readLinks } from "@/lib/venueLinks";
+import PoweredBy from "@/components/PoweredBy";
 
 // The venue's rules are read live and the guest's language comes from their cookie, so this page is made per request.
 export const instant = false;
@@ -67,7 +68,7 @@ export default async function Home() {
           {links.googleReview && <a href={links.googleReview} target="_blank" rel="noopener noreferrer">{t("review")}</a>}
           {links.instagram && <a href={links.instagram} target="_blank" rel="noopener noreferrer">Instagram</a>}
         </nav>
-        {poweredBy() && <p className="foot">{poweredBy()}</p>}
+        {poweredBy() && <p className="foot"><PoweredBy text={poweredBy(process.env, locale)} /></p>}
       </main>
     </NextIntlClientProvider>
   );

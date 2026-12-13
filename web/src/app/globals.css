@@ -146,6 +146,9 @@ h1 { font: 600 34px/1.1 var(--serif); margin-top: 6px; }
 .code { font: 600 44px/1 var(--serif); letter-spacing: 6px; margin-top: 4px; }
 .actions { position: relative; z-index: 1; margin-top: 24px; display: flex; flex-direction: column; gap: 10px; }
 .foot { margin-top: 26px; font-size: var(--fs-xs); color: var(--dim); text-align: center; }
+/* "orbyn.co" in a footer line: the line's own colour, a hairline underline, the venue's gold on hover. Padding gives a thumb room to hit it. */
+.orbyn-link { color: inherit; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; text-decoration-color: color-mix(in srgb, currentColor 45%, transparent); padding: 6px 2px; unicode-bidi: isolate; }
+.orbyn-link:hover, .orbyn-link:focus-visible { color: var(--gold); text-decoration-color: currentColor; }
 
 /* concept A: obsidian and foil */
 .foil { background: linear-gradient(100deg, var(--gold-dim) 0%, var(--gold2) 28%, var(--gold) 48%, var(--gold-hi) 62%, var(--gold-mid) 80%, var(--gold-dim) 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }

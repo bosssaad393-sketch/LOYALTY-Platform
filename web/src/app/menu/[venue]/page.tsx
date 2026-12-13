@@ -10,6 +10,7 @@ import { getVenue } from "@/lib/supabase";
 import { readMenu } from "@/lib/table/db";
 import { filsText } from "@/lib/table/rules";
 import "../../t/[code]/table.css";
+import PoweredBy from "@/components/PoweredBy";
 
 // The menu, read only: for guests who open it from the home page or a link, away from a table. Ordering happens at the table.
 export const instant = false;
@@ -68,7 +69,7 @@ export default async function MenuPage({ params }: PageProps<"/menu/[venue]">) {
             </ul>
           </section>
         ))}
-        <p className="foot">{[venue.name, poweredBy()].filter(Boolean).join(" · ")}</p>
+        <p className="foot"><PoweredBy text={[venue.name, poweredBy(process.env, locale)].filter(Boolean).join(" · ")} /></p>
       </main>
     </NextIntlClientProvider>
   );
