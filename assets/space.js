@@ -18,8 +18,8 @@
     var RINGS = [{ r: 2.15, ax: 1.15, az: 0.2, sp: 0.16, ph: 0 }, { r: 2.5, ax: 1.32, az: -0.75, sp: -0.11, ph: 2.1 }, { r: 2.85, ax: 1.05, az: 0.95, sp: 0.08, ph: 4.2 }];
 
     var size = function () {
-      dpr = Math.min(win.devicePixelRatio || 1, 1.5);
       W = win.innerWidth; H = win.innerHeight;
+      dpr = W < 900 ? 1 : Math.min(win.devicePixelRatio || 1, 1.5);
       cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       var n = Math.round(Math.min(90, Math.max(28, W * H / 16000)));
@@ -69,7 +69,12 @@
       ctx.fillStyle = cg; ctx.beginPath(); ctx.arc(cx, cy, R * 0.75, 0, 6.2832); ctx.fill();
     };
 
+    var slow = 0, skip = false, last = 0;
     var frame = function (now) {
+      /* Adaptive rate: when the device cannot keep 60 fps the canvas draws every second frame instead of fighting the page for time. */
+      if (skip) { skip = false; if (running && !reduce) requestAnimationFrame(frame); return; }
+      if (last && now - last > 24) slow = Math.min(slow + 1, 30); else if (slow) slow--;
+      skip = slow > 8; last = now;
       var time = (now - t0) / 1000, sy = win.pageYOffset || 0;
       mx += (tx - mx) * 0.05; my += (ty - my) * 0.05;
       ctx.clearRect(0, 0, W, H);
@@ -114,8 +119,8 @@
     var H = win.innerHeight, r, k, i;
     if (man) {
       r = man.getBoundingClientRect(); k = (H * 0.86 - r.top) / (r.height + H * 0.36);
-      var n = Math.round(Math.max(0, Math.min(1, k)) * words.length);
-      for (i = 0; i < words.length; i++) words[i].classList.toggle("on", reduce || i < n);
+      var n = reduce ? words.length : Math.round(Math.max(0, Math.min(1, k)) * words.length);
+      if (n !== lastN) { var lo = Math.min(n, lastN < 0 ? 0 : lastN), hi = Math.max(n, lastN); for (i = lo; i < hi; i++) words[i].classList.toggle("on", i < n); lastN = n; }
     }
     for (i = 0; i < pars.length; i++) {
       r = pars[i].getBoundingClientRect();
@@ -127,7 +132,9 @@
       for (i = 0; i < steps.length; i++) steps[i].classList.toggle("lit", k >= i / steps.length + 0.02);
     }
   };
-  if (man || pars.length || line) { addEventListener("scroll", onScroll, { passive: true }); addEventListener("resize", onScroll); onScroll(); }
+  var tick = false, lastN = -1;
+  var onScrollRaf = function () { if (!tick) { tick = true; requestAnimationFrame(function () { tick = false; onScroll(); }); } };
+  if (man || pars.length || line) { addEventListener("scroll", onScrollRaf, { passive: true }); addEventListener("resize", onScroll); onScroll(); }
 
   /* product showcase tabs */
   [].forEach.call(doc.querySelectorAll("[data-show]"), function (wrap) {

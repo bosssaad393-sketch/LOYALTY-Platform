@@ -1,0 +1,32 @@
+{
+ "prerender": [
+  {
+   "where": {
+    "and": [
+     {
+      "href_matches": "/*"
+     },
+     {
+      "not": {
+       "href_matches": "/*\\?*"
+      }
+     },
+     {
+      "not": {
+       "selector_matches": "[target]"
+      }
+     }
+    ]
+   },
+   "eagerness": "moderate"
+  }
+ ],
+ "prefetch": [
+  {
+   "where": {
+    "href_matches": "/*"
+   },
+   "eagerness": "moderate"
+  }
+ ]
+}
