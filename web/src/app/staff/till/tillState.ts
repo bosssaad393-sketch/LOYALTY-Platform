@@ -1,3 +1,5 @@
+import type { AwayRow } from "../away";
+
 /**
  * The till screen's view of GET /api/staff/board: every table as a tile, in floor order, with its state at a glance.
  * Pure functions only (no fetch, no React), so tests/tillScreen.test.ts can check them.
@@ -10,9 +12,12 @@ export type BoardTab = { id: string; table: string; openedAt: string; totalFils:
 export type BoardCardPaid = { id: string; table: string; amountFils: number; method: string | null; at: string; closed: boolean };
 export type BoardServed = { id: string; table: string; at: string; lines: BoardLine[] };
 export type BoardTable = { id: string; label: string };
+export type { AwayRow };
 export type BoardData = {
   now: string;
   tables: BoardTable[];
+  /** Pick-up and delivery-app orders with an open bill (0046), each on its own hidden table. Older servers leave it out. */
+  away?: AwayRow[];
   calls: BoardCall[];
   orders: BoardOrder[];
   tabs: BoardTab[];
@@ -37,7 +42,7 @@ export function sortTables<T extends { label: string }>(tables: readonly T[]): T
   return [...tables].sort((a, b) => Number(isOutside(a.label)) - Number(isOutside(b.label)) || byLabel(a.label, b.label));
 }
 
-export type TableGroup<T> = { key: "inside" | "outside" | "all"; tables: T[] };
+export type TableGroup<T> = { key: "inside" | "outside" | "all" | "away"; tables: T[] };
 
 /**
  * Inside and Outside when the venue has "O-" tables; otherwise one group ("all") with every table, so a venue that names
@@ -100,3 +105,9 @@ export function alertIds(data: BoardData): string[] {
 
 /** The ids in `now` that were not in `seen`. */
 export const freshIds = (seen: ReadonlySet<string>, now: readonly string[]) => now.filter((id) => !seen.has(id));
+
+/** The floor's groups, then the open pick-up and delivery orders (0046) as their own group, oldest number first. */
+export function tillGroups<T extends { id: string; label: string }>(tables: readonly T[], away: readonly (T & { no: number })[] = []): TableGroup<T>[] {
+  const groups = groupTables(tables);
+  return away.length ? [...groups, { key: "away", tables: [...away].sort((a, b) => a.no - b.no) }] : groups;
+}
