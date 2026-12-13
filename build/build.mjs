@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "..");
-const V = "20261213m";
+const V = "20261213n";
 const part = (n) => readFileSync(join(here, "partials", n), "utf8").trim();
 
 const ICON = {
@@ -27,6 +27,7 @@ const NAV = [
   ["process", "/process", "How we work"],
   ["about", "/about", "About"],
   ["talk", "/talk", "Noorah"],
+  ["security", "/security", "Orbyn Security", "sheet-only"],
   ["contact", "/contact", "Contact"],
 ];
 
@@ -68,7 +69,7 @@ function ld(page, meta, content) {
 
 function layout(page, meta, content) {
   const cur = (k) => (k === page ? ' aria-current="page"' : "");
-  const navLinks = NAV.filter(([k]) => k !== "contact").map(([k, h, t]) => `<a href="${h}"${cur(k)}>${t}</a>`).join("\n      ");
+  const navLinks = NAV.filter(([k, , , f]) => k !== "contact" && f !== "sheet-only").map(([k, h, t]) => `<a href="${h}"${cur(k)}>${t}</a>`).join("\n      ");
   const sheetLinks = NAV.map(([k, h, t], i) => `<a href="${h}"${cur(k)}>${t}<small>0${i + 1}</small></a>`).join("\n    ");
   const intro = page === "index"
     ? `<div class="intro" id="intro" aria-hidden="true"><div class="intro-in"><div class="intro-logo">${part("intro-svg.html")}<div class="intro-sheen"></div><div class="intro-mirror">${part("intro-svg.html").replace(/id="h-/g, 'id="r-').replace(/url\(#h-/g, "url(#r-").replace(/class="(pc|wm|rule)"/g, 'class="$1 m"')}</div></div><div class="intro-line">${letters("You dream it.", 0)}<br>${letters("We build it.", 13)}</div><div class="intro-bar"><i></i></div></div></div>\n`
@@ -139,10 +140,10 @@ ${content.trim()}
       <div>
         <div class="logo"><img src="/assets/orbyn-mark.svg" alt="" width="29" height="34"><img class="wordmark" src="/assets/orbyn-wordmark-small.svg" alt="ORBYN" height="18"></div>
         <p class="tagline">A technology company from Bahrain. Our own software products, and websites and custom software built to order, for the cheapest prices we can give.</p>
-        <p class="foot-line">Loyalty POS · AI agents · Websites and e‑commerce · Custom software</p>
+        <p class="foot-line">Loyalty POS · AI agents · Cybersecurity · Websites and e‑commerce · Custom software</p>
         <p class="foot-contact">Manama, Kingdom of Bahrain<br><a data-wa href="/contact">WhatsApp +973 3395 6787</a><br><a data-ig href="/contact">Instagram @orbyn.bh</a></p>
       </div>
-      <div><h4>Pages</h4><ul><li><a href="/loyalty-pos">Orbyn Loyalty POS</a></li><li><a href="/calabos">CALABOS</a></li><li><a href="/packages">Packages</a></li><li><a href="/work">Our work</a></li><li><a href="/process">How we work</a></li><li><a href="/about">About</a></li><li><a href="/talk">Talk to Noorah</a></li></ul></div>
+      <div><h4>Pages</h4><ul><li><a href="/loyalty-pos">Orbyn Loyalty POS</a></li><li><a href="/calabos">CALABOS</a></li><li><a href="/security">Orbyn Security</a></li><li><a href="/packages">Packages</a></li><li><a href="/work">Our work</a></li><li><a href="/process">How we work</a></li><li><a href="/about">About</a></li><li><a href="/talk">Talk to Noorah</a></li></ul></div>
       <div><h4>Packages</h4><ul><li><a href="/packages#p-loyalty">Loyalty Card</a></li><li><a href="/packages#p-tables">Table Service</a></li><li><a href="/packages#p-online">Website and Social</a></li><li><a href="/packages#p-custom">Custom Software</a></li></ul></div>
       <div><h4>Talk to us</h4><ul><li><a data-wa href="/contact">WhatsApp</a></li><li><a data-ig href="/contact">Instagram</a></li><li><a href="/contact">Write us a brief</a></li></ul></div>
     </div>
@@ -172,6 +173,6 @@ for (const f of readdirSync(join(here, "pages")).filter((n) => n.endsWith(".html
 }
 
 const today = new Date().toISOString().slice(0, 10);
-const urls = NAV.map(([k, h]) => `  <url><loc>https://orbyn.co${h}</loc><lastmod>${today}</lastmod><changefreq>${k === "index" ? "weekly" : "monthly"}</changefreq><priority>${k === "index" ? "1.0" : (k === "loyalty-pos" || k === "calabos") ? "0.9" : "0.7"}</priority></url>`).join("\n");
+const urls = NAV.map(([k, h]) => `  <url><loc>https://orbyn.co${h}</loc><lastmod>${today}</lastmod><changefreq>${k === "index" ? "weekly" : "monthly"}</changefreq><priority>${k === "index" ? "1.0" : (k === "loyalty-pos" || k === "calabos" || k === "security") ? "0.9" : "0.7"}</priority></url>`).join("\n");
 writeFileSync(join(root, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`);
 console.log("wrote sitemap.xml");
