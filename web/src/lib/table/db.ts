@@ -1,4 +1,5 @@
 import "server-only";
+import { liveReservations } from "./reservationsDb";
 import { must } from "../must";
 import { randomBytes } from "node:crypto";
 import { db } from "../supabase";
@@ -292,12 +293,15 @@ export async function readBoard(venueId: string) {
     ? ((must(await db().from("venues").select("reward_text").eq("id", venueId).maybeSingle()) as { reward_text: string | null } | null)?.reward_text ?? "").trim()
     : "";
   const cardOfTab = new Map(tabs.map((t) => [t.id, t.card_id ?? null]));
+  // Bookings holding a table now and guest requests waiting (0050 over 0028), when the venue uses reservations.
+  const reservations = tax.features.reservations ? await liveReservations(venueId).catch(() => []) : [];
 
   return {
     now: new Date().toISOString(),
     tables,
     away,
     till: { shift: shift ? { id: shift.id, zNo: shift.z_no, openedAt: shift.opened_at } : null, vatRateBp: tax.rateBp, pricesIncludeVat: tax.inclusive, features: tax.features },
+    reservations,
     calls: calls.map((c) => ({
       id: c.id, table: label(c.table_id), kind: c.kind, at: c.created_at,
       ...(c.kind === REWARD_KIND ? { reward: rewardText, guest: names.get(cardOfTab.get(c.tab_id) ?? "") ?? null } : {}),

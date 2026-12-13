@@ -1,4 +1,5 @@
 import type { AwayRow } from "../away";
+import type { Reservation } from "@/lib/table/reservations";
 
 /**
  * The till screen's view of GET /api/staff/board: every table as a tile, in floor order, with its state at a glance.
@@ -34,7 +35,9 @@ export type BoardData = {
   /** The menu, for taking an order at the till. Sold-out dishes come with available: false. */
   menu?: BoardMenuSection[];
   /** The till's money settings and the open shift (0048). Older servers leave it out: the bill tools then stay hidden. */
-  till?: { shift: { id: string; zNo: number; openedAt: string } | null; vatRateBp: number | null; pricesIncludeVat: boolean; features: Record<"vat" | "receipts" | "discounts" | "voids" | "split" | "shifts" | "floor", boolean> };
+  till?: { shift: { id: string; zNo: number; openedAt: string } | null; vatRateBp: number | null; pricesIncludeVat: boolean; features: Record<"vat" | "receipts" | "discounts" | "voids" | "split" | "shifts" | "floor" | "reservations", boolean> };
+  /** Bookings that hold a table now and guest requests still waiting (0050). Older servers leave it out. */
+  reservations?: Reservation[];
 };
 export type BoardMenuItem = { id: string; name: string; nameAr?: string | null; priceFils: number; available: boolean };
 export type BoardMenuSection = { id: string; name: string; nameAr?: string | null; items: BoardMenuItem[] };

@@ -1,5 +1,5 @@
 -- Al Roshinah: the whole database in one file.
--- Made by web/scripts/make-roshinah-setup.py, run from the repository root (do not edit by hand): migrations 0001 to 0049 in order, then the two seeds.
+-- Made by web/scripts/make-roshinah-setup.py, run from the repository root (do not edit by hand): migrations 0001 to 0050 in order, then the two seeds.
 -- Run ONCE on Al Roshinah's OWN new, EMPTY Supabase project (SQL editor, or as one migration). Not a second time:
 -- the earliest parts stop with "already exists" on a database that has them.
 -- Checked by web/tests/roshinahSetup.test.ts, which runs this exact file on a real Postgres engine and walks a guest
@@ -2361,6 +2361,33 @@ do $$ begin
     (guest_name is null or length(guest_name) between 1 and 40)
     and (covers is null or covers between 1 and 99));
 exception when duplicate_object then null; end $$;
+
+-- ===================================================================================================
+-- 0050_till_reservations.sql
+-- ===================================================================================================
+-- 0050: reservations on the till (Al Roshinah replacing INVO, 2026-12-13).
+--
+-- The old POS had "Reserve" on a table and a reservations calendar. This builds on the booking requests of 0028
+-- instead of a second list, so a guest's request from the guest page and a phone booking staff take at the till are
+-- one diary:
+-- * bookings.source: 'guest' (asked on the guest page, as before) or 'staff' (taken at the till, confirmed at once).
+-- * bookings.table_id: the table held for it (optional). The till shows "Reserved 20:00" on that table.
+-- * bookings.seated_at and two new states: 'seated' (the guests arrived and sat) and 'no_show' (they never came).
+-- Additive only. Safe to run twice. Run after 0049, on the client's OWN database, after a backup.
+
+alter table bookings add column if not exists source text not null default 'guest';
+alter table bookings add column if not exists table_id uuid references venue_tables(id) on delete set null;
+alter table bookings add column if not exists seated_at timestamptz;
+do $$ begin
+  alter table bookings add constraint bookings_source_check check (source in ('guest', 'staff'));
+exception when duplicate_object then null; end $$;
+
+-- The states 0028 allowed, plus seated and no_show.
+alter table bookings drop constraint if exists bookings_status_check;
+alter table bookings add constraint bookings_status_check
+  check (status in ('pending', 'confirmed', 'declined', 'cancelled', 'seated', 'no_show'));
+
+create index if not exists bookings_table_idx on bookings (venue_id, table_id, at) where table_id is not null;
 
 -- ===================================================================================================
 -- roshinah.sql

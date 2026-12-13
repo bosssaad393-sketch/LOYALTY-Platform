@@ -163,7 +163,16 @@ const store: Record<string, Row[]> = (globalThis as { __fakeDb?: Record<string, 
   auto_messages: [],
   offer_schedules: [],
   message_log: [],
-  bookings: [],
+  // Sample reservations for the till's diary (0050), relative to now so the demo always has today's bookings.
+  bookings: [
+    { mins: 45, name: "Hashem Al-Sayed", phone: "+97333000101", party: 4, status: "confirmed", source: "staff", table: 13, note: "Birthday: cake at 21:00" },
+    { mins: 120, name: "Maryam", phone: "+97333000102", party: 2, status: "pending", source: "guest", table: null, note: null },
+    { mins: 200, name: "Ahmed's party", phone: "+97333000103", party: 8, status: "confirmed", source: "staff", table: null, note: "Outdoor, smoking area" },
+  ].map((b, i) => ({
+    id: fakeId(40_000 + i), venue_id: VENUE, branch_id: null, card_id: null, token: `sample-booking-token-${i}`, name: b.name, phone: b.phone, party: b.party,
+    at: new Date(Math.round((Date.now() + b.mins * 60_000) / 900_000) * 900_000).toISOString(), note: b.note, status: b.status, reply: null,
+    created_at: new Date().toISOString(), decided_at: null, decided_by: null, source: b.source, table_id: b.table ? fakeId(b.table) : null, seated_at: null,
+  })),
   trusted_devices: [],
   push_keys: [],
   push_subscriptions: [],

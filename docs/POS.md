@@ -73,3 +73,15 @@ The till screen (`/staff/till`) is itself the POS. Its money pack lives in `web/
 
 Adding a module: a key in `features.ts` (and its label in `app/owner/TillSettings.tsx`, a test checks they match), check it in its route and button. Removing one: delete the key and its files.
 Without 0048 on the database everything above is hidden or answers 409, and the till works as before.
+
+### Reservations on the till (migration 0050)
+
+The old POS had "Reserve" on a table and a reservations calendar. The till's **Reservations** button opens one day at a
+time (arrows, a date picker, Today). Staff take a phone booking (name, mobile, guests, day, time, optional table and
+note): it is confirmed at once. Guest requests from the guest page (0028) are in the same diary, with Confirm and
+Decline, and the button shows how many are waiting. A booking can hold a table; two bookings on one table less than two
+hours apart are refused. From three hours before until 45 minutes after its time, the held table shows **Reserved**,
+the time and the name; the table's panel has **Guests arrived: seat**, which marks it seated and names the open bill on
+that table. **No-show** and **Guest cancelled** close it. Everything is in the owner's activity log. Owners switch the
+module off in Rules > Till settings (`reservations`). Without 0050 the diary still lists bookings, but holding tables and
+seating answer "needs the update".
