@@ -112,3 +112,16 @@ back. Every round carries the tablet's own reference (`orders.client_ref`), so a
 or paying a bill needs the internet (the money must be on the server). The staff service worker keeps the till page and
 its files, and the tab keeps its last board, so even a reload with no internet opens the till. A round refused after the
 internet comes back (a dish sold out meanwhile) is listed in red for staff to tell the guests. Lock clears the kept board.
+
+### Kitchen and receipt printers (no migration)
+
+Kitchen tickets are an 80 mm page, `/staff/ticket/<round>` (table number large, round, time, dishes with options and
+notes, English and Arabic; `?sections=` keeps only a station's dishes). The kitchen screen has **Print new rounds** (kept
+per tablet: every new round for that station prints by itself) and **Print** on each ticket; the till has **Print kitchen
+ticket** on each round. Bills and receipts print from `/staff/receipt/<bill>` as before.
+
+Set-up on each printing tablet or PC (one time, no app to install): add the receipt or kitchen printer (network/Wi-Fi
+or USB) as the device's printer with 80 mm paper, then start Chrome or Edge for the till with `--kiosk-printing` so pages
+print straight to the default printer without the print box. Without it, the print box opens once per ticket.
+Printers that speak only raw ESC/POS over the network need a print server or the maker's driver; that is checked on
+site with the venue's own printer model.

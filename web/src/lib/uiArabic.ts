@@ -1738,4 +1738,8 @@ export const AR: Record<string, string> = {
   "No internet. Keep taking orders: they are kept on this tablet and sent when it is back.": "لا يوجد إنترنت. استمر في أخذ الطلبات: تُحفظ على هذا الجهاز وتُرسل عند عودته.",
   "Waiting to send: {n}": "بانتظار الإرسال: {n}",
   "Not placed after the internet came back (sold out or changed). Tell the guests:": "لم تُرسل بعد عودة الإنترنت (نفدت أو تغيّرت). أخبر الضيوف:",
+  "Printing new rounds": "يطبع الطلبات الجديدة",
+  "Print new rounds": "اطبع الطلبات الجديدة",
+  "Print": "طباعة",
+  "Print kitchen ticket": "اطبع تذكرة المطبخ",
 };

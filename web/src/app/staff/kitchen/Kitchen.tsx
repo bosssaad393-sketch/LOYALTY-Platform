@@ -18,6 +18,22 @@ export default function Kitchen({ lang = "en", venue, locked = false }: { venue:
   return <UiLangProvider lang={lang}><KitchenScreen venue={venue} startLocked={locked} /></UiLangProvider>;
 }
 
+const PRINT_KEY = "kitchen-autoprint";
+
+/**
+ * Prints one round's kitchen ticket (only this station's dishes) through a hidden frame, so the screen never leaves the
+ * kitchen view. On a tablet set up with Chrome's kiosk printing it goes straight to the printer; otherwise the print
+ * box opens once per ticket.
+ */
+function printTicket(orderId: string, sections: string[]) {
+  const f = document.createElement("iframe");
+  f.setAttribute("aria-hidden", "true");
+  f.style.cssText = "position:fixed;width:0;height:0;border:0;inset-inline-start:-9999px";
+  f.src = `/staff/ticket/${orderId}?print=1${sections.length ? `&sections=${sections.join(",")}` : ""}`;
+  document.body.appendChild(f);
+  setTimeout(() => f.remove(), 60_000);
+}
+
 function KitchenScreen({ venue, startLocked }: { venue: string; startLocked: boolean }) {
   const t = useT();
   const [locked, setLockedState] = useState(startLocked);
@@ -33,6 +49,11 @@ function KitchenScreen({ venue, startLocked }: { venue: string; startLocked: boo
     try { return JSON.parse(localStorage.getItem(STATION_KEY) ?? "[]"); } catch { return []; }
   });
   const [picking, setPicking] = useState(false);
+  // Kitchen printer (2026-12-13): print each new round for this station on the printer this tablet prints to.
+  const [autoPrint, setAutoPrint] = useState<boolean>(() => {
+    if (typeof window === "undefined") return false;
+    try { return localStorage.getItem(PRINT_KEY) === "1"; } catch { return false; }
+  });
   const [sound, setSound] = useState(false);
   const audio = useRef<AudioContext | null>(null);
   const seen = useRef<Set<string> | null>(null);
@@ -81,7 +102,8 @@ function KitchenScreen({ venue, startLocked }: { venue: string; startLocked: boo
     for (const id of fresh) seen.current.add(id);
     if (fresh.length && audio.current) chime(audio.current, [660, 880, 1320]);
     if (fresh.length) navigator.vibrate?.([200, 100, 200]);
-  }, [data, view.active]);
+    if (autoPrint) for (const id of fresh) printTicket(id, station);
+  }, [data, view.active, autoPrint, station]);
 
   // The first touch lets the browser play sound; the screen is also asked to stay awake while it is open.
   useEffect(() => {
@@ -135,6 +157,9 @@ function KitchenScreen({ venue, startLocked }: { venue: string; startLocked: boo
         <div className="kd-tools">
           <button type="button" className={`kd-btn kd-station${station.length ? " on" : ""}`} aria-expanded={picking} onClick={() => setPicking((p) => !p)}>
             <span className="kd-small">{t("Station")}</span> {stationName}
+          </button>
+          <button type="button" className={`kd-btn${autoPrint ? " on" : ""}`} aria-pressed={autoPrint} onClick={() => { const on = !autoPrint; setAutoPrint(on); try { localStorage.setItem(PRINT_KEY, on ? "1" : "0"); } catch { /* this visit only */ } }}>
+            {autoPrint ? t("Printing new rounds") : t("Print new rounds")}
           </button>
           <span className={`kd-btn kd-sound${sound ? " on" : ""}`} role="status">{sound ? t("Sound on") : t("Touch once for sound")}</span>
           <a className="kd-btn" href="/staff/board">{t("Table board")}</a>
@@ -207,6 +232,7 @@ function KitchenScreen({ venue, startLocked }: { venue: string; startLocked: boo
                     ? <button type="button" className="kd-go start" disabled={busy === tk.id} onClick={() => start(tk)}>{t("Start")}</button>
                     : <button type="button" className="kd-go ready" disabled={busy === tk.id} onClick={() => mark(tk, tk.open, true)}>{t("Ready")} <span className="kd-small">{t("{n} left", { n: tk.left })}</span></button>}
                   {isNew && <button type="button" className="kd-go quiet" disabled={busy === tk.id} onClick={() => mark(tk, tk.open, true)}>{t("Ready")}</button>}
+                  <button type="button" className="kd-go quiet" onClick={() => printTicket(tk.id, station)}>{t("Print")}</button>
                 </div>
               </article>
             );

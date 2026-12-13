@@ -531,6 +531,7 @@ function TablePanel({ label, tile, data, now, act, onClose, targets, onMoved, on
               </div>
               <Lines lines={o.lines} />
               <button type="button" className="tl-btn tl-do tl-serve" onClick={() => act("order", { orderId: o.id, action: "serve" })}>{t("Served")}</button>
+              {data.till?.features.receipts !== false && <a className="tl-quiet" href={`/staff/ticket/${o.id}?print=1`} target="_blank" rel="noopener">{t("Print kitchen ticket")}</a>}
               {o.status !== "ready" && cancelling !== o.id && <button type="button" className="tl-quiet" onClick={() => { setCancelling(o.id); setReason(""); }}>{t("Cancel this round")}</button>}
               {cancelling === o.id && (
                 <form className="tl-why" onSubmit={(e) => { e.preventDefault(); void cancelRound(o.id); }}>
