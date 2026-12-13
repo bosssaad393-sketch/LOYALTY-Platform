@@ -7,8 +7,11 @@ import { tx } from "@/lib/uiArabic";
 import { LangToggle, UiLangProvider, useT, type T, type UiLang } from "@/lib/uiLang";
 import OrderSheet from "./OrderSheet";
 import BillTools from "./BillTools";
+import FloorPlan from "./FloorPlan";
+import TabName from "./TabName";
+import { hasZones, openMinutes, zonesOf } from "@/lib/table/floor";
 import ScanSheet from "./ScanSheet";
-import { alertIds, filterCounts, freshIds, matchesFilter, tileFor, tillGroups, type BoardData, type BoardLine, type Tile, type TillFilter } from "./tillState";
+import { alertIds, filterCounts, freshIds, matchesFilter, tileFor, tillGroups, type BoardData, type BoardLine, type BoardTable, type Tile, type TillFilter } from "./tillState";
 import "./till.css";
 import TablesLock, { lockTables } from "../TablesLock";
 import MoveForm, { type MoveTarget } from "../MoveForm";
@@ -60,6 +63,11 @@ function Sure({ label, again, className, disabled, onSure }: { label: string; ag
       {armed ? again : label}
     </button>
   );
+}
+
+/** "1 h 20" or "45 min", as the old POS showed how long each table has been sitting. */
+function openText(t: T, m: number): string {
+  return m < 60 ? t("{n} min", { n: m }) : t("{h} h {m}", { h: Math.floor(m / 60), m: String(m % 60).padStart(2, "0") });
 }
 
 /** The state of a tile in words, so it never rests on colour alone. */
@@ -185,10 +193,24 @@ function TillScreen({ venue, role, locked: startLocked = false }: { venue: strin
     return true;
   }
 
+  // The floor plan (0049): zones like the old POS (Lounge, Outdoor, Room, VIP), a plan view, and arranging it.
+  const floorOn = !!data?.till?.features.floor;
+  const zoned = floorOn && !!data && hasZones(data.tables);
+  const zones = useMemo(() => (data ? zonesOf(data.tables) : []), [data]);
+  const [zone, setZone] = useState<string | null>(null);
+  const [view, setView] = useState<"grid" | "plan">("grid");
+  const [arranging, setArranging] = useState(false);
+  const inZone = useCallback((tb: { zone?: string | null }) => !zone || (tb.zone ?? "").toLowerCase() === zone.toLowerCase(), [zone]);
   const groups = useMemo(() => {
     if (!data) return [];
-    return tillGroups(data.tables, data.away ?? []).map((g) => ({ key: g.key, tiles: g.tables.map((tb) => tileFor(tb, data)) }));
-  }, [data]);
+    if (zoned) {
+      const byZone = [...zones, ""].map((z) => ({ key: z, tables: data.tables.filter((tb) => (tb.zone?.trim() ?? "") .toLowerCase() === z.toLowerCase()) }))
+        .filter((g) => g.tables.length && (!zone || g.key.toLowerCase() === zone.toLowerCase()));
+      const away = tillGroups<BoardTable & { no: number }>([], data.away ?? []);
+      return [...byZone.map((g) => ({ key: g.key || "other", label: g.key || null, tiles: g.tables.map((tb) => tileFor(tb, data)) })), ...away.map((g) => ({ key: g.key, label: null, tiles: g.tables.map((tb) => tileFor(tb, data)) }))];
+    }
+    return tillGroups(data.tables, data.away ?? []).map((g) => ({ key: g.key, label: null as string | null, tiles: g.tables.map((tb) => tileFor(tb, data)) }));
+  }, [data, zoned, zones, zone]);
   const tiles = useMemo(() => groups.flatMap((g) => g.tiles), [groups]);
   const counts = filterCounts(tiles);
   const closeScan = useCallback(() => setScan(false), []);
@@ -201,6 +223,17 @@ function TillScreen({ venue, role, locked: startLocked = false }: { venue: strin
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [selected, scan, closePanel]);
+
+  const isManager = role === "manager" || role === "owner";
+  const tileButton = (x: Tile, extra = "", onArrangePick?: () => void, arrangePicked = false) => (
+    <button key={x.id} type="button" className={`tl-tile ${x.state}${selected === x.id ? " picked" : ""}${arrangePicked ? " moving" : ""} ${extra}`} aria-pressed={onArrangePick ? arrangePicked : selected === x.id}
+      onClick={() => (onArrangePick ? onArrangePick() : setSelected(selected === x.id ? null : x.id))}>
+      <span className="tl-tname">{data && awayOf(data.away, x.label) ? placeName(t, x.label, data.away) : x.label}</span>
+      {x.calls.length > 0 && <span className="tl-mark">{t(MARK[x.calls[0]] ?? tx("Call"))}{x.calls.length > 1 ? ` +${x.calls.length - 1}` : ""}</span>}
+      <span className="tl-tstate">{x.name ? x.name : stateWord(x, t)}</span>
+      <span className="tl-ttotal">{x.totalFils !== null ? money(x.totalFils) : " "}{x.openedAt && now ? ` · ${openText(t, openMinutes(x.openedAt, now))}` : ""}{x.covers ? ` · ${t("{n} guests", { n: x.covers })}` : ""}</span>
+    </button>
+  );
 
   const pickedTable = data ? [...data.tables, ...(data.away ?? [])].find((x) => x.id === selected) ?? null : null;
   const picked = pickedTable ? tiles.find((x) => x.id === pickedTable.id) ?? null : null;
@@ -250,21 +283,47 @@ function TillScreen({ venue, role, locked: startLocked = false }: { venue: strin
             {data.tables.length > 0 && filter !== "all" && counts[filter] === 0 && (
               <p className="tl-none">{filter === "attention" ? t("Nothing needs attention right now.") : t("No open bills.")}</p>
             )}
+            {floorOn && (
+              <div className="tl-filters fp-bar" role="group" aria-label={t("Floor")}>
+                {zoned && (
+                  <>
+                    <button type="button" className={!zone ? "on" : ""} aria-pressed={!zone} onClick={() => setZone(null)}>{t("All zones")}</button>
+                    {zones.map((z) => <button key={z} type="button" className={zone === z ? "on" : ""} aria-pressed={zone === z} onClick={() => setZone(z)}>{z}</button>)}
+                  </>
+                )}
+                <span className="fp-gap" />
+                <button type="button" className={view === "grid" ? "on" : ""} aria-pressed={view === "grid"} onClick={() => { setView("grid"); setArranging(false); }}>{t("List")}</button>
+                <button type="button" className={view === "plan" ? "on" : ""} aria-pressed={view === "plan"} onClick={() => setView("plan")}>{t("Floor plan")}</button>
+                {view === "plan" && <button type="button" className={arranging ? "on" : ""} aria-pressed={arranging} onClick={() => { if (!arranging && zoned && !zone) setZone(zones[0] ?? null); setArranging(!arranging); }}>{arranging ? t("Done arranging") : t("Arrange")}</button>}
+              </div>
+            )}
+            {floorOn && view === "plan" ? (
+              // Each zone is its own room with its own plan; "All zones" shows them one under the other.
+              (zoned && !zone ? [...zones, ""] : [zone ?? ""]).map((z) => {
+                const here = zoned && !zone ? data.tables.filter((tb) => (tb.zone?.trim() ?? "").toLowerCase() === z.toLowerCase()) : data.tables.filter(inZone);
+                if (!here.length) return null;
+                return (
+                  <section key={z || "all"} className="fp-zone" aria-label={z || t("Tables")}>
+                    {zoned && !zone && <h2 className="tl-gh">{z || t("Other tables")}</h2>}
+                    <FloorPlan tables={here} zones={zones} arranging={arranging} act={act} isManager={isManager}
+                      renderTile={(tb, extra, onArrangePick, arrangePicked) => {
+                        const x = tiles.find((y) => y.id === tb.id) ?? tileFor(tb, data);
+                        return tileButton(x, `${extra}${!arranging && !matchesFilter(x, filter) ? " dim" : ""}`, onArrangePick, arrangePicked);
+                      }} />
+                  </section>
+                );
+              })
+            ) : null}
             {groups.map((g) => {
+              if (floorOn && view === "plan" && g.key !== "away") return null;
               const shown = g.tiles.filter((x) => matchesFilter(x, filter));
               if (!shown.length) return null;
+              const heading = g.label ?? (g.key === "other" ? t("Other tables") : GROUP[g.key as keyof typeof GROUP] ? t(GROUP[g.key as keyof typeof GROUP]) : null);
               return (
                 <div key={g.key} className="tl-group">
-                  {(groups.length > 1 || g.key !== "all") && <h2 className="tl-gh">{t(GROUP[g.key])}</h2>}
+                  {heading && (groups.length > 1 || g.key !== "all") && <h2 className="tl-gh">{heading}</h2>}
                   <div className="tl-tiles">
-                    {shown.map((x) => (
-                      <button key={x.id} type="button" className={`tl-tile ${x.state}${selected === x.id ? " picked" : ""}`} aria-pressed={selected === x.id} onClick={() => setSelected(selected === x.id ? null : x.id)}>
-                        <span className="tl-tname">{awayOf(data.away, x.label) ? placeName(t, x.label, data.away) : x.label}</span>
-                        {x.calls.length > 0 && <span className="tl-mark">{t(MARK[x.calls[0]] ?? tx("Call"))}{x.calls.length > 1 ? ` +${x.calls.length - 1}` : ""}</span>}
-                        <span className="tl-tstate">{stateWord(x, t)}</span>
-                        <span className="tl-ttotal">{x.totalFils !== null ? money(x.totalFils) : " "}</span>
-                      </button>
-                    ))}
+                    {shown.map((x) => tileButton(x))}
                   </div>
                 </div>
               );
@@ -276,7 +335,7 @@ function TillScreen({ venue, role, locked: startLocked = false }: { venue: strin
               <div className="tl-panelscrim" aria-hidden="true" onClick={closePanel} />
               <TablePanel key={pickedTable.id} label={pickedTable.label} tile={picked} data={data} now={now} act={act} onClose={closePanel}
                 targets={tiles.filter((x) => x.id !== pickedTable.id && !awayOf(data.away, x.label)).map((x) => ({ id: x.id, label: x.label, busy: x.state !== "free" || x.calls.length > 0 }))}
-                onMoved={(toId) => setSelected(toId)} onTake={() => setTaking(pickedTable.id)} isManager={role === "manager" || role === "owner"} />
+                onMoved={(toId) => setSelected(toId)} onTake={() => setTaking(pickedTable.id)} isManager={isManager} />
             </>
           )}
           {!picked && <aside className="tl-hint"><p>{t("Tap a table to see its rounds and bill.")}</p></aside>}
@@ -423,6 +482,7 @@ function TablePanel({ label, tile, data, now, act, onClose, targets, onMoved, on
                 {tab.lines!.map((l) => <li key={`${l.name}|${l.priceFils}`}><span>{l.qty}× {dish(t, l)}</span><span>{money(l.priceFils * l.qty)}</span></li>)}
               </ul>
             )}
+            {data.till?.features.floor && <TabName tab={tab} act={act} />}
             {data.till && <BillTools tab={tab} till={data.till} act={act} isManager={isManager} payDisabled={!tab.canClose} />}
             {tab.paidFils > 0 && <p className="tl-sub">{(tab.onlineFils ?? tab.paidFils) === tab.paidFils ? t("Paid by card {paid} · Left {left}", { paid: money(tab.paidFils), left: money(tab.balanceFils) }) : t("Paid {paid} · Left {left}", { paid: money(tab.paidFils), left: money(tab.balanceFils) })}</p>}
             <p className="tl-sub">{t("Open {n} min", { n: waited(tab.openedAt, now) })}{tab.paying ? ` · ${t("The guest has the card payment page open")}` : ""}</p>

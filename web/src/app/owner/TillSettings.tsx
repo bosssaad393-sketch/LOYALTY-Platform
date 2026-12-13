@@ -16,6 +16,7 @@ export const FEATURE_LABELS: [string, string][] = [
   ["voids", tx("Void a dish (manager PIN)")],
   ["split", tx("Split and part payments, cash change")],
   ["shifts", tx("Shifts, cash in/out, X and Z reports")],
+  ["floor", tx("Floor plan with zones, named bills and guests")],
 ];
 
 /** The till: VAT, what the receipt says, and which till tools are on. Owner only to change. */

@@ -231,3 +231,22 @@
 .bt-pin input { width: 6.5em; min-height: 40px; padding: 0 8px; border: 1px solid var(--line); border-radius: var(--r-sm); background: transparent; color: inherit; font: inherit; }
 .bt-closed { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; border-color: var(--ok); }
 .bt-closed span { flex: 1; color: var(--ok); }
+
+/* ---- floor plan (FloorPlan.tsx, 0049) */
+.fp-bar { align-items: center; }
+.fp-gap { flex: 1; }
+.fp { display: grid; gap: 12px; }
+.fp-grid { display: grid; gap: 8px; padding-block-end: 16px; }
+.fp-spot { display: grid; min-width: 0; }
+.fp-spot .tl-tile { min-height: 0; min-width: 0; height: 100%; overflow: hidden; }
+.fp-spot .tl-ttotal, .fp-spot .tl-tstate { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fp-zone { margin-block: 4px 0; }
+.fp-round { border-radius: 999px !important; text-align: center; justify-items: center; }
+.fp-long { }
+.fp-cell { border: 1px dashed var(--line); border-radius: var(--r-sm); background: transparent; cursor: pointer; }
+.fp-cell:disabled { cursor: default; opacity: 0.35; }
+.fp-cell:not(:disabled):hover { border-color: var(--text); }
+.tl-tile.moving { outline: 3px solid var(--ok); outline-offset: 2px; }
+.tl-tile.dim { opacity: 0.35; }
+.fp-edit { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; align-items: end; }
+.tn-show { justify-self: start; text-align: start; }

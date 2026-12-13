@@ -68,6 +68,7 @@ The till screen (`/staff/till`) is itself the POS. Its money pack lives in `web/
 - **receipts**: "Print bill" (pre-bill) and "Print receipt" after closing, 80 mm, English and Arabic, running receipt numbers per venue. "Settled bills" on the shift page reprints.
 - **discounts / voids**: a percent or amount, or a dish taken off, always with a reason and a manager's or owner's PIN; logged; undo while the bill is open.
 - **split**: take part of a bill by cash, card or BenefitPay; even splits; cash given and change.
+- **floor** (0049): zones (Lounge, Outdoor, Room, VIP), a floor plan a manager arranges on the till itself (tap a table, tap a spot; zone, seats, shape), and bills named with the guest's name and number of guests, with how long the table has been sitting.
 - **shifts** (`/staff/shift`): open with the float, cash in and out, X report, close with the counted cash (Z report, over/short; needs a manager).
 
 Adding a module: a key in `features.ts` (and its label in `app/owner/TillSettings.tsx`, a test checks they match), check it in its route and button. Removing one: delete the key and its files.

@@ -10,6 +10,7 @@ export const TILL_FEATURES = {
   voids: { en: "Void a dish (manager PIN)", ar: "إلغاء صنف (رمز المدير)" },
   split: { en: "Split and part payments, cash change", ar: "تقسيم الفاتورة والدفع الجزئي والباقي" },
   shifts: { en: "Shifts, cash in/out, X and Z reports", ar: "الورديات والنقد والتقارير" },
+  floor: { en: "Floor plan with zones, named bills and guests", ar: "مخطط الصالة بالمناطق وأسماء الفواتير وعدد الضيوف" },
 } as const;
 
 export type TillFeature = keyof typeof TILL_FEATURES;

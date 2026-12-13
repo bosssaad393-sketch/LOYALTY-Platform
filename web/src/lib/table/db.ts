@@ -4,7 +4,7 @@ import { randomBytes } from "node:crypto";
 import { db } from "../supabase";
 import { tapOnFor } from "../tap/client";
 import { payingNow, recentCardPayments, tabMoney } from "../tap/payments";
-import { adjustmentsOf, openShiftOf, recordTillPayment, stampReceipt, tillPaymentsOf, venueTax } from "../till/store";
+import { adjustmentsOf, missing, openShiftOf, recordTillPayment, stampReceipt, tillPaymentsOf, venueTax } from "../till/store";
 import { payState } from "../tap/rules";
 import { redeemByGuest } from "../ledgerDb";
 import { cardNames, linkCard, pointsFor, rewardFor, venueRate } from "./points";
@@ -233,10 +233,32 @@ export async function tableView(table: TableRef, phoneCard: string | null = null
 
 // ---- staff board --------------------------------------------------------------------------------------------------
 
+type BoardTableRow = { id: string; label: string; zone?: string | null; seats?: number | null; shape?: "square" | "round" | "long" | null; x?: number | null; y?: number | null };
+
+/** The venue's active tables with their zone, seats, shape and plan cell (0049); just id and label on an older database. */
+async function floorTables(venueId: string): Promise<BoardTableRow[]> {
+  const full = await db().from("venue_tables").select("id, label, zone, seats, shape, pos_x, pos_y").eq("venue_id", venueId).eq("active", true).order("label");
+  if (!full.error) {
+    return (full.data as { id: string; label: string; zone: string | null; seats: number | null; shape: BoardTableRow["shape"]; pos_x: number | null; pos_y: number | null }[])
+      .map((t) => ({ id: t.id, label: t.label, zone: t.zone ?? null, seats: t.seats ?? null, shape: t.shape ?? null, x: t.pos_x ?? null, y: t.pos_y ?? null }));
+  }
+  if (!missing(full.error)) throw new Error(full.error.message);
+  return must(await db().from("venue_tables").select("id, label").eq("venue_id", venueId).eq("active", true).order("label")) as BoardTableRow[];
+}
+
+/** Open tabs, with the bill's name and guests (0049) when the database has them. */
+async function openTabsWithNames(venueId: string): Promise<(TabRow & { guest_name?: string | null; covers?: number | null })[]> {
+  const full = await db().from("tabs").select("id, table_id, opened_at, card_id, guest_name, covers").eq("venue_id", venueId).eq("status", "open").order("opened_at");
+  if (!full.error) return full.data as (TabRow & { guest_name: string | null; covers: number | null })[];
+  if (!missing(full.error)) throw new Error(full.error.message);
+  return must(await db().from("tabs").select("id, table_id, opened_at, card_id").eq("venue_id", venueId).eq("status", "open").order("opened_at")) as TabRow[];
+}
+
 export async function readBoard(venueId: string) {
-  const tables = must(await db().from("venue_tables").select("id, label").eq("venue_id", venueId).eq("active", true).order("label")) as { id: string; label: string }[];
+  // The floor plan columns (0049) and the bill's name and guests come along when the database has them.
+  const tables = await floorTables(venueId);
   const labelOf = new Map(tables.map((t) => [t.id, t.label]));
-  const tabs = must(await db().from("tabs").select("id, table_id, opened_at, card_id").eq("venue_id", venueId).eq("status", "open").order("opened_at")) as TabRow[];
+  const tabs = await openTabsWithNames(venueId);
   // Pick-up and delivery-app orders (0046) sit on hidden tables, which the floor list leaves out: their names come from here.
   const hiddenIds = [...new Set(tabs.map((t) => t.table_id).filter((id) => !labelOf.has(id)))];
   const hidden = hiddenIds.length ? (must(await db().from("venue_tables").select("id, label").eq("venue_id", venueId).in("id", hiddenIds)) as { id: string; label: string }[]) : [];
@@ -306,6 +328,8 @@ export async function readBoard(venueId: string) {
         id: t.id,
         table: label(t.table_id),
         openedAt: t.opened_at,
+        name: t.guest_name ?? null,
+        covers: t.covers ?? null,
         totalFils: m?.totalFils ?? liveTotal(own, lines.filter((l) => own.some((o) => o.id === l.order_id))),
         bill: m?.bill ?? null,
         paidFils: m?.paidFils ?? 0,
@@ -500,4 +524,35 @@ export async function serviceReport(venueId: string, sinceIso: string) {
     staff: staffTable(live, requests, new Map(team.map((s) => [s.id, s.name]))),
     sales: salesReport(lines, cancelled),
   };
+}
+
+// ---- floor plan (0049) ----------------------------------------------------------------------------------------------
+
+/** Moves a table on the plan or changes its zone, seats or shape. Only keys given are changed. */
+export async function setTableFloor(venueId: string, tableId: string, f: { zone?: string | null; seats?: number | null; shape?: string | null; x?: number | null; y?: number | null }): Promise<"ok" | "not_found" | "not_ready"> {
+  const patch: Record<string, unknown> = {};
+  if (f.zone !== undefined) patch.zone = f.zone;
+  if (f.seats !== undefined) patch.seats = f.seats;
+  if (f.shape !== undefined) patch.shape = f.shape;
+  if (f.x !== undefined) patch.pos_x = f.x;
+  if (f.y !== undefined) patch.pos_y = f.y;
+  const r = await db().from("venue_tables").update(patch).eq("id", tableId).eq("venue_id", venueId).eq("active", true).select("id");
+  if (r.error) {
+    if (missing(r.error)) return "not_ready";
+    throw new Error(r.error.message);
+  }
+  return (r.data as unknown[]).length ? "ok" : "not_found";
+}
+
+/** Names an open bill and says how many guests sit at it. */
+export async function setTabName(venueId: string, tabId: string, f: { name?: string | null; covers?: number | null }): Promise<"ok" | "not_found" | "not_ready"> {
+  const patch: Record<string, unknown> = {};
+  if (f.name !== undefined) patch.guest_name = f.name;
+  if (f.covers !== undefined) patch.covers = f.covers;
+  const r = await db().from("tabs").update(patch).eq("id", tabId).eq("venue_id", venueId).eq("status", "open").select("id");
+  if (r.error) {
+    if (missing(r.error)) return "not_ready";
+    throw new Error(r.error.message);
+  }
+  return (r.data as unknown[]).length ? "ok" : "not_found";
 }

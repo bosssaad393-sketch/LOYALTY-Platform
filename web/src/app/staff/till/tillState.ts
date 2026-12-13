@@ -8,7 +8,7 @@ import type { AwayRow } from "../away";
 export type BoardLine = { name: string; nameAr?: string | null; qty: number; note: string | null; pos?: string; posGroup?: string | null };
 export type BoardOrder = { id: string; table: string; status: "new" | "accepted" | "ready"; source: string; at: string; acceptedAt: string | null; readyMinutes: number | null; lines: BoardLine[] };
 export type BoardCall = { id: string; table: string; kind: string; at: string; reward?: string; guest?: string | null };
-export type BoardTab = { id: string; table: string; openedAt: string; totalFils: number; paidFils: number; balanceFils: number; paying: boolean; pointsTo: string | null; canClose: boolean; lines?: { name: string; nameAr?: string | null; qty: number; priceFils: number }[];
+export type BoardTab = { id: string; table: string; openedAt: string; name?: string | null; covers?: number | null; totalFils: number; paidFils: number; balanceFils: number; paying: boolean; pointsTo: string | null; canClose: boolean; lines?: { name: string; nameAr?: string | null; qty: number; priceFils: number }[];
   /** The bill after voids, discounts and VAT (0048); older servers leave these out. */
   bill?: { subtotalFils: number; voidFils: number; discountFils: number; vatFils: number; totalFils: number; netFils: number; rateBp: number | null; inclusive: boolean } | null;
   onlineFils?: number;
@@ -16,7 +16,8 @@ export type BoardTab = { id: string; table: string; openedAt: string; totalFils:
   adjustments?: { id: string; kind: "discount" | "void"; amountFils: number | null; percentBp: number | null; itemName: string | null; qty: number | null; reason: string }[] };
 export type BoardCardPaid = { id: string; table: string; amountFils: number; method: string | null; at: string; closed: boolean };
 export type BoardServed = { id: string; table: string; at: string; lines: BoardLine[] };
-export type BoardTable = { id: string; label: string };
+/** zone, seats, shape and plan cell come from 0049; older servers leave them out. */
+export type BoardTable = { id: string; label: string; zone?: string | null; seats?: number | null; shape?: "square" | "round" | "long" | null; x?: number | null; y?: number | null };
 export type { AwayRow };
 export type BoardData = {
   now: string;
@@ -33,7 +34,7 @@ export type BoardData = {
   /** The menu, for taking an order at the till. Sold-out dishes come with available: false. */
   menu?: BoardMenuSection[];
   /** The till's money settings and the open shift (0048). Older servers leave it out: the bill tools then stay hidden. */
-  till?: { shift: { id: string; zNo: number; openedAt: string } | null; vatRateBp: number | null; pricesIncludeVat: boolean; features: Record<"vat" | "receipts" | "discounts" | "voids" | "split" | "shifts", boolean> };
+  till?: { shift: { id: string; zNo: number; openedAt: string } | null; vatRateBp: number | null; pricesIncludeVat: boolean; features: Record<"vat" | "receipts" | "discounts" | "voids" | "split" | "shifts" | "floor", boolean> };
 };
 export type BoardMenuItem = { id: string; name: string; nameAr?: string | null; priceFils: number; available: boolean };
 export type BoardMenuSection = { id: string; name: string; nameAr?: string | null; items: BoardMenuItem[] };
@@ -81,6 +82,10 @@ export type Tile = {
   totalFils: number | null;
   /** Something staff should do now: a round to serve or a call. */
   attention: boolean;
+  /** The open bill's name, guests and when it opened (0049), for the tile. */
+  name?: string | null;
+  covers?: number | null;
+  openedAt?: string | null;
 };
 
 export function tileFor(table: BoardTable, data: Pick<BoardData, "orders" | "calls" | "tabs">): Tile {
@@ -88,7 +93,7 @@ export function tileFor(table: BoardTable, data: Pick<BoardData, "orders" | "cal
   const calls = data.calls.filter((c) => c.table === table.label).map((c) => c.kind);
   const tab = data.tabs.find((t) => t.table === table.label);
   const state: TileState = newRounds > 0 ? "new" : tab ? "open" : "free";
-  return { id: table.id, label: table.label, state, newRounds, calls, totalFils: tab ? tab.totalFils : null, attention: newRounds > 0 || calls.length > 0 };
+  return { id: table.id, label: table.label, state, newRounds, calls, totalFils: tab ? tab.totalFils : null, attention: newRounds > 0 || calls.length > 0, name: tab?.name ?? null, covers: tab?.covers ?? null, openedAt: tab?.openedAt ?? null };
 }
 
 export type TillFilter = "all" | "attention" | "open";
