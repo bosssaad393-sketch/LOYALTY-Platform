@@ -242,6 +242,11 @@ class Query implements PromiseLike<Result> {
     this.filters.push((r) => (r[column] ?? null) === value);
     return this;
   }
+  /** Only `.not(column, "is", null)` (rows where the column has a value), the one shape the app uses. */
+  not(column: string, op: "is", value: null) {
+    this.filters.push((r) => (r[column] ?? null) !== value);
+    return this;
+  }
   in(column: string, values: unknown[]) {
     this.filters.push((r) => values.includes(r[column]));
     return this;

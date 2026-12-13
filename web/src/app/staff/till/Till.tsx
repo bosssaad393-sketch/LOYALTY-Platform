@@ -6,6 +6,7 @@ import { minutesBetween } from "@/lib/table/rules";
 import { tx } from "@/lib/uiArabic";
 import { LangToggle, UiLangProvider, useT, type T, type UiLang } from "@/lib/uiLang";
 import OrderSheet from "./OrderSheet";
+import BillTools from "./BillTools";
 import ScanSheet from "./ScanSheet";
 import { alertIds, filterCounts, freshIds, matchesFilter, tileFor, tillGroups, type BoardData, type BoardLine, type Tile, type TillFilter } from "./tillState";
 import "./till.css";
@@ -165,6 +166,7 @@ function TillScreen({ venue, role, locked: startLocked = false }: { venue: strin
     return ok ? made.current : null;
   }
   const made = useRef<string | null>(null);
+  const [lastClosed, setLastClosed] = useState<{ id: string; changeFils: number } | null>(null);
   async function send(path: string, body: unknown): Promise<boolean> {
     setError(null);
     const res = await fetch(`/api/staff/board/${path}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
@@ -175,6 +177,9 @@ function TillScreen({ venue, role, locked: startLocked = false }: { venue: strin
     if (!res.ok) { setError(t(typeof d.error === "string" ? d.error : "Something went wrong.")); void load(); return false; }
     if (!d || !Array.isArray(d.tables)) { void load(); return true; }
     if (typeof d.madeId === "string") made.current = d.madeId;
+    // A bill just closed: offer its receipt (printing needs a tap, so the browser lets the print window open).
+    const closedId = path === "close" ? (body as { tabId?: string }).tabId : typeof d.closed === "string" ? d.closed : null;
+    if (closedId) setLastClosed({ id: closedId, changeFils: typeof d.changeFils === "number" ? d.changeFils : 0 });
     setData(d);
     setNow(new Date().toISOString());
     return true;
@@ -213,6 +218,7 @@ function TillScreen({ venue, role, locked: startLocked = false }: { venue: strin
           <button type="button" className="tl-btn tl-ordernew" onClick={() => setTaking(selected)}>{t("Take order")}</button>
           <button type="button" className="tl-btn tl-scanbtn" onClick={() => setScan(true)}>{t("Scan card")}</button>
           <span className={`tl-btn tl-alerts${sound ? " on" : ""}`} role="status">{sound ? t("Alerts on") : t("Touch the screen once for sound")}</span>
+          {data?.till?.features.shifts && <a className="tl-btn tl-link" href="/staff/shift">{data.till.shift ? t("Shift Z{n}", { n: data.till.shift.zNo }) : t("Open shift")}</a>}
           <a className="tl-btn tl-link" href="/staff/board">{t("Table board")}</a>
           <a className="tl-btn tl-link" href="/staff">{t("Staff app")}</a>
           <LangToggle className="tl-btn tl-link" staff />
@@ -222,6 +228,13 @@ function TillScreen({ venue, role, locked: startLocked = false }: { venue: strin
 
       {offline && <p className="tl-banner bad" role="alert">{t("No connection. This screen may be out of date.")}</p>}
       <div role="alert">{error && <p className="tl-banner bad">{error}</p>}</div>
+      {lastClosed && (
+        <div className="tl-banner bt-closed" role="status">
+          <span>{lastClosed.changeFils > 0 ? t("Bill closed. Give change {money}.", { money: money(lastClosed.changeFils) }) : t("Bill closed.")}</span>
+          {data?.till?.features.receipts !== false && <a className="tl-btn tl-do" href={`/staff/receipt/${lastClosed.id}?print=1`} target="_blank" rel="noopener" onClick={() => setLastClosed(null)}>{t("Print receipt")}</a>}
+          <button type="button" className="tl-btn" onClick={() => setLastClosed(null)}>{t("Dismiss")}</button>
+        </div>
+      )}
 
       {!data || !now ? <p className="tl-loading" role="status">{offline ? t("No connection. Trying again…") : t("Loading…")}</p> : (
         <div className={`tl-body${picked ? " has-panel" : ""}`}>
@@ -263,7 +276,7 @@ function TillScreen({ venue, role, locked: startLocked = false }: { venue: strin
               <div className="tl-panelscrim" aria-hidden="true" onClick={closePanel} />
               <TablePanel key={pickedTable.id} label={pickedTable.label} tile={picked} data={data} now={now} act={act} onClose={closePanel}
                 targets={tiles.filter((x) => x.id !== pickedTable.id && !awayOf(data.away, x.label)).map((x) => ({ id: x.id, label: x.label, busy: x.state !== "free" || x.calls.length > 0 }))}
-                onMoved={(toId) => setSelected(toId)} onTake={() => setTaking(pickedTable.id)} />
+                onMoved={(toId) => setSelected(toId)} onTake={() => setTaking(pickedTable.id)} isManager={role === "manager" || role === "owner"} />
             </>
           )}
           {!picked && <aside className="tl-hint"><p>{t("Tap a table to see its rounds and bill.")}</p></aside>}
@@ -294,7 +307,7 @@ function Lines({ lines }: { lines: BoardLine[] }) {
 /** Why a round is cancelled: the usual reasons as one tap, or the cashier's own words. The owner reads it in the activity log. */
 const CANCEL_REASONS = [tx("Guest changed their mind"), tx("Sold out"), tx("Entered by mistake"), tx("Guest left")];
 
-function TablePanel({ label, tile, data, now, act, onClose, targets, onMoved, onTake }: { label: string; tile: Tile; data: BoardData; now: string; act: (path: string, body: unknown) => Promise<boolean>; onClose: () => void; /** The other tables, to move this bill to. `busy` = it has its own bill: moving there joins the two. */ targets: MoveTarget[]; onMoved: (toTableId: string) => void; /** Opens Take order for this table. */ onTake: () => void }) {
+function TablePanel({ label, tile, data, now, act, onClose, targets, onMoved, onTake, isManager }: { isManager: boolean; label: string; tile: Tile; data: BoardData; now: string; act: (path: string, body: unknown) => Promise<boolean>; onClose: () => void; /** The other tables, to move this bill to. `busy` = it has its own bill: moving there joins the two. */ targets: MoveTarget[]; onMoved: (toTableId: string) => void; /** Opens Take order for this table. */ onTake: () => void }) {
   const t = useT();
   // Cancelling asks for a reason first (Saad, 2026-12-01). `cancelling` is the round being cancelled.
   const [cancelling, setCancelling] = useState<string | null>(null);
@@ -410,7 +423,8 @@ function TablePanel({ label, tile, data, now, act, onClose, targets, onMoved, on
                 {tab.lines!.map((l) => <li key={`${l.name}|${l.priceFils}`}><span>{l.qty}× {dish(t, l)}</span><span>{money(l.priceFils * l.qty)}</span></li>)}
               </ul>
             )}
-            {tab.paidFils > 0 && <p className="tl-sub">{t("Paid by card {paid} · Left {left}", { paid: money(tab.paidFils), left: money(tab.balanceFils) })}</p>}
+            {data.till && <BillTools tab={tab} till={data.till} act={act} isManager={isManager} payDisabled={!tab.canClose} />}
+            {tab.paidFils > 0 && <p className="tl-sub">{(tab.onlineFils ?? tab.paidFils) === tab.paidFils ? t("Paid by card {paid} · Left {left}", { paid: money(tab.paidFils), left: money(tab.balanceFils) }) : t("Paid {paid} · Left {left}", { paid: money(tab.paidFils), left: money(tab.balanceFils) })}</p>}
             <p className="tl-sub">{t("Open {n} min", { n: waited(tab.openedAt, now) })}{tab.paying ? ` · ${t("The guest has the card payment page open")}` : ""}</p>
             {!away && <p className="tl-sub">{tab.pointsTo ? t("Points go to {name}'s card when paid.", { name: tab.pointsTo }) : t("No guest card on this tab.")}</p>}
             {/* The cashier says how it was paid (Saad, 2026-12-01). Tap twice: closing a bill cannot be undone here. */}

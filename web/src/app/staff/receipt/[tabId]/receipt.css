@@ -1,0 +1,29 @@
+/* An 80 mm receipt: black on white, one column, printer fonts. The same page reads well on a tablet before printing. */
+@page { size: 80mm auto; margin: 3mm; }
+/* The site's own background and centring are switched off on this page: paper is white and reads left to right. */
+html:has(.rc), body:has(.rc) { background: #fff !important; background-image: none !important; }
+body:has(.rc)::before, body:has(.rc)::after { display: none !important; }
+.rc, .rc * { text-align: start; }
+.rc { box-sizing: content-box; border-radius: 0; box-shadow: none; width: 74mm; margin: 0 auto; padding: 4mm 0; font: 12px/1.35 ui-monospace, "SF Mono", Menlo, Consolas, monospace; color: #000; background: #fff; }
+.rc .rc-head *, .rc .rc-foot * { text-align: center; }
+.rc h1 { font-size: 16px; text-align: center; margin: 0 0 2px; }
+.rc h2 { font-size: 11px; text-align: center; margin: 6px 0; padding: 3px 0; border-block: 1px dashed #000; }
+.rc-head p { text-align: center; margin: 0; }
+.rc-pre { white-space: pre-line; }
+.rc dl { display: grid; grid-template-columns: 1fr auto; gap: 1px 8px; margin: 6px 0; }
+.rc dt, .rc dd { margin: 0; }
+.rc dd, .rc .rc-lines .m { text-align: end; }
+.rc dd { font-variant-numeric: tabular-nums; }
+.rc-lines { width: 100%; border-collapse: collapse; margin: 6px 0; border-top: 1px dashed #000; }
+.rc-lines td { vertical-align: top; padding: 2px 0; }
+.rc-lines .q { width: 2.6em; }
+.rc-lines .m { text-align: end; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.rc-lines .ar { display: block; direction: rtl; text-align: start; }
+.rc-lines .adj td { font-style: italic; }
+.rc-sum { border-top: 1px dashed #000; padding-top: 4px; }
+.rc-sum .tot { font-weight: 700; font-size: 14px; border-top: 1px solid #000; padding-top: 2px; }
+.rc-pay { border-top: 1px dashed #000; padding-top: 4px; }
+.rc-foot { text-align: center; margin-top: 8px; border-top: 1px dashed #000; padding-top: 6px; }
+.rc-noprint { display: flex; gap: 8px; justify-content: center; margin-top: 16px; }
+.rc-noprint button { font: inherit; font-size: 15px; padding: 10px 18px; border: 1px solid #000; background: #fff; border-radius: 8px; }
+@media print { .rc-noprint { display: none; } .rc { padding: 0; } }

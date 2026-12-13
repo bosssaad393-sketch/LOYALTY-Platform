@@ -4,6 +4,7 @@ import { randomBytes } from "node:crypto";
 import { db } from "../supabase";
 import { tapOnFor } from "../tap/client";
 import { payingNow, recentCardPayments, tabMoney } from "../tap/payments";
+import { adjustmentsOf, openShiftOf, recordTillPayment, stampReceipt, tillPaymentsOf, venueTax } from "../till/store";
 import { payState } from "../tap/rules";
 import { redeemByGuest } from "../ledgerDb";
 import { cardNames, linkCard, pointsFor, rewardFor, venueRate } from "./points";
@@ -253,6 +254,8 @@ export async function readBoard(venueId: string) {
   // Each dish's menu section, so the board can group a round under Drinks, Grills and so on.
   const catOf = new Map(items.map((i) => [i.id, i.category_id]));
   const money = new Map(await Promise.all(tabIds.map(async (id) => [id, { ...(await tabMoney(venueId, id)), paying: await payingNow(venueId, id) }] as const)));
+  // The till's own payments, voids and discounts (0048), and the cashier's shift; empty on a database without them.
+  const [tillPaid, adjustments, shift, tax] = await Promise.all([tillPaymentsOf(venueId, tabIds), adjustmentsOf(venueId, tabIds), openShiftOf(venueId), venueTax(venueId)]);
   // Tables that paid by card in the last 10 minutes, so staff can clear them.
   const recent = await recentCardPayments(venueId, new Date(Date.now() - 10 * 60_000).toISOString());
   const recentTabs = recent.length ? (must(await db().from("tabs").select("id, table_id, status").eq("venue_id", venueId).in("id", [...new Set(recent.map((p) => p.tab_id))])) as { id: string; table_id: string; status: string }[]) : [];
@@ -272,6 +275,7 @@ export async function readBoard(venueId: string) {
     now: new Date().toISOString(),
     tables,
     away,
+    till: { shift: shift ? { id: shift.id, zNo: shift.z_no, openedAt: shift.opened_at } : null, vatRateBp: tax.rateBp, pricesIncludeVat: tax.inclusive, features: tax.features },
     calls: calls.map((c) => ({
       id: c.id, table: label(c.table_id), kind: c.kind, at: c.created_at,
       ...(c.kind === REWARD_KIND ? { reward: rewardText, guest: names.get(cardOfTab.get(c.tab_id) ?? "") ?? null } : {}),
@@ -302,8 +306,12 @@ export async function readBoard(venueId: string) {
         id: t.id,
         table: label(t.table_id),
         openedAt: t.opened_at,
-        totalFils: liveTotal(own, lines.filter((l) => own.some((o) => o.id === l.order_id))),
+        totalFils: m?.totalFils ?? liveTotal(own, lines.filter((l) => own.some((o) => o.id === l.order_id))),
+        bill: m?.bill ?? null,
         paidFils: m?.paidFils ?? 0,
+        onlineFils: m?.onlineFils ?? 0,
+        tillPaid: tillPaid.filter((p) => p.tabId === t.id).map((p) => ({ id: p.id, method: p.method, amountFils: p.amountFils, tenderedFils: p.tenderedFils, at: p.at })),
+        adjustments: adjustments.filter((a) => a.tabId === t.id && !a.removed).map((a) => ({ id: a.id, kind: a.kind, amountFils: a.amountFils, percentBp: a.percentBp, itemName: a.itemName, qty: a.qty, reason: a.reason })),
         balanceFils: m?.balanceFils ?? 0,
         paying: m?.paying ?? false,
         pointsTo: t.card_id ? names.get(t.card_id) ?? null : null,
@@ -372,7 +380,7 @@ export type TillMethod = (typeof TILL_METHODS)[number];
  * Marks the rest of a tab paid at the till and closes it, with any calls still open on it. `method` is what the
  * cashier chose (cash when not said). A tab already part-paid online through the guest's phone is "mixed".
  */
-export async function closeTabCash(venueId: string, tabId: string, staffId: string, method: TillMethod = "cash"): Promise<"ok" | "not_found" | "unfinished" | "wrong_method"> {
+export async function closeTabCash(venueId: string, tabId: string, staffId: string, method: TillMethod = "cash", tenderedFils?: number | null): Promise<"ok" | "not_found" | "unfinished" | "wrong_method"> {
   const tab = must(await db().from("tabs").select("id").eq("id", tabId).eq("venue_id", venueId).eq("status", "open").maybeSingle());
   if (!tab) return "not_found";
   // A Talabat or Keeta order is paid through the app, and only such an order may be closed that way (0046).
@@ -381,9 +389,15 @@ export async function closeTabCash(venueId: string, tabId: string, staffId: stri
   if (!tabCanClose(orders)) return "unfinished";
   const now = new Date().toISOString();
   must(await db().from("table_requests").update({ handled_at: now, handled_by: staffId }).eq("tab_id", tabId).eq("venue_id", venueId).is("handled_at", null).select("id"));
-  const { paidFils } = await tabMoney(venueId, tabId);
-  const closed = must(await db().from("tabs").update({ status: "paid", paid_method: paidFils > 0 ? "mixed" : method, closed_at: now, closed_by: staffId }).eq("id", tabId).eq("venue_id", venueId).eq("status", "open").select("id")) as unknown[];
+  const m = await tabMoney(venueId, tabId);
+  // What is left is taken now, in the method the cashier chose, so the shift report counts it (0048).
+  const tillRecorded = m.balanceFils > 0 ? await recordTillPayment(venueId, tabId, method, m.balanceFils, tenderedFils ?? null, staffId) : false;
+  const methods = new Set(m.paidFils > 0 ? [...(await tillPaymentsOf(venueId, [tabId])).map((p) => p.method), ...(m.onlineFils > 0 ? ["tap"] : [])] : []);
+  if (m.balanceFils > 0) methods.add(method);
+  const paidMethod = methods.size > 1 || (!tillRecorded && m.paidFils > 0) ? "mixed" : [...methods][0] ?? method;
+  const closed = must(await db().from("tabs").update({ status: "paid", paid_method: paidMethod, closed_at: now, closed_by: staffId }).eq("id", tabId).eq("venue_id", venueId).eq("status", "open").select("id")) as unknown[];
   if (!closed.length) return "not_found";
+  await stampReceipt(venueId, tabId, m.bill);
   // Points for a points venue; at a visit-card venue the paid bill counts the guest's visit by itself.
   await rewardPaidTab(venueId, tabId, staffId);
   return "ok";

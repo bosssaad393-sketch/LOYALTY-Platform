@@ -59,3 +59,16 @@ $env:POS_KEY = "loy_pos_..."        # the key from /dev > Till (shown once)
 node scripts/sample-pos.mjs
 ```
 Open http://localhost:8790. Pick items, type a guest's 4-digit card code, press **Pay**: the platform adds the points. **Refund last sale** takes them back. The key stays in this program, never in the page.
+
+## The venue's own till (Al Roshinah, replacing INVO, migration 0048)
+
+The till screen (`/staff/till`) is itself the POS. Its money pack lives in `web/src/lib/till/` and can be switched off module by module per venue (owner > Rules > "Till: VAT, receipts and tools", stored in `venues.till_features`, keys in `lib/till/features.ts`):
+
+- **vat**: bills carry VAT (`vat_rate_bp`, 1000 = 10%; prices include VAT or have it added). With a VAT number, closed bills print as simplified tax invoices.
+- **receipts**: "Print bill" (pre-bill) and "Print receipt" after closing, 80 mm, English and Arabic, running receipt numbers per venue. "Settled bills" on the shift page reprints.
+- **discounts / voids**: a percent or amount, or a dish taken off, always with a reason and a manager's or owner's PIN; logged; undo while the bill is open.
+- **split**: take part of a bill by cash, card or BenefitPay; even splits; cash given and change.
+- **shifts** (`/staff/shift`): open with the float, cash in and out, X report, close with the counted cash (Z report, over/short; needs a manager).
+
+Adding a module: a key in `features.ts` (and its label in `app/owner/TillSettings.tsx`, a test checks they match), check it in its route and button. Removing one: delete the key and its files.
+Without 0048 on the database everything above is hidden or answers 409, and the till works as before.

@@ -1,0 +1,142 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { FakeState } from "./helpers/fakeDb";
+import type { Staff } from "../src/lib/staffAuth";
+
+// The till's money pack (0048) through the real route handlers, against the in-memory database: discounts and voids
+// with a manager PIN, split payments with change, closing with a receipt number, shifts with X and Z reports, the
+// owner's switches, and that another venue's bill can never be touched. Invented data.
+
+const h = vi.hoisted(() => ({ state: undefined as unknown as FakeState, staff: null as Staff | null, pinStaff: null as Staff | null }));
+
+vi.mock("server-only", () => ({}));
+vi.mock("../src/lib/supabase", async () => {
+  const { makeDb } = await import("./helpers/fakeDb");
+  return { db: () => makeDb(h.state) };
+});
+vi.mock("../src/lib/staffAuth", () => ({ currentStaff: async () => h.staff }));
+vi.mock("../src/lib/pin", () => ({ signInWithPin: async () => (h.pinStaff ? { ok: true, staff: h.pinStaff } : { ok: false, reason: "wrong" }) }));
+vi.mock("next/headers", async () => (await import("./helpers/tablesUnlocked")).tablesUnlockedHeaders(() => h.staff?.id));
+
+import { newState } from "./helpers/fakeDb";
+import { POST as adjustPOST } from "../src/app/api/staff/board/adjust/route";
+import { POST as removePOST } from "../src/app/api/staff/board/adjust/remove/route";
+import { POST as payPOST } from "../src/app/api/staff/board/pay/route";
+import { POST as closePOST } from "../src/app/api/staff/board/close/route";
+import { GET as shiftGET, POST as shiftPOST } from "../src/app/api/staff/shift/route";
+import { GET as boardGET } from "../src/app/api/staff/board/route";
+
+const id = (n: number) => `dddddddd-dddd-4ddd-8ddd-${String(n).padStart(12, "0")}`;
+const VA = id(1), VB = id(2);
+const T1 = id(11), TB = id(12);
+const TAB = id(21), TAB_B = id(22);
+const who = (n: number, role: Staff["role"], venueId = VA): Staff => ({ id: id(n), name: "S", role, venueId, venueSlug: venueId === VA ? "a" : "b", venueName: "A" });
+const post = (body: unknown) => new Request("http://x/api", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+const json = async (r: Response) => ({ status: r.status, body: await r.json() });
+
+beforeEach(() => {
+  h.staff = who(90, "staff");
+  h.pinStaff = null;
+  h.state = newState({
+    venues: [{ id: VA, slug: "a", name: "Cafe A", active: true }, { id: VB, slug: "b", name: "B", active: true }],
+    venue_tables: [{ id: T1, venue_id: VA, label: "1", token: "t1", active: true }, { id: TB, venue_id: VB, label: "1", token: "tb", active: true }],
+    menu_categories: [], menu_items: [],
+    tabs: [
+      { id: TAB, venue_id: VA, table_id: T1, status: "open", opened_at: "2026-12-13T10:00:00Z", card_id: null },
+      { id: TAB_B, venue_id: VB, table_id: TB, status: "open", opened_at: "2026-12-13T10:00:00Z", card_id: null },
+    ],
+    orders: [
+      { id: id(31), venue_id: VA, tab_id: TAB, table_id: T1, status: "served", source: "staff", created_at: "2026-12-13T10:01:00Z" },
+      { id: id(32), venue_id: VB, tab_id: TAB_B, table_id: TB, status: "served", source: "staff", created_at: "2026-12-13T10:01:00Z" },
+    ],
+    order_items: [
+      { id: id(41), venue_id: VA, order_id: id(31), name_en: "Karak", name_ar: null, price_fils: 500, qty: 4, note: null },
+      { id: id(42), venue_id: VA, order_id: id(31), name_en: "Mixed grill", name_ar: null, price_fils: 8000, qty: 1, note: null },
+      { id: id(43), venue_id: VB, order_id: id(32), name_en: "B dish", name_ar: null, price_fils: 3000, qty: 1, note: null },
+    ],
+    table_requests: [], payments: [], audit_log: [], away_orders: [],
+  });
+});
+
+const tabOf = (body: { tabs: { id: string }[] }) => body.tabs.find((t) => t.id === TAB) as unknown as { totalFils: number; balanceFils: number; paidFils: number; bill: { discountFils: number; voidFils: number; vatFils: number } };
+
+describe("discounts and voids", () => {
+  it("need a manager: staff without a PIN are refused, a manager's PIN works", async () => {
+    expect((await adjustPOST(post({ kind: "discount", tabId: TAB, percentBp: 1000, reason: "Regular guest" }))).status).toBe(403);
+    h.pinStaff = who(91, "staff");
+    expect((await adjustPOST(post({ kind: "discount", tabId: TAB, percentBp: 1000, reason: "Regular guest", pin: "1234" }))).status).toBe(403);
+    h.pinStaff = who(92, "manager", VB);
+    expect((await adjustPOST(post({ kind: "discount", tabId: TAB, percentBp: 1000, reason: "Regular guest", pin: "1234" }))).status).toBe(403);
+    h.pinStaff = who(93, "manager");
+    const r = await json(await adjustPOST(post({ kind: "discount", tabId: TAB, percentBp: 1000, reason: "Regular guest", pin: "1234" })));
+    expect(r.status).toBe(200);
+    expect(tabOf(r.body)).toMatchObject({ totalFils: 9000, bill: { discountFils: 1000 } });
+    expect(h.state.tables.tab_adjustments[0]).toMatchObject({ approved_by: id(93), staff_id: id(90) });
+    expect(h.state.tables.audit_log.some((a) => a.action === "bill_discount")).toBe(true);
+  });
+  it("voids a dish only as many times as it is on the bill, and can be undone", async () => {
+    h.staff = who(95, "manager");
+    expect((await adjustPOST(post({ kind: "void", tabId: TAB, itemName: "Karak", priceFils: 500, qty: 5, reason: "Wrong order" }))).status).toBe(409);
+    const r = await json(await adjustPOST(post({ kind: "void", tabId: TAB, itemName: "Karak", priceFils: 500, qty: 2, reason: "Wrong order" })));
+    expect(tabOf(r.body).totalFils).toBe(9000);
+    const adjId = h.state.tables.tab_adjustments[0].id as string;
+    const back = await json(await removePOST(post({ id: adjId })));
+    expect(tabOf(back.body).totalFils).toBe(10000);
+    expect(h.state.tables.tab_adjustments[0].removed_at).toBeTruthy();
+  });
+  it("never reaches another venue's bill", async () => {
+    h.staff = who(95, "manager");
+    expect((await adjustPOST(post({ kind: "discount", tabId: TAB_B, amountFils: 500, reason: "Regular guest" }))).status).toBe(404);
+    expect(h.state.tables.tab_adjustments ?? []).toHaveLength(0);
+  });
+  it("is refused when the owner switched it off", async () => {
+    h.staff = who(95, "manager");
+    h.state.tables.venues[0].till_features = { discounts: false };
+    expect((await adjustPOST(post({ kind: "discount", tabId: TAB, amountFils: 500, reason: "Regular guest" }))).status).toBe(403);
+  });
+});
+
+describe("split payments, change and the receipt number", () => {
+  it("takes part of the bill, then closes it with the rest, numbering the receipt", async () => {
+    const one = await json(await payPOST(post({ tabId: TAB, method: "card", amountFils: 4000 })));
+    expect(one.status).toBe(200);
+    expect(tabOf(one.body)).toMatchObject({ paidFils: 4000, balanceFils: 6000 });
+    expect((await payPOST(post({ tabId: TAB, method: "cash", amountFils: 7000 }))).status).toBe(409);
+    expect((await payPOST(post({ tabId: TAB, method: "cash", amountFils: 6000, tenderedFils: 5000 }))).status).toBe(400);
+    const two = await json(await payPOST(post({ tabId: TAB, method: "cash", amountFils: 6000, tenderedFils: 10000 })));
+    expect(two.body).toMatchObject({ changeFils: 4000, closed: TAB });
+    const tab = h.state.tables.tabs.find((t) => t.id === TAB)!;
+    expect(tab).toMatchObject({ status: "paid", paid_method: "mixed", receipt_no: 1, total_fils: 10000 });
+    expect(h.state.tables.till_payments.map((p) => p.method)).toEqual(["card", "cash"]);
+  });
+  it("gives the next receipt number to the next bill closed with Paid", async () => {
+    h.state.tables.tabs.push({ id: id(23), venue_id: VA, table_id: T1, status: "paid", receipt_no: 41, opened_at: "2026-12-12T10:00:00Z" });
+    expect((await closePOST(post({ tabId: TAB, method: "benefit" }))).status).toBe(200);
+    expect(h.state.tables.tabs.find((t) => t.id === TAB)).toMatchObject({ receipt_no: 42, paid_method: "benefit" });
+    expect(h.state.tables.till_payments[0]).toMatchObject({ method: "benefit", amount_fils: 10000 });
+  });
+  it("prices VAT into the bill when the venue has a rate", async () => {
+    h.state.tables.venues[0].vat_rate_bp = 1000;
+    h.state.tables.venues[0].prices_include_vat = false;
+    const r = await json(await boardGET());
+    expect(tabOf(r.body)).toMatchObject({ totalFils: 11000, bill: { vatFils: 1000 } });
+    expect(r.body.till).toMatchObject({ vatRateBp: 1000, pricesIncludeVat: false });
+  });
+});
+
+describe("shifts", () => {
+  it("opens with a float, counts cash in and out, and closes with a Z report (manager)", async () => {
+    expect((await json(await shiftPOST(post({ action: "open", floatFils: 20000 })))).status).toBe(200);
+    expect((await shiftPOST(post({ action: "open", floatFils: 0 }))).status).toBe(409);
+    await shiftPOST(post({ action: "cash", kind: "out", amountFils: 3000, reason: "Ice supplier" }));
+    await payPOST(post({ tabId: TAB, method: "cash", amountFils: 10000, tenderedFils: 10000 }));
+    const x = await json(await shiftGET(new Request("http://x/api/staff/shift")));
+    expect(x.body.report.totals).toMatchObject({ expectedCashFils: 27000, bills: 1, salesFils: 10000 });
+    expect(x.body.settled[0]).toMatchObject({ id: TAB, receiptNo: 1 });
+    expect((await shiftPOST(post({ action: "close", countedCashFils: 26500 }))).status).toBe(403);
+    h.pinStaff = who(93, "owner");
+    const z = await json(await shiftPOST(post({ action: "close", countedCashFils: 26500, pin: "123456" })));
+    expect(z.body.report.totals).toMatchObject({ overShortFils: -500, countedCashFils: 26500 });
+    expect(z.body.report.shift.closedAt).toBeTruthy();
+    expect((await shiftPOST(post({ action: "cash", kind: "in", amountFils: 100, reason: "Change" }))).status).toBe(409);
+  });
+});

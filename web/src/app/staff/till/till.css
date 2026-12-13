@@ -212,3 +212,22 @@
   .tl-order .tl-sheethead { flex-wrap: wrap; }
 }
 .tl-lines small.pos { opacity: .8; direction: ltr; unicode-bidi: isolate; display: block; }
+
+/* ---- the bill's tools (BillTools.tsx, 0048) */
+.bt { display: grid; gap: 10px; margin-block: 8px; }
+.bt-sum { display: grid; grid-template-columns: 1fr auto; gap: 3px 12px; margin: 0; font-size: var(--fs-base); color: var(--muted); }
+.bt-sum dt, .bt-sum dd { margin: 0; }
+.bt-sum dd { text-align: end; font-variant-numeric: tabular-nums; }
+.bt-adj { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: var(--fs-base); }
+.bt-adj li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 10px; border: 1px dashed var(--line); border-radius: var(--r-sm); }
+.bt-adj small { display: block; color: var(--dim); font-size: 12.5px; }
+.bt-tools { display: flex; flex-wrap: wrap; gap: 8px; }
+.bt-chip { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--text); font: inherit; font-size: var(--fs-base); font-weight: 600; text-decoration: none; cursor: pointer; }
+.bt-chip.on { background: var(--text); border-color: var(--text); color: var(--bg); }
+.bt-chip:disabled { opacity: 0.45; cursor: default; }
+.bt-change { margin: 0; font: 700 22px/1.2 var(--sans); font-variant-numeric: tabular-nums; color: var(--ok); }
+.bt-change.bad { color: var(--bad); font-size: var(--fs-base); }
+.bt-pin { display: inline-flex; gap: 6px; align-items: center; }
+.bt-pin input { width: 6.5em; min-height: 40px; padding: 0 8px; border: 1px solid var(--line); border-radius: var(--r-sm); background: transparent; color: inherit; font: inherit; }
+.bt-closed { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; border-color: var(--ok); }
+.bt-closed span { flex: 1; color: var(--ok); }

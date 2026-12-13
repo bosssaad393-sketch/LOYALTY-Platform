@@ -8,7 +8,12 @@ import type { AwayRow } from "../away";
 export type BoardLine = { name: string; nameAr?: string | null; qty: number; note: string | null; pos?: string; posGroup?: string | null };
 export type BoardOrder = { id: string; table: string; status: "new" | "accepted" | "ready"; source: string; at: string; acceptedAt: string | null; readyMinutes: number | null; lines: BoardLine[] };
 export type BoardCall = { id: string; table: string; kind: string; at: string; reward?: string; guest?: string | null };
-export type BoardTab = { id: string; table: string; openedAt: string; totalFils: number; paidFils: number; balanceFils: number; paying: boolean; pointsTo: string | null; canClose: boolean; lines?: { name: string; nameAr?: string | null; qty: number; priceFils: number }[] };
+export type BoardTab = { id: string; table: string; openedAt: string; totalFils: number; paidFils: number; balanceFils: number; paying: boolean; pointsTo: string | null; canClose: boolean; lines?: { name: string; nameAr?: string | null; qty: number; priceFils: number }[];
+  /** The bill after voids, discounts and VAT (0048); older servers leave these out. */
+  bill?: { subtotalFils: number; voidFils: number; discountFils: number; vatFils: number; totalFils: number; netFils: number; rateBp: number | null; inclusive: boolean } | null;
+  onlineFils?: number;
+  tillPaid?: { id: string; method: string; amountFils: number; tenderedFils: number | null; at: string }[];
+  adjustments?: { id: string; kind: "discount" | "void"; amountFils: number | null; percentBp: number | null; itemName: string | null; qty: number | null; reason: string }[] };
 export type BoardCardPaid = { id: string; table: string; amountFils: number; method: string | null; at: string; closed: boolean };
 export type BoardServed = { id: string; table: string; at: string; lines: BoardLine[] };
 export type BoardTable = { id: string; label: string };
@@ -27,6 +32,8 @@ export type BoardData = {
   served?: BoardServed[];
   /** The menu, for taking an order at the till. Sold-out dishes come with available: false. */
   menu?: BoardMenuSection[];
+  /** The till's money settings and the open shift (0048). Older servers leave it out: the bill tools then stay hidden. */
+  till?: { shift: { id: string; zNo: number; openedAt: string } | null; vatRateBp: number | null; pricesIncludeVat: boolean; features: Record<"vat" | "receipts" | "discounts" | "voids" | "split" | "shifts", boolean> };
 };
 export type BoardMenuItem = { id: string; name: string; nameAr?: string | null; priceFils: number; available: boolean };
 export type BoardMenuSection = { id: string; name: string; nameAr?: string | null; items: BoardMenuItem[] };
