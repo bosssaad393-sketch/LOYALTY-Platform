@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "..");
-const V = "20261213n";
+const V = "20261214a";
 const part = (n) => readFileSync(join(here, "partials", n), "utf8").trim();
 
 const ICON = {
@@ -104,7 +104,7 @@ function layout(page, meta, content) {
 <script src="/assets/head.js?v=${V}"></script>
 <link rel="preload" href="/assets/fonts/outfit.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/assets/fonts/dm-sans.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/assets/site.css?v=${V}">
+${page === "index" ? `<link rel="preload" href="/assets/fonts/michroma.woff2" as="font" type="font/woff2" crossorigin>\n` : ""}<link rel="stylesheet" href="/assets/site.css?v=${V}">
 </head>
 <body>
 <a class="skip" href="#main">Skip to the content</a>
@@ -153,7 +153,7 @@ ${content.trim()}
 <a class="float-wa" data-wa href="/contact" aria-label="Message Orbyn on WhatsApp">${ICON.chat}WhatsApp</a>
 <script src="/assets/site.js?v=${V}"></script>
 <script src="/assets/space.js?v=${V}"></script>
-${page === "index" ? `<script src="/assets/intro.js?v=${V}"></script>\n` : ""}${page === "talk" ? `<script src="/assets/el/elevenlabs-client.js?v=${V}"></script>\n<script src="/assets/talk.js?v=${V}"></script>\n` : ""}
+${page === "index" ? `<script src="/assets/intro.js?v=${V}"></script>\n` : ""}${page === "talk" ? `<script src="/assets/talk.js?v=${V}"></script>\n` : ""}
 </body>
 </html>
 `;

@@ -6,9 +6,19 @@
   var LIMIT = 30;
   var WHATSAPP = "97333956787";
   var box = document.getElementById("talk");
-  if (!box || !window.ElevenLabsClient || !window.ElevenLabsClient.Conversation) {
-    if (box) { box.setAttribute("data-state", "broken"); var s0 = document.getElementById("talk-status"); if (s0) s0.textContent = "The call cannot load in this browser. Message us on WhatsApp instead."; }
-    return;
+  if (!box) return;
+  // The ElevenLabs client (about 1 MB) is fetched only when the call button is pressed, so the page itself stays light.
+  var CLIENT = "/assets/el/elevenlabs-client.js" + ((document.currentScript && document.currentScript.src.indexOf("?") > -1) ? "?" + document.currentScript.src.split("?")[1] : "");
+  var clientLoad = null;
+  function loadClient() {
+    if (window.ElevenLabsClient && window.ElevenLabsClient.Conversation) return Promise.resolve();
+    if (!clientLoad) clientLoad = new Promise(function (ok, no) {
+      var s = document.createElement("script"); s.src = CLIENT; s.async = true;
+      s.onload = function () { (window.ElevenLabsClient && window.ElevenLabsClient.Conversation) ? ok() : no(new Error("client")); };
+      s.onerror = function () { clientLoad = null; no(new Error("client")); };
+      document.head.appendChild(s);
+    });
+    return clientLoad;
   }
   var $ = function (id) { return document.getElementById(id); };
   var status = $("talk-status"), lines = $("talk-lines"), secs = $("talk-secs"), liveTxt = $("talk-live-txt");
@@ -153,6 +163,7 @@
     show(start, false); show(stop, true); show(wa, false); show(again, false);
     var hadMic = false, p;
     try { p = navigator.mediaDevices.getUserMedia({ audio: true }); } catch (e) { finish("mic"); return; }
+    p = p.then(function (stream) { return loadClient().then(function () { return stream; }, function () { stream.getTracks().forEach(function (t) { t.stop(); }); hadMic = true; throw new Error("client"); }); });
     p.then(function (stream) {
       hadMic = true;
       stream.getTracks().forEach(function (t) { t.stop(); });

@@ -48,7 +48,7 @@
       ctx.beginPath(); ctx.arc(x, y, p.sz * (u < 1 ? 1 : 0.7), 0, 6.283); ctx.fill();
       if (u < 1 && u > 0.05) { ctx.globalAlpha = fade * 0.35; ctx.strokeStyle = p.c; ctx.lineWidth = p.sz * 0.8; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - (p.tx - p.x) * 0.03 * (1 - k), y - (p.ty - p.y) * 0.03 * (1 - k)); ctx.stroke(); }
     }
-    if (alive && t < 5 && !done) raf = requestAnimationFrame(tick); else ctx.clearRect(0, 0, W, H);
+    if (alive && t < 3 && !done) raf = requestAnimationFrame(tick); else ctx.clearRect(0, 0, W, H);
   }
   intro.addEventListener("click", function () { done = true; cancelAnimationFrame(raf); ctx.clearRect(0, 0, W, H); });
   addEventListener("resize", size);
