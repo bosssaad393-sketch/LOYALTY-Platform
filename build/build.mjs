@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "..");
-const V = "20261214c";
+const V = "20261214d";
 const part = (n) => readFileSync(join(here, "partials", n), "utf8").trim();
 
 const ICON = {
@@ -22,12 +22,12 @@ const NAV = [
   ["index", "/", "Home"],
   ["loyalty-pos", "/loyalty-pos", "Loyalty POS"],
   ["calabos", "/calabos", "CALABOS"],
+  ["security", "/security", "Security"],
   ["packages", "/packages", "Packages"],
   ["work", "/work", "Our work"],
   ["process", "/process", "How we work"],
   ["about", "/about", "About"],
   ["talk", "/talk", "Noorah"],
-  ["security", "/security", "Orbyn Security", "sheet-only"],
   ["contact", "/contact", "Contact"],
 ];
 
