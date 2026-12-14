@@ -1,15 +1,15 @@
-<!-- {"title": "Talk to Noorah, Orbyn's AI voice assistant: a 30-second call", "desc": "Press once and talk to Noorah, Orbyn's AI voice assistant, for thirty seconds in Arabic or English. Hear what a voice agent built around your business sounds like, then message Orbyn on WhatsApp.", "path": "/talk", "curtain": "Noorah"} -->
+<!-- {"title": "Talk to Noorah, Orbyn's AI voice assistant: a live call in Arabic or English", "desc": "Pick Arabic or English, press once and talk to Noorah, Orbyn's AI voice assistant. Hear what a voice agent built around your business sounds like, then message Orbyn on WhatsApp.", "path": "/talk", "curtain": "Noorah"} -->
 <section class="phead p-head">
   <div class="wrap phead-grid">
     <div>
       <div class="t-label fade"><b>AI voice agents</b><i></i>Live demo</div>
-      <h1 aria-label="Talk to Noorah. Thirty seconds, Arabic or English.">
+      <h1 aria-label="Talk to Noorah. In Arabic or in English, your pick.">
         <span class="ln" style="--n:0" aria-hidden="true"><span>Talk to Noorah.</span></span>
-        <span class="ln" style="--n:1" aria-hidden="true"><span class="cy">Thirty seconds, Arabic or English.</span></span>
+        <span class="ln" style="--n:1" aria-hidden="true"><span class="cy">In Arabic or in English, your pick.</span></span>
       </h1>
     </div>
     <div>
-      <p class="lede fade" style="--n:2">Noorah is Orbyn's AI voice assistant. Press the button, allow your microphone, and tell her what business you run. She has thirty seconds with you, then she hangs up. The one we build for you gets your name, your menu, your prices and your hours.</p>
+      <p class="lede fade" style="--n:2">Noorah is Orbyn's AI voice assistant. Pick her language, press the button, allow your microphone, and tell her what business you run. She speaks one language per call, Gulf Arabic by default. The one we build for you gets your name, your menu, your prices and your hours.</p>
     </div>
   </div>
 </section>
@@ -20,27 +20,31 @@
       <i class="talk-corner tl" aria-hidden="true"></i><i class="talk-corner tr" aria-hidden="true"></i><i class="talk-corner bl" aria-hidden="true"></i><i class="talk-corner br" aria-hidden="true"></i>
       <div class="talk-bar">
         <img src="/assets/orbyn-wordmark-small.svg" alt="ORBYN" height="14">
-        <span class="talk-tele" id="talk-tele">T-00:30.000</span><span class="talk-live"><i></i><span id="talk-live-txt">Ready</span></span>
+        <span class="talk-tele" id="talk-tele">T+00:00.000</span><span class="talk-live"><i></i><span id="talk-live-txt">Ready</span></span>
       </div>
       <div class="talk-stage">
         <canvas class="talk-cv" id="talk-cv" width="360" height="360" aria-hidden="true"></canvas>
         <div class="talk-hud" aria-hidden="true">
           <span class="hud tl">SIG <b id="hud-sig">--</b></span>
-          <span class="hud tr">LANG <b>AR / EN</b></span>
+          <span class="hud tr">LANG <b id="hud-lang">AR</b></span>
           <span class="hud bl">MIC <b id="hud-mic">▯▯▯▯▯</b></span>
           <span class="hud br">OUT <b id="hud-out">▯▯▯▯▯</b></span>
         </div>
       </div>
       <div class="talk-side">
-        <p class="talk-status" id="talk-status" aria-live="polite">One press, one call.</p>
+        <p class="talk-status" id="talk-status" aria-live="polite">Pick her language, then press the button.</p>
         <p class="talk-ar" lang="ar" dir="rtl">هلا والله، معك نورة من أوربن</p>
-        <div class="talk-meta" aria-hidden="true"><span>AGENT <b>NOORAH-01</b></span><span>LINK <b id="hud-link">IDLE</b></span><span>LIMIT <b>30S</b></span></div>
+        <div class="talk-meta" aria-hidden="true"><span>AGENT <b>NOORAH-01</b></span><span>LINK <b id="hud-link">IDLE</b></span><span>MODE <b>LIVE DEMO</b></span></div>
         <div class="talk-lines" id="talk-lines" aria-live="polite"></div>
       </div>
       <div class="talk-foot">
-        <div class="talk-time" aria-live="off"><b id="talk-secs">30</b><small>seconds</small></div>
+        <div class="talk-time" aria-live="off"><b id="talk-secs">0</b><small>seconds</small></div>
         <div class="talk-actions">
-          <button class="btn mag" type="button" id="talk-start"><svg class="talk-bars-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="9" width="2.5" height="6" rx="1.2"/><rect x="7.5" y="5" width="2.5" height="14" rx="1.2"/><rect x="12" y="2" width="2.5" height="20" rx="1.2"/><rect x="16.5" y="6" width="2.5" height="12" rx="1.2"/><rect x="21" y="10" width="2.5" height="4" rx="1.2"/></svg>Start the 30-second call</button>
+          <div class="talk-lang" role="group" aria-label="Language of the call">
+            <button type="button" data-lang="ar" aria-pressed="true" lang="ar">عربي</button>
+            <button type="button" data-lang="en" aria-pressed="false">English</button>
+          </div>
+          <button class="btn mag" type="button" id="talk-start"><svg class="talk-bars-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="9" width="2.5" height="6" rx="1.2"/><rect x="7.5" y="5" width="2.5" height="14" rx="1.2"/><rect x="12" y="2" width="2.5" height="20" rx="1.2"/><rect x="16.5" y="6" width="2.5" height="12" rx="1.2"/><rect x="21" y="10" width="2.5" height="4" rx="1.2"/></svg>Call Noorah</button>
           <button class="btn ghost" type="button" id="talk-stop" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 13.5c4.8-4.6 12.2-4.6 17 0l-2.4 2.4c-.6.6-1.5.6-2.1 0l-1.3-1.3a9.6 9.6 0 0 0-5.4 0L8 15.9c-.6.6-1.5.6-2.1 0Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>Hang up</button>
           <a class="btn wa mag" id="talk-wa" href="https://wa.me/97333956787" target="_blank" rel="noopener" hidden>{{icon:chat}}I want one like her</a>
           <button class="btn ghost" type="button" id="talk-again" hidden>Call her again</button>
@@ -55,7 +59,7 @@
   <div class="wrap">
     <div class="t-idx rv"><span>01</span>What you are hearing</div>
     <div class="cards3" data-stagger>
-      <div class="card spot rv"><span class="k">01</span><h3>A voice agent, not a recording</h3><p>Noorah listens, understands and answers in real time, in Gulf Arabic or English, whichever you speak to her in.</p></div>
+      <div class="card spot rv"><span class="k">01</span><h3>A voice agent, not a recording</h3><p>Noorah listens, understands and answers in real time, in Gulf Arabic or in English, whichever you pick before the call.</p></div>
       <div class="card spot rv"><span class="k">02</span><h3>Built around one business</h3><p>Yours would know your menu, your prices, your hours and your booking rules, and nothing it has not been told.</p></div>
       <div class="card spot rv"><span class="k">03</span><h3>On a phone line or a web page</h3><p>The same assistant can answer your phone number, sit on your website like this one, or both.</p></div>
     </div>
@@ -66,7 +70,7 @@
   <div class="wrap">
     <div class="t-idx rv"><span>02</span>Questions</div>
     <div class="faq rv">
-      <details><summary>Why only thirty seconds?<span class="pm">{{icon:plus}}</span></summary><div class="ans"><p>It is a demo, and thirty seconds is enough to hear how she listens and answers. The assistant we build for you has no such limit.</p></div></details>
+      <details><summary>How long can I talk to her?<span class="pm">{{icon:plus}}</span></summary><div class="ans"><p>As long as you like within the demo: she ends the call herself after a few minutes. The assistant we build for you has no such limit.</p></div></details>
       <details><summary>Can she take an order or a booking?<span class="pm">{{icon:plus}}</span></summary><div class="ans"><p>Not on this page. The assistants we build for restaurants and salons do: they take the order or the booking request and pass it to the staff screen.</p></div></details>
       <details><summary>What happens to my voice?<span class="pm">{{icon:plus}}</span></summary><div class="ans"><p>The call is processed by ElevenLabs to understand and answer you. Orbyn does not ask for your name or number during the call, and nothing is saved on your device.</p></div></details>
       <details><summary>What does one cost?<span class="pm">{{icon:plus}}</span></summary><div class="ans"><p>It depends on what she has to know and whether she answers a phone line. Message us on WhatsApp and we will tell you plainly.</p></div></details>
