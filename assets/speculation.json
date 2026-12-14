@@ -13,6 +13,11 @@
      },
      {
       "not": {
+       "href_matches": "/talk"
+      }
+     },
+     {
+      "not": {
        "selector_matches": "[target]"
       }
      }

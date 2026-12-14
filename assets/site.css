@@ -1099,3 +1099,25 @@ nav.main a{white-space:nowrap}
 .t-lab.four{grid-template-columns:repeat(2,minmax(0,1fr))}
 .t-face.back p a{color:var(--cyan);text-decoration:underline;text-underline-offset:3px}
 @media (max-width:900px){.t-lab.four{grid-template-columns:1fr}}
+
+/* Speed pass 2 (14 Dec, Saad: "still takes time till loading"): the first-visit intro now runs about 2.4 s instead of 5 s, and phones skip the glow filter. */
+@media (prefers-reduced-motion:no-preference){
+  .intro{animation-delay:2.3s;animation-duration:.7s}
+  .intro.skip{animation-delay:0s;animation-duration:.5s}
+  .intro-in{animation-delay:2.2s;animation-duration:.7s}
+  .intro-logo svg{animation-duration:1.3s;animation-delay:.6s}
+  .intro .pc,.intro .pc.m{animation-duration:.8s;animation-delay:calc(var(--i)*45ms + .1s)}
+  .intro .wm,.intro .wm.m{animation-duration:.6s;animation-delay:.85s}
+  .intro .rule,.intro .rule.m{animation-duration:.5s;animation-delay:1s}
+  .intro-sheen{animation-duration:.9s;animation-delay:1.05s}
+  .intro-line span{animation-duration:.5s;animation-delay:calc(1.2s + var(--c) * 22ms)}
+  .intro-bar i{animation-duration:2.1s;animation-delay:.1s}
+  @media (max-width:700px){.intro-logo svg{animation:none;filter:none}.intro-mirror{display:none}}
+}
+/* Phones (14 Dec, Saad: "ui on the phone there's some errors"): the call-to-action band kept desktop padding and its WhatsApp button could not shrink, so the text and button were cut off at the right edge. */
+@media (max-width:600px){
+  .band{padding:32px 22px;grid-template-columns:minmax(0,1fr)}
+  .band .btn-row{display:flex;flex-wrap:wrap;gap:12px}
+  main .btn{white-space:normal;text-align:center;line-height:1.2;padding:14px 22px;max-width:100%}
+  .btn-row .btn{flex:0 1 auto}
+}
