@@ -67,9 +67,9 @@ nav.main .pill-ind{position:absolute;z-index:0;top:0;height:100%;border-radius:9
 @media (max-width:1120px){
   nav.main,.head-cta .btn.ghost{display:none}
   .menu-btn{display:grid}
-  .sheet{display:block;position:fixed;inset:80px 0 0;z-index:39;background:var(--ink);padding:24px var(--pad) 40px;visibility:hidden;opacity:0;transform:translateY(-12px);transition:opacity .35s var(--ease),transform .45s var(--ease),visibility 0s .45s}
+  .sheet{display:block;position:fixed;inset:80px 0 0;z-index:39;background:var(--ink);padding:16px var(--pad) 40px;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;visibility:hidden;opacity:0;transform:translateY(-12px);transition:opacity .35s var(--ease),transform .45s var(--ease),visibility 0s .45s}
   .menu-open .sheet{visibility:visible;opacity:1;transform:none;transition:opacity .35s var(--ease),transform .45s var(--ease)}
-  .sheet a{display:flex;justify-content:space-between;align-items:baseline;padding:18px 0;border-bottom:1px solid var(--line);font:500 clamp(30px,8vw,44px)/1 var(--display);letter-spacing:-.02em;text-decoration:none}
+  .sheet a{display:flex;justify-content:space-between;align-items:baseline;padding:14px 0;border-bottom:1px solid var(--line);font:500 clamp(24px,6.4vw,36px)/1 var(--display);letter-spacing:-.02em;text-decoration:none}
   .sheet a small{font:500 13px/1 var(--display);color:var(--dim);letter-spacing:.1em}
   .sheet a[aria-current=page]{color:var(--cyan)}
   .sheet .sheet-cta{display:grid;gap:10px;margin-top:28px}
