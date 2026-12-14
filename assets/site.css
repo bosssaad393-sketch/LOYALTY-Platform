@@ -1127,12 +1127,3 @@ nav.main a{white-space:nowrap}
   main .btn{white-space:normal;text-align:center;line-height:1.2;padding:14px 22px;max-width:100%}
   .btn-row .btn{flex:0 1 auto}
 }
-
-/* Loyalty POS platform grid (14 Dec, Saad's positioning line): nine parts, each with its real status. */
-.p-mods.three{grid-template-columns:repeat(3,minmax(0,1fr))}
-.p-mod span b{font-weight:400}
-.p-mod span .st-live{color:var(--green)}
-.p-mod span .st-soon{color:var(--cyan)}
-.p-mod span .st-plan{color:var(--muted)}
-@media (max-width:900px){.p-mods.three{grid-template-columns:1fr 1fr}}
-@media (max-width:480px){.p-mods.three{grid-template-columns:1fr}}
