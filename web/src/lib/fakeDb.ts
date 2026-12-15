@@ -1,5 +1,5 @@
 import "server-only";
-import { SAMPLE_OWNER_PIN, SAMPLE_STAFF_PIN } from "./demo";
+import { SAMPLE_OWNER_PIN, SAMPLE_PARTNER_PIN, SAMPLE_STAFF_PIN } from "./demo";
 import { sampleGuests } from "./fakeSeed";
 import { pinLookup } from "./pinHash";
 
@@ -12,10 +12,21 @@ import { pinLookup } from "./pinHash";
 type Row = Record<string, unknown>;
 type Result = { data: unknown; error: { code: string; message: string } | null };
 
+import roshinahMenu from "@/data/menus/roshinah.json";
+
 const uuid = () => crypto.randomUUID();
 
 const VENUE = "00000000-0000-4000-8000-000000000001";
 const fakeId = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+
+/**
+ * SAMPLE_MENU=<venue>: the sample shows that venue's own menu (src/data/menus/<venue>.json, copied from the venue's
+ * public menu, pictures in public/venues/<venue>/menu) instead of the invented one below.
+ */
+type OwnMenu = { categories: { en: string; ar: string | null; items: { en: string; ar: string | null; noteEn: string | null; noteAr: string | null; fils: number; photo: string | null }[] }[] };
+const OWN_MENUS: Record<string, OwnMenu> = { roshinah: roshinahMenu };
+const OWN_MENU_NAME = (process.env.SAMPLE_MENU ?? "").trim().toLowerCase();
+const OWN_MENU: OwnMenu | null = OWN_MENUS[OWN_MENU_NAME] ?? null;
 
 // Sample photos are open-licence pictures, for the sample only: public/menu-photos/CREDITS.txt
 const sampleCategories = [
@@ -50,28 +61,120 @@ function samplePin(pin: string): string | null {
   }
 }
 
+/**
+ * A visit-card sample (migration 0022) instead of the points sample: set BRAND_DEFAULT_VENUE to a slug other than
+ * "orbyn" together with SAMPLE_CARD_MODE=visits. One business, two branches and a partner counter, one first-visit
+ * voucher. Everything here is invented sample data: the branch names come from SAMPLE_BRANCHES ("Sanad,Zallaq").
+ */
+const VISITS = process.env.SAMPLE_CARD_MODE === "visits";
+const SAMPLE_SLUG = (VISITS && /^[a-z0-9-]+$/.test(process.env.BRAND_DEFAULT_VENUE ?? "") ? process.env.BRAND_DEFAULT_VENUE! : "orbyn");
+const BRANCH_NAMES = (process.env.SAMPLE_BRANCHES ?? "Main branch,Second branch").split(",").map((s) => s.trim()).filter(Boolean).slice(0, 5);
+const PARTNER_NAME = process.env.SAMPLE_PARTNER ?? "Sister restaurant";
+const PARTNER = fakeId(590);
+const VOUCHER = fakeId(600);
+const sampleBranches: Row[] = VISITS
+  ? [
+      // The first branch can carry the venue's own public details (SAMPLE_MENU_URL, SAMPLE_PHONE, SAMPLE_MAPS_URL,
+      // SAMPLE_ADDRESS), so the guest hub of a hosted sample shows working buttons. Unset = no such button.
+      ...BRANCH_NAMES.map((name, i) => ({ id: fakeId(500 + i), venue_id: VENUE, slug: name.toLowerCase().replace(/[^a-z0-9]+/g, "-"), name, name_ar: null, kind: "branch", address: (i === 0 && process.env.SAMPLE_ADDRESS) || null, phone: (i === 0 && process.env.SAMPLE_PHONE) || null, maps_url: (i === 0 && process.env.SAMPLE_MAPS_URL) || null, review_url: null, menu_url: (i === 0 && process.env.SAMPLE_MENU_URL) || null, lat: null, lng: null, wide_reach: false, sort: i, active: true })),
+      { id: PARTNER, venue_id: VENUE, slug: "partner", name: PARTNER_NAME, name_ar: null, kind: "partner", address: null, phone: null, maps_url: null, review_url: null, menu_url: null, lat: null, lng: null, sort: 9, active: true },
+    ]
+  : [];
+if (VISITS) {
+  // A visit card has no points: the sample guests keep their visits and dates only, spread over the branches.
+  for (const c of guests.cards) c.points = 0;
+  guests.ledger = guests.ledger.filter((l) => l.kind === "earn").map((l, i) => ({ ...l, points: 0, bill_bhd: null, note: "visit", branch_id: fakeId(500 + (i % BRANCH_NAMES.length)) }));
+  guests.members.forEach((m, i) => { if (i % 3 === 0) { m.birth_day = 1 + (i % 28); m.birth_month = 1 + (i % 12); } });
+}
+
+/**
+ * Sample bills for the owner's "Orders" view: the regulars each get a few invented bills made of dishes from the
+ * sample's own menu. Fixed arithmetic instead of chance, so the sample reads the same on every start.
+ */
+function sampleReceipts(): { receipts: Row[]; receipt_items: Row[] } {
+  const menu: { name: string; fils: number }[] = OWN_MENU
+    ? OWN_MENU.categories.flatMap((c) => c.items.map((it) => ({ name: it.en, fils: it.fils })))
+    : sampleItems.map(([, , en, , fils]) => ({ name: en, fils }));
+  const receipts: Row[] = [];
+  const receipt_items: Row[] = [];
+  if (!menu.length) return { receipts, receipt_items };
+  guests.cards.filter((c) => Number(c.visits) > 0).forEach((c, g) => {
+    // The newest bill is the guest's last visit; the older ones step back about nine days each.
+    const last = c.last_visit ? new Date(String(c.last_visit)).getTime() : Date.now() - 86_400_000;
+    const bills = Math.min(Number(c.visits), 1 + (g % 4));
+    for (let b = 0; b < bills; b++) {
+      const id = receipts.length + 1;
+      const lines = 2 + ((g + b) % 3);
+      let total = 0;
+      for (let l = 0; l < lines; l++) {
+        // A regular comes back to the same first dish; the rest of the bill moves around the menu.
+        const dish = menu[(l === 0 ? g * 7 : g * 7 + b * 13 + l * 5) % menu.length];
+        const qty = 1 + ((g + l) % 2);
+        total += dish.fils * qty;
+        receipt_items.push({ id: receipt_items.length + 1, receipt_id: id, venue_id: VENUE, name: dish.name, qty, price_fils: dish.fils });
+      }
+      receipts.push({ id, venue_id: VENUE, card_id: c.id, branch_id: VISITS ? fakeId(500 + (g % BRANCH_NAMES.length)) : null, receipt: `SAMPLE-${1000 + id}`, total_fils: total, refunded_at: null, created_at: new Date(last - b * 9 * 86_400_000 - b * (g % 5) * 3_600_000).toISOString() });
+    }
+  });
+  return { receipts, receipt_items };
+}
+
 const store: Record<string, Row[]> = (globalThis as { __fakeDb?: Record<string, Row[]> }).__fakeDb ??= {
   venues: [
     {
       id: VENUE,
-      slug: "orbyn",
-      name: "Orbyn",
+      slug: SAMPLE_SLUG,
+      name: VISITS ? (process.env.BRAND_NAME ?? "Sample venue") : "Orbyn",
       points_per_bhd: 2,
       reward_goal: 500,
       reward_text: "A dessert on the house",
-      instagram_url: "https://www.instagram.com/calabos04",
+      instagram_url: VISITS ? process.env.SAMPLE_INSTAGRAM_URL ?? null : "https://www.instagram.com/calabos04",
+      card_mode: VISITS ? "visits" : null,
+      join_fields: VISITS ? ["mobile", "email", "birthday", "birthyear"] : null,
+      visit_gap_minutes: 180,
+      visit_cap_per_staff: 250,
+      // Sample: table requests are switched on for a visit-card sample, so the page and the owner's list can be seen.
+      bookings_on: VISITS,
+      // Sample: ordering from the table stays off, as for a restaurant whose waiters take the order. The owner can switch it on.
+      table_orders_on: false,
+      table_calls_on: false,
       active: true,
     },
   ],
   ...guests,
   staff_users: [
-    { id: fakeId(900), venue_id: VENUE, name: "Saad", role: "owner", active: true, pin_lookup: samplePin(SAMPLE_OWNER_PIN) },
-    { id: fakeId(901), venue_id: VENUE, name: "Saad", role: "developer", active: true },
-    { id: fakeId(902), venue_id: VENUE, name: "Sample staff", role: "staff", active: true, pin_lookup: samplePin(SAMPLE_STAFF_PIN) },
+    { id: fakeId(900), venue_id: VENUE, name: "Saad", role: "owner", active: true, branch_id: null, pin_lookup: samplePin(SAMPLE_OWNER_PIN) },
+    { id: fakeId(901), venue_id: VENUE, name: "Saad", role: "developer", active: true, branch_id: null },
+    { id: fakeId(902), venue_id: VENUE, name: "Sample staff", role: "staff", active: true, branch_id: VISITS ? fakeId(500) : null, pin_lookup: samplePin(SAMPLE_STAFF_PIN) },
+    ...(VISITS ? [{ id: fakeId(903), venue_id: VENUE, name: `${PARTNER_NAME} till`, role: "staff", active: true, branch_id: PARTNER, pin_lookup: samplePin(SAMPLE_PARTNER_PIN) }] : []),
   ],
+  branches: sampleBranches,
+  vouchers: VISITS
+    ? [{ id: VOUCHER, venue_id: VENUE, title: `50% off at ${PARTNER_NAME}`, title_ar: null, detail: "A thank-you for joining. One visit, one bill.", detail_ar: null, trigger: "first_visit", redeem_branch_id: PARTNER, valid_days: 60, active: true, created_at: new Date(0).toISOString() }]
+    : [],
+  // Sample: the regulars already had their first-visit voucher; a third of them used it.
+  card_vouchers: VISITS
+    ? guests.cards.filter((c) => Number(c.visits) > 0).map((c, i) => {
+        const issued = new Date(Date.now() - (5 + (i % 40)) * 86_400_000).toISOString();
+        const used = i % 3 === 0;
+        return { id: fakeId(30_000 + i), card_id: c.id, venue_id: VENUE, voucher_id: VOUCHER, status: used ? "redeemed" : "issued", issued_at: issued, issued_by: fakeId(902), issued_branch: fakeId(500), expires_at: new Date(Date.parse(issued) + 60 * 86_400_000).toISOString(), redeemed_at: used ? new Date(Date.parse(issued) + 4 * 86_400_000).toISOString() : null, redeemed_by: used ? fakeId(903) : null, redeemed_branch: used ? PARTNER : null, voided_at: null, voided_by: null };
+      })
+    : [],
+  auto_messages: [],
+  offer_schedules: [],
+  message_log: [],
+  bookings: [],
+  trusted_devices: [],
+  push_keys: [],
+  push_subscriptions: [],
+  ...sampleReceipts(),
   venue_tables: [1, 2, 3, 4, 5, 6].map((n) => ({ id: fakeId(n + 10), venue_id: VENUE, label: String(n), token: `orbyn-table-code-${n}`, active: true })),
-  menu_categories: sampleCategories.map((c, i) => ({ id: fakeId(c.n), venue_id: VENUE, name_en: c.en, name_ar: c.ar, sort: i, active: true })),
-  menu_items: sampleItems.map(([n, cat, en, ar, fils, photo], i) => ({ id: fakeId(n), venue_id: VENUE, category_id: fakeId(cat), name_en: en, name_ar: ar, note_en: null, note_ar: null, image_url: `/menu-photos/${photo}.webp`, price_fils: fils, available: true, active: true, sort: i })),
+  menu_categories: OWN_MENU
+    ? OWN_MENU.categories.map((c, i) => ({ id: fakeId(40_000 + i), venue_id: VENUE, name_en: c.en, name_ar: c.ar, sort: i, active: true }))
+    : sampleCategories.map((c, i) => ({ id: fakeId(c.n), venue_id: VENUE, name_en: c.en, name_ar: c.ar, sort: i, active: true })),
+  menu_items: OWN_MENU
+    ? OWN_MENU.categories.flatMap((c, ci) => c.items.map((it, i) => ({ id: fakeId(41_000 + ci * 100 + i), venue_id: VENUE, category_id: fakeId(40_000 + ci), name_en: it.en, name_ar: it.ar, note_en: it.noteEn, note_ar: it.noteAr, image_url: it.photo ? `/venues/${OWN_MENU_NAME}/menu/${it.photo}.webp` : null, price_fils: it.fils, available: true, active: true, sort: i })))
+    : sampleItems.map(([n, cat, en, ar, fils, photo], i) => ({ id: fakeId(n), venue_id: VENUE, category_id: fakeId(cat), name_en: en, name_ar: ar, note_en: null, note_ar: null, image_url: `/menu-photos/${photo}.webp`, price_fils: fils, available: true, active: true, sort: i })),
   tabs: [],
   orders: [],
   order_items: [],
@@ -84,7 +187,7 @@ const store: Record<string, Row[]> = (globalThis as { __fakeDb?: Record<string, 
     [4, "Sample: great coffee. The corner table by the window is a little dark.", 9],
     [2, "Sample: waited twenty minutes for the bill on Friday night.", 26],
     [5, "", 50],
-    [4, "Sample: the points card is easy, I showed it to my brother.", 75],
+    [4, "Sample: the card is easy, I showed it to my brother.", 75],
     [3, "Sample: music was loud after ten, otherwise good.", 120],
   ] as [number, string, number][]).map(([rating, message, hoursAgo], i) => ({ id: fakeId(700 + i), venue_id: VENUE, card_id: guests.cards[i % guests.cards.length]?.id, rating, message: message || null, created_at: new Date(Date.now() - hoursAgo * 3600_000).toISOString() })),
 };
@@ -105,7 +208,7 @@ class Query implements PromiseLike<Result> {
   private patch: Row | null = null;
   private removing = false;
   private columns = "*";
-  private sort: { col: string; asc: boolean } | null = null;
+  private sorts: { col: string; asc: boolean }[] = [];
   private window: [number, number] | null = null;
   private max: number | null = null;
 
@@ -147,12 +250,16 @@ class Query implements PromiseLike<Result> {
     this.filters.push((r) => Number(r[column]) > value);
     return this;
   }
+  lt(column: string, value: string) {
+    this.filters.push((r) => r[column] !== null && r[column] !== undefined && String(r[column]) < value);
+    return this;
+  }
   gte(column: string, value: string) {
     this.filters.push((r) => String(r[column]) >= value);
     return this;
   }
   order(col: string, o?: { ascending?: boolean }) {
-    this.sort = { col, asc: o?.ascending !== false };
+    this.sorts.push({ col, asc: o?.ascending !== false });
     return this;
   }
   range(from: number, to: number) {
@@ -202,14 +309,17 @@ class Query implements PromiseLike<Result> {
       return { data: null, error: null };
     }
     let hits = matched.map((r) => this.project(r));
-    if (this.sort) {
-      const { col, asc } = this.sort;
-      const value = (r: Row) => r[col];
-      hits = hits.sort((a, b) => {
-        const x = value(a), y = value(b);
+    if (this.sorts.length) {
+      // ORDER BY a, b: the first .order() decides, the next ones break ties.
+      const by = ({ col, asc }: { col: string; asc: boolean }, a: Row, b: Row) => {
+        const x = a[col], y = b[col];
+        // Like the app's real queries (nullsFirst: false): rows with no value go last, whichever way the sort runs.
+        const xn = x === null || x === undefined, yn = y === null || y === undefined;
+        if (xn || yn) return xn === yn ? 0 : xn ? 1 : -1;
         const c = typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), undefined, { numeric: true });
         return asc ? c : -c;
-      });
+      };
+      hits = hits.sort((a, b) => { for (const s of this.sorts) { const c = by(s, a, b); if (c) return c; } return 0; });
     }
     if (this.window) hits = hits.slice(this.window[0], this.window[1] + 1);
     if (this.max !== null) hits = hits.slice(0, this.max);
@@ -225,7 +335,25 @@ class Query implements PromiseLike<Result> {
     const out: Row = { ...row };
     if (this.columns.includes("venues(")) out.venues = store.venues.find((v) => v.id === row.venue_id) ?? null;
     if (this.table === "cards" && this.columns.includes("members(")) out.members = store.members.find((m) => m.id === row.member_id) ?? null;
+    // The till's "Recent" list: who served and which guest.
+    if (this.table === "ledger" && this.columns.includes("staff_users(")) out.staff_users = store.staff_users.find((s) => s.id === row.staff_id) ?? null;
+    if (this.table === "ledger" && this.columns.includes("cards(members(")) {
+      const card = store.cards.find((c) => c.id === row.card_id);
+      out.cards = card ? { members: store.members.find((m) => m.id === card.member_id) ?? null } : null;
+    }
     return out;
+  }
+}
+
+/** Migration 0027 in the sample: the member who invited this guest gets each 'friend' gift, once per friend. */
+function sampleFriendGift(card: Row, staff: unknown, branch: unknown) {
+  const inviter = card.invited_by ? store.cards.find((c) => c.id === card.invited_by && c.venue_id === card.venue_id) : null;
+  if (!inviter) return;
+  const held = (store.card_vouchers ??= []);
+  for (const v of (store.vouchers ??= []).filter((x) => x.venue_id === card.venue_id && x.active && x.trigger === "friend")) {
+    const cycle = held.filter((h) => h.card_id === inviter.id && h.voucher_id === v.id).length + 1;
+    held.push({ id: uuid(), card_id: inviter.id, venue_id: card.venue_id, voucher_id: v.id, cycle, status: "issued", issued_at: new Date().toISOString(), issued_by: staff ?? null, issued_branch: branch ?? null, expires_at: v.valid_days ? new Date(Date.now() + Number(v.valid_days) * 86_400_000).toISOString() : null, redeemed_at: null, redeemed_by: null, redeemed_branch: null, voided_at: null, voided_by: null });
+    (store.audit_log ??= []).push({ id: uuid(), venue_id: card.venue_id, actor: staff ?? "pos", action: "friend_gift", detail: { card: inviter.id, friend: card.id }, branch_id: branch ?? null, created_at: new Date().toISOString() });
   }
 }
 
@@ -277,6 +405,138 @@ function fakeRpc(fn: string, args: Record<string, unknown>): Result {
     undo.undoes = was.id;
     return { data: [{ ledger_id: undo.id, new_balance: card.points }], error: null };
   }
+  // Migration 0022, the same rules as the database functions (which are the ones tested in tests/visitsVouchers.test.ts).
+  const bad = (message: string): Result => ({ data: null, error: { code: "P0001", message } });
+  const staffOf = (id: unknown) => store.staff_users.find((s) => s.id === id && s.active);
+  const audit = (venue: unknown, action: string, detail: Row) => (store.audit_log ??= []).push({ id: uuid(), venue_id: venue, actor: args.p_staff, action, detail, branch_id: args.p_branch ?? null, created_at: new Date().toISOString() });
+  if (fn === "ledger_visit") {
+    const card = cardOf(args.p_card);
+    const venue = store.venues.find((v) => v.id === card?.venue_id);
+    const staff = staffOf(args.p_staff);
+    if (!card || !venue) return bad("card not found");
+    if (!staff || staff.venue_id !== card.venue_id) return bad("staff member is not allowed at this venue");
+    if (venue.card_mode !== "visits") return bad("this venue does not use visit cards");
+    const places = (store.branches ??= []).filter((b) => b.venue_id === card.venue_id && b.active);
+    const branch = places.find((b) => b.id === args.p_branch);
+    if (args.p_branch && !branch) return bad("branch not found");
+    if (branch && branch.kind !== "branch") return bad("visits cannot be recorded at this counter");
+    if (!args.p_branch && places.some((b) => b.kind === "branch")) return bad("choose a branch first");
+    if (staff.branch_id && staff.branch_id !== args.p_branch) return bad("staff member is not allowed at this branch");
+    const undone = new Set(ledger.filter((l) => l.kind === "undo").map((l) => l.undoes));
+    const mine = ledger.filter((l) => l.card_id === card.id && l.kind === "earn" && !undone.has(l.id));
+    const gap = Number(venue.visit_gap_minutes ?? 180) * 60_000;
+    if (mine.some((l) => Date.now() - new Date(String(l.created_at)).getTime() < gap)) return bad("visit already recorded");
+    const today = ledger.filter((l) => l.staff_id === args.p_staff && l.note === "visit" && Date.now() - new Date(String(l.created_at)).getTime() < 86_400_000).length;
+    if (today >= Number(venue.visit_cap_per_staff ?? 250)) return bad("daily scan limit reached");
+    const first = !mine.some((l) => l.note === "visit");
+    card.visits = Number(card.visits ?? 0) + 1;
+    const row = entry(card, "earn", 0) as Row;
+    row.note = "visit";
+    row.branch_id = args.p_branch ?? null;
+    let issued = 0;
+    const held = (store.card_vouchers ??= []);
+    for (const v of (store.vouchers ??= []).filter((x) => x.venue_id === card.venue_id && x.active && (x.trigger === "every_visit" || (x.trigger === "first_visit" && first) || (x.trigger === "visit_count" && Number(x.at_visit) === Number(card.visits))))) {
+      if (held.some((h) => h.card_id === card.id && h.voucher_id === v.id)) continue;
+      held.push({ id: uuid(), card_id: card.id, venue_id: card.venue_id, voucher_id: v.id, status: "issued", issued_at: new Date().toISOString(), issued_by: args.p_staff, issued_branch: args.p_branch ?? null, expires_at: v.valid_days ? new Date(Date.now() + Number(v.valid_days) * 86_400_000).toISOString() : null, redeemed_at: null, redeemed_by: null, redeemed_branch: null, voided_at: null, voided_by: null });
+      issued++;
+    }
+    if (first) sampleFriendGift(card, args.p_staff, args.p_branch ?? null);
+    audit(card.venue_id, "visit", { card: card.id, ledger: row.id, vouchers_issued: issued });
+    return { data: [{ ledger_id: row.id, visits: card.visits, vouchers_issued: issued }], error: null };
+  }
+  if (fn === "pos_receipt") {
+    const venue = store.venues.find((v) => v.id === args.p_venue);
+    if (!venue || !venue.active) return bad("venue is not active");
+    const kept = (store.receipts ??= []);
+    const old = kept.find((r) => r.venue_id === args.p_venue && r.receipt === args.p_receipt);
+    if (old) return { data: [{ receipt_id: old.id, guest_card: old.card_id, duplicate: true, visit_counted: false, visits: cardOf(old.card_id)?.visits ?? 0, vouchers_issued: 0 }], error: null };
+    const card = store.cards.find((c) => c.venue_id === args.p_venue && c.code === args.p_code);
+    if (!card) return bad("card not found");
+    const bill = Number(args.p_bill);
+    if (!(bill > 0 && bill <= 5000)) return bad("invalid bill amount");
+    const places = (store.branches ??= []).filter((b) => b.venue_id === args.p_venue && b.active);
+    const own = places.filter((b) => b.kind === "branch");
+    const branch = args.p_branch ? places.find((b) => b.slug === String(args.p_branch).trim().toLowerCase()) : own.length === 1 ? own[0] : undefined;
+    if (args.p_branch && !branch) return bad("branch not found");
+    const id = kept.length + 1;
+    kept.push({ id, venue_id: args.p_venue, card_id: card.id, branch_id: branch?.id ?? null, receipt: args.p_receipt, total_fils: Math.round(bill * 1000), refunded_at: null, created_at: new Date().toISOString() });
+    const lines = (store.receipt_items ??= []);
+    for (const it of (Array.isArray(args.p_items) ? args.p_items : []) as { name?: string; qty?: number; priceBhd?: number }[]) {
+      if (!it.name?.trim()) continue;
+      lines.push({ id: lines.length + 1, receipt_id: id, venue_id: args.p_venue, name: it.name.trim().slice(0, 120), qty: it.qty ?? 1, price_fils: it.priceBhd === undefined ? null : Math.round(it.priceBhd * 1000) });
+    }
+    let counted = false, issued = 0;
+    const undone = new Set(ledger.filter((l) => l.kind === "undo").map((l) => l.undoes));
+    const mine = ledger.filter((l) => l.card_id === card.id && l.kind === "earn" && !undone.has(l.id));
+    const gap = Number(venue.visit_gap_minutes ?? 180) * 60_000;
+    if (venue.card_mode === "visits" && branch?.kind === "branch" && !mine.some((l) => Date.now() - new Date(String(l.created_at)).getTime() < gap)) {
+      const first = !mine.some((l) => l.note === "visit");
+      card.visits = Number(card.visits ?? 0) + 1;
+      const row = entry(card, "earn", 0) as Row;
+      Object.assign(row, { note: "visit", branch_id: branch.id, staff_id: null, source: "pos", external_ref: args.p_receipt });
+      counted = true;
+      const held = (store.card_vouchers ??= []);
+      for (const v of (store.vouchers ??= []).filter((x) => x.venue_id === card.venue_id && x.active && (x.trigger === "every_visit" || (x.trigger === "first_visit" && first) || (x.trigger === "visit_count" && Number(x.at_visit) === Number(card.visits))))) {
+        if (held.some((h) => h.card_id === card.id && h.voucher_id === v.id)) continue;
+        held.push({ id: uuid(), card_id: card.id, venue_id: card.venue_id, voucher_id: v.id, status: "issued", issued_at: new Date().toISOString(), issued_by: null, issued_branch: branch.id, expires_at: v.valid_days ? new Date(Date.now() + Number(v.valid_days) * 86_400_000).toISOString() : null, redeemed_at: null, redeemed_by: null, redeemed_branch: null, voided_at: null, voided_by: null });
+        issued++;
+      }
+      if (first) sampleFriendGift(card, null, branch.id);
+      (store.audit_log ??= []).push({ id: uuid(), venue_id: card.venue_id, actor: "pos", action: "visit", detail: { card: card.id, ledger: row.id, vouchers_issued: issued, receipt: args.p_receipt }, branch_id: branch.id, created_at: new Date().toISOString() });
+    }
+    return { data: [{ receipt_id: id, guest_card: card.id, duplicate: false, visit_counted: counted, visits: card.visits, vouchers_issued: issued }], error: null };
+  }
+  // Migration 0025: this year's birthday gift for every guest of the venue born on the given day.
+  if (fn === "birthday_gifts") {
+    const gifts = (store.vouchers ??= []).filter((v) => v.venue_id === args.p_venue && v.active && v.trigger === "birthday");
+    const held = (store.card_vouchers ??= []);
+    const out: Row[] = [];
+    for (const c of store.cards.filter((k) => k.venue_id === args.p_venue)) {
+      const m = store.members.find((x) => x.id === c.member_id);
+      if (!m || m.deleted_at) continue;
+      const today = (m.birth_month === args.p_month && m.birth_day === args.p_day) || (args.p_feb29 === true && m.birth_month === 2 && m.birth_day === 29);
+      if (!today) continue;
+      let any = false;
+      for (const v of gifts) {
+        if (held.some((h) => h.card_id === c.id && h.voucher_id === v.id && Number(h.cycle ?? 0) === Number(args.p_year))) continue;
+        held.push({ id: uuid(), card_id: c.id, venue_id: c.venue_id, voucher_id: v.id, cycle: args.p_year, status: "issued", issued_at: new Date().toISOString(), issued_by: null, issued_branch: null, expires_at: v.valid_days ? new Date(Date.now() + Number(v.valid_days) * 86_400_000).toISOString() : null, redeemed_at: null, redeemed_by: null, redeemed_branch: null, voided_at: null, voided_by: null });
+        any = true;
+      }
+      if (any) out.push({ gift_card: c.id });
+    }
+    return { data: out, error: null };
+  }
+  if (fn === "pos_receipt_refund") {
+    const old = (store.receipts ??= []).find((r) => r.venue_id === args.p_venue && r.receipt === args.p_receipt);
+    if (!old) return bad("receipt not found");
+    if (old.refunded_at) return { data: [{ receipt_id: old.id, guest_card: old.card_id, duplicate: true }], error: null };
+    old.refunded_at = new Date().toISOString();
+    return { data: [{ receipt_id: old.id, guest_card: old.card_id, duplicate: false }], error: null };
+  }
+  if (fn === "voucher_redeem" || fn === "voucher_void") {
+    const cv = (store.card_vouchers ??= []).find((h) => h.id === args.p_card_voucher);
+    const staff = staffOf(args.p_staff);
+    if (!cv) return bad("voucher not found");
+    if (!staff || staff.venue_id !== cv.venue_id) return bad("staff member is not allowed at this venue");
+    if (fn === "voucher_void") {
+      if (staff.role !== "owner" && staff.role !== "manager") return bad("only the owner or a manager can cancel a voucher");
+      if (cv.status !== "issued") return bad("voucher is not valid");
+      Object.assign(cv, { status: "void", voided_at: new Date().toISOString(), voided_by: args.p_staff });
+      audit(cv.venue_id, "voucher_void", { card: cv.card_id, card_voucher: cv.id });
+      return { data: [{ card_voucher_id: cv.id }], error: null };
+    }
+    const def = (store.vouchers ??= []).find((v) => v.id === cv.voucher_id);
+    if (args.p_branch && !(store.branches ??= []).some((b) => b.id === args.p_branch && b.venue_id === cv.venue_id && b.active)) return bad("branch not found");
+    if (staff.branch_id && staff.branch_id !== args.p_branch) return bad("staff member is not allowed at this branch");
+    if (cv.status === "redeemed") return bad("voucher already used");
+    if (cv.status !== "issued") return bad("voucher is not valid");
+    if (cv.expires_at && new Date(String(cv.expires_at)).getTime() < Date.now()) return bad("voucher has expired");
+    if (def?.redeem_branch_id && def.redeem_branch_id !== args.p_branch) return bad("voucher cannot be used at this branch");
+    const now = new Date().toISOString();
+    Object.assign(cv, { status: "redeemed", redeemed_at: now, redeemed_by: args.p_staff, redeemed_branch: args.p_branch ?? null });
+    audit(cv.venue_id, "voucher_redeem", { card: cv.card_id, card_voucher: cv.id, voucher: cv.voucher_id });
+    return { data: [{ card_voucher_id: cv.id, redeemed_at: now }], error: null };
+  }
   // Sample data never limits anyone (migration 0014 does the real counting).
   if (fn === "rate_hit") return { data: true, error: null };
   // Migration 0015's owner_summary, counted the same way over the sample data.
@@ -309,3 +569,35 @@ function fakeRpc(fn: string, args: Record<string, unknown>): Result {
 }
 
 export const fakeDb = () => ({ from: (table: string) => new Query(table), rpc: async (fn: string, args: Record<string, unknown>) => fakeRpc(fn, args) });
+
+/**
+ * A hosted sample runs as several server processes (on Vercel the pages are one, the API routes another), and each
+ * keeps its own copy of this in-memory data. A guest who joins through the API would be unknown to the card page.
+ * These two functions carry ONE card across: the API process gives its rows for a card, the page process takes them in.
+ * Sample mode only (see lib/sampleSync.ts); a real deployment has a real database and never calls them.
+ */
+export type SampleCardRows = { card: Row; member: Row | null; card_vouchers: Row[]; ledger: Row[] };
+
+export function sampleCardRows(cardId: string): SampleCardRows | null {
+  const card = (store.cards ?? []).find((c) => c.id === cardId);
+  if (!card) return null;
+  return {
+    card,
+    member: (store.members ?? []).find((m) => m.id === card.member_id) ?? null,
+    card_vouchers: (store.card_vouchers ?? []).filter((v) => v.card_id === cardId),
+    ledger: (store.ledger ?? []).filter((l) => l.card_id === cardId).slice(-20),
+  };
+}
+
+export function sampleTakeCard(rows: SampleCardRows): void {
+  const put = (table: string, row: Row | null) => {
+    if (!row || typeof row.id === "undefined") return;
+    const list = (store[table] ??= []);
+    const i = list.findIndex((r) => r.id === row.id);
+    if (i >= 0) list[i] = { ...list[i], ...row };
+    else list.push({ ...row });
+  };
+  put("members", rows.member);
+  put("cards", rows.card);
+  for (const v of rows.card_vouchers ?? []) put("card_vouchers", v);
+}

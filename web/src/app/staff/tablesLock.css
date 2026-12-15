@@ -1,0 +1,9 @@
+/* The PIN screen in front of the tables board and the till (TablesLock.tsx). */
+.tlock { min-height: 100dvh; display: grid; place-items: center; padding: 24px 16px; }
+.tlock-box { width: 100%; max-width: 340px; display: grid; gap: 12px; }
+.tlock-venue { color: var(--muted); font-size: var(--fs-base); font-weight: 600; }
+.tlock-title { font: 600 28px/1.15 var(--serif); margin: 0; }
+.tlock-hint { color: var(--muted); font-size: var(--fs-base); }
+.tlock-pin { font-size: 24px; letter-spacing: 0.3em; text-align: center; font-variant-numeric: tabular-nums; }
+.tlock-error { padding: 10px 12px; border: 1px solid var(--bad); border-radius: var(--r-sm); color: var(--bad); font-size: var(--fs-base); }
+.tlock-back { justify-self: center; min-height: 44px; display: inline-flex; align-items: center; color: var(--muted); font-size: var(--fs-base); }

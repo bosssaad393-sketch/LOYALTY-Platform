@@ -5,8 +5,14 @@ import { useLocale, useTranslations } from "next-intl";
 import { filsText, linesTotal, type RequestKind } from "@/lib/table/rules";
 import type { PayMethod } from "@/lib/tap/rules";
 import type { MenuView } from "@/lib/table/db";
+import MealSwitch from "@/components/MealSwitch";
+import { forMeal, hasBothMeals, type MealPick } from "@/lib/table/meals";
 import "./table.css";
 import { UUID_RE as UUID } from "@/lib/ids";
+import TalkRow, { type TalkOrder, type TalkWords } from "@/components/TalkRow";
+import { choiceGroup, chosenOptions, optionsFils } from "@/lib/table/rules";
+import { voiceBrief, voiceLines, voiceNumbers, voiceSummary, voiceUpdate } from "@/lib/table/voiceOrder";
+import PoweredBy from "@/components/PoweredBy";
 
 type Round = { id: string; status: string; readyMinutes: number | null; acceptedAt: string | null; canCancel?: boolean; lines: { nameEn: string; nameAr: string | null; qty: number; note: string | null }[] };
 type PayState = "off" | "nothing" | "wait" | "paying" | "ready";
@@ -15,31 +21,44 @@ type Reward = { points: number; goal: number; text: string; ready: boolean };
 type Tab = { rounds: Round[]; totalFils: number; paidFils: number; balanceFils: number; pay: PayState; points?: Points; reward?: Reward | null; calls: string[] };
 /** After coming back from Tap: what the payment turned out to be. */
 type PayResult = "checking" | "captured" | "failed" | "review" | "initiated" | null;
-type Props = { token: string; label: string; venueName: string; venueSlug: string; menu: MenuView; initialTab: Tab; poweredBy: string; cardHref: string };
+type Props = { token: string; label: string; venueName: string; venueSlug: string; menu: MenuView; initialTab: Tab; poweredBy: string; orbynHref?: string; cardHref: string; /** A visit-card venue: no points and no points reward on this page. */ plain?: boolean; /** The venue's voice assistant, when it has one: guests can order by talking to her. */ voice?: { agentId: string; words: TalkWords }; };
 
 const POLL_MS = 5000;
 
-export default function TableApp({ token, label, venueName, venueSlug, menu: initialMenu, initialTab, poweredBy, cardHref }: Props) {
+export default function TableApp({ token, label, venueName, venueSlug, menu: initialMenu, initialTab, poweredBy, orbynHref, cardHref, plain = false, voice }: Props) {
   const t = useTranslations("table");
   const locale = useLocale();
   const ar = locale === "ar";
   const name = (x: { nameEn: string; nameAr: string | null }) => (ar && x.nameAr) || x.nameEn;
 
   const [menu, setMenu] = useState(initialMenu);
+  // Breakfast, Lunch or Both: the guest chooses first (nothing is picked for them), then can switch. The cart keeps every dish.
+  const switching = hasBothMeals(menu);
+  const [pick, setPick] = useState<MealPick | null>(null);
+  const shown = useMemo(() => (!switching ? menu : pick ? forMeal(menu, pick) : []), [menu, pick, switching]);
   const [tab, setTab] = useState<Tab>(initialTab);
   const [rewardOpen, setRewardOpen] = useState(false);
   const [rewardBusy, setRewardBusy] = useState(false);
   const [qty, setQty] = useState<Record<string, number>>({});
+  /** A short note for the kitchen on a dish ("no onions"). Written by the voice assistant; sent with the order. */
+  const [notes, setNotes] = useState<Record<string, string>>({});
+  /** The option the guest picked for a dish that asks for one ("Crispy" / "Not crispy"): the index into its choices. */
+  const [opt, setOpt] = useState<Record<string, number[]>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
   const [section, setSection] = useState(initialMenu[0]?.id ?? "");
   const [review, setReview] = useState(false);
   const sheet = useRef<HTMLDialogElement>(null);
+  /** The dish the guest tapped to look at: big photo, both names, description, options, how many, Add to order. */
+  const [look, setLook] = useState<string | null>(null);
+  const [lookQty, setLookQty] = useState(1);
+  const [lookError, setLookError] = useState(false);
+  const lookSheet = useRef<HTMLDialogElement>(null);
   const paySheet = useRef<HTMLDialogElement>(null);
   const [paying, setPaying] = useState(false);
   const [payOpen, setPayOpen] = useState(false);
-  const [payBusy, setPayBusy] = useState<PayMethod | "cash" | null>(null);
+  const [payBusy, setPayBusy] = useState<PayMethod | "cash" | "machine" | null>(null);
   const [payResult, setPayResult] = useState<PayResult>(null);
   const [asking, setAsking] = useState<string | null>(null);
   const [cancelBusy, setCancelBusy] = useState(false);
@@ -101,15 +120,15 @@ export default function TableApp({ token, label, venueName, venueSlug, menu: ini
     const seen = new Map<string, boolean>();
     const io = new IntersectionObserver((entries) => {
       for (const e of entries) seen.set(e.target.id.slice(2), e.isIntersecting);
-      const first = initialMenu.find((c) => seen.get(c.id));
+      const first = shown.find((c) => seen.get(c.id));
       if (first) setSection(first.id);
     }, { rootMargin: "-80px 0px -60% 0px" });
-    for (const c of initialMenu) {
+    for (const c of shown) {
       const el = document.getElementById(`c-${c.id}`);
       if (el) io.observe(el);
     }
     return () => io.disconnect();
-  }, [initialMenu]);
+  }, [shown]);
 
   useEffect(() => {
     const chip = document.querySelector<HTMLElement>(".tb-chip.on");
@@ -125,15 +144,39 @@ export default function TableApp({ token, label, venueName, venueSlug, menu: ini
     if (!review && d.open) d.close();
   }, [review]);
 
+  useEffect(() => {
+    const d = lookSheet.current;
+    if (!d) return;
+    if (look && !d.open) d.showModal();
+    if (!look && d.open) d.close();
+  }, [look]);
+
   const allItems = useMemo(() => menu.flatMap((c) => c.items), [menu]);
+  const looked = look ? allItems.find((i) => i.id === look) ?? null : null;
   const picked = allItems.filter((i) => i.available && (qty[i.id] ?? 0) > 0);
   const count = picked.reduce((n, i) => n + qty[i.id], 0);
-  const total = linesTotal(picked.map((i) => ({ price_fils: i.priceFils, qty: qty[i.id] })));
+  /** One dish with the options the guest picked on it. The server prices the order again from its own menu. */
+  const unit = (i: (typeof picked)[number]) => i.priceFils + optionsFils(chosenOptions(i.choices, opt[i.id]));
+  function choose(i: (typeof picked)[number], k: number) {
+    setError(null);
+    const extra = Boolean(i.choices?.[k]?.extra);
+    setOpt((x) => {
+      const now = x[i.id] ?? [];
+      if (extra) return { ...x, [i.id]: now.includes(k) ? now.filter((n) => n !== k) : [...now, k] };
+      const group = choiceGroup(i.choices![k]);
+      return { ...x, [i.id]: [...now.filter((n) => { const c = i.choices?.[n]; return c && (c.extra || choiceGroup(c) !== group); }), k] };
+    });
+  }
+  const total = linesTotal(picked.map((i) => ({ price_fils: unit(i), qty: qty[i.id] })));
 
   function change(id: string, by: number) {
     setError(null);
     setSent(false);
     if (count + by <= 0) setReview(false);
+    if ((qty[id] ?? 0) + by <= 0) {
+      setNotes((n) => Object.fromEntries(Object.entries(n).filter(([k]) => k !== id)));
+      setOpt((n) => Object.fromEntries(Object.entries(n).filter(([k]) => k !== id)));
+    }
     setQty((q) => ({ ...q, [id]: Math.max(0, Math.min(20, (q[id] ?? 0) + by)) }));
   }
 
@@ -148,20 +191,101 @@ export default function TableApp({ token, label, venueName, venueSlug, menu: ini
     return null;
   }
 
-  async function send() {
+  /** A dish that asks for a choice ("Crispy" / "Not crispy") and has none picked yet. */
+  const missing = (i: (typeof picked)[number]) => {
+    const asked = new Set((i.choices ?? []).filter((c) => !c.extra).map(choiceGroup));
+    for (const k of opt[i.id] ?? []) { const c = i.choices?.[k]; if (c && !c.extra) asked.delete(choiceGroup(c)); }
+    return asked.size > 0;
+  };
+
+  function openLook(id: string) {
+    setError(null);
+    setLookError(false);
+    setLookQty(1);
+    setLook(id);
+  }
+
+  /** Add from the dish preview: the options chosen there are the dish's options in the order too. */
+  function addLooked() {
+    if (!looked || !looked.available) return;
+    if (missing(looked)) { setLookError(true); return; }
+    change(looked.id, lookQty);
+    setLook(null);
+  }
+
+  /** The option rows of one dish: "Choose one" groups first, then the extras. Used in the dish preview and the order sheet. */
+  const choiceRows = (i: (typeof picked)[number]) => i.choices && i.choices.length > 0 && (
+    <>
+      {[...new Set(i.choices.filter((c) => !c.extra).map(choiceGroup))].sort().map(String).concat(i.choices.some((c) => c.extra) ? ["extra"] : []).map((row) => (
+        <div key={row} className="tb-choices" role="group" aria-label={t(row === "extra" ? "extras" : "choose")}>
+          <small className="tb-choicecap">{t(row === "extra" ? "extras" : "choose")}</small>
+          {i.choices!.map((c, k) => (c.extra ? "extra" : String(choiceGroup(c))) === row && (
+            <button key={k} type="button" className={`tb-choice${(opt[i.id] ?? []).includes(k) ? " on" : ""}`} aria-pressed={(opt[i.id] ?? []).includes(k)} onClick={() => { setLookError(false); choose(i, k); }}>
+              {(ar && c.ar) || c.en}{c.fils ? <span dir="ltr"> +{money(c.fils)}</span> : null}
+            </button>
+          ))}
+        </div>
+      ))}
+    </>
+  );
+
+  /** The guest's own Send: every dish that asks for a choice needs one, and the choice travels in the kitchen note. */
+  function sendCart() {
+    if (picked.some(missing)) { setError(t("chooseFirst")); return; }
+    void send(picked.map((i) => ({ id: i.id, qty: qty[i.id], ...((notes[i.id] ?? "").trim() ? { note: notes[i.id].trim() } : {}), ...(opt[i.id]?.length ? { opts: opt[i.id] } : {}) })));
+  }
+
+  async function send(lines: { id: string; qty: number; note?: string; opts?: number[] }[] = voiceLines(menu, { qty, notes })) {
     setBusy(true);
     setError(null);
-    const data = await post("order", { items: picked.map((i) => ({ id: i.id, qty: qty[i.id] })) });
+    const data = await post("order", { items: lines });
     setBusy(false);
-    if (!data) return;
+    if (!data) return false;
     setTab(data.tab);
     setQty({});
+    setNotes({});
+    setOpt({});
     setReview(false);
     setCancelled(false);
     setSent(true);
     setFresh(typeof data.orderId === "string" ? data.orderId : null);
     document.getElementById("tb-rounds")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    return true;
   }
+
+  // The voice assistant works on the same order the guest sees. A call runs across many renders, so she reads the
+  // latest menu and order from here, and the dish numbers she was given stay as they were when the call started.
+  const now = useRef({ menu, qty, notes, send, numbers: [] as string[] });
+  useEffect(() => { now.current = { ...now.current, menu, qty, notes, send }; });
+  const talk = useMemo<TalkOrder>(() => ({
+    brief: () => {
+      const c = now.current;
+      c.numbers = voiceNumbers(c.menu);
+      return voiceBrief(c.menu, label, c);
+    },
+    update: (items) => {
+      const c = now.current;
+      const r = voiceUpdate(c.menu, c.numbers, c, items);
+      // Kept here at once as well: she may send in the same breath, before the page has drawn the change.
+      c.qty = r.cart.qty;
+      c.notes = r.cart.notes;
+      setError(null);
+      setSent(false);
+      setQty(r.cart.qty);
+      setNotes(r.cart.notes);
+      return r.reply;
+    },
+    send: async () => {
+      const c = now.current;
+      const lines = voiceLines(c.menu, c);
+      if (!lines.length) return "Nothing was sent: the order is empty.";
+      const ok = await c.send(lines);
+      if (ok) { c.qty = {}; c.notes = {}; }
+      return ok
+        ? "SENT. The order is with the staff now. They accept it and say how long it takes; the guest sees that on this page. It is paid at the end."
+        : `NOT SENT. Something went wrong (a dish may have just sold out, or the connection dropped). ${voiceSummary(c.menu, c)} Tell the guest it did not go through and to press the Review order button on the screen, or to call the waiter.`;
+    },
+  }), [label]);
 
   /** Takes back a round this phone sent, while staff have not accepted it. */
   async function cancelRound(orderId: string) {
@@ -179,7 +303,8 @@ export default function TableApp({ token, label, venueName, venueSlug, menu: ini
     else setError(t("errors.server"));
   }
 
-  const billAsked = tab.calls.includes("bill") || tab.calls.includes("cash");
+  const billAsked = tab.calls.includes("bill") || tab.calls.includes("cash") || tab.calls.includes("machine");
+  const waiterAsked = tab.calls.includes("waiter");
   const reward = tab.reward ?? null;
   const rewardAsked = tab.calls.includes("reward");
   /** Uses the points for the reward: they come off the card at once, and staff are told what to bring. */
@@ -227,6 +352,14 @@ export default function TableApp({ token, label, venueName, venueSlug, menu: ini
     if (ok) setPayOpen(false);
   }
 
+  /** Card at the table: the cashier sends someone with the card machine (Saad, 2026-12-08). */
+  async function payMachine() {
+    setPayBusy("machine");
+    const ok = await call("machine");
+    setPayBusy(null);
+    if (ok) setPayOpen(false);
+  }
+
   const status = (r: Round) => {
     if (r.status === "accepted" && r.readyMinutes) return t("status.acceptedIn", { minutes: r.readyMinutes });
     return t(`status.${r.status}` as "status.new");
@@ -234,6 +367,15 @@ export default function TableApp({ token, label, venueName, venueSlug, menu: ini
 
   return (
     <>
+      {/* A visit venue's table code opens a guest page first (card, menu, review): this goes back to it. */}
+      {plain && (
+        <div className="hub-bar tb-back">
+          <a className="hub-back" href={`/t/${encodeURIComponent(token)}?view=home`}>
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M15 6l-6 6 6 6" /></svg>
+            {t("back")}
+          </a>
+        </div>
+      )}
       <header className="tb-head rv" style={{ "--i": 0 } as CSSProperties}>
         {/* eslint-disable-next-line @next/next/no-img-element -- small static brand mark; hidden when the client has no crest file */}
         <img className="tb-crest" src={`/venues/${venueSlug}/crest.png`} alt={venueName} width={64} height={64} onError={(e) => { e.currentTarget.style.display = "none"; }} />
@@ -243,16 +385,19 @@ export default function TableApp({ token, label, venueName, venueSlug, menu: ini
         </div>
       </header>
 
-      <section className="tb-calls rv" style={{ "--i": 1 } as CSSProperties} aria-label={t("callsLabel")}>
+      <section className={`tb-calls rv${plain ? "" : " three"}`} style={{ "--i": 1 } as CSSProperties} aria-label={t("callsLabel")}>
+        <button type="button" className={`tb-call${waiterAsked ? " on" : ""}`} aria-pressed={waiterAsked} disabled={waiterAsked} onClick={() => call("waiter")}>
+          {t("calls.waiter")}{waiterAsked && <small>{t("calls.onTheWay")}</small>}
+        </button>
         <button type="button" className={`tb-call${billAsked ? " on" : ""}`} aria-pressed={billAsked} disabled={billAsked || tab.totalFils <= 0} onClick={() => call("bill")}>
           {t("calls.bill")}{billAsked && <small>{t("calls.onTheWay")}</small>}
         </button>
-        <button type="button" className={`tb-call${rewardAsked ? " on" : ""}`} aria-expanded={rewardOpen || rewardAsked} onClick={() => setRewardOpen((v) => !v)}>
+        <button type="button" hidden={plain} className={`tb-call${rewardAsked ? " on" : ""}`} aria-expanded={rewardOpen || rewardAsked} onClick={() => setRewardOpen((v) => !v)}>
           {t("calls.redeem")}{rewardAsked && <small>{t("calls.onTheWay")}</small>}
         </button>
       </section>
 
-      {(rewardOpen || rewardAsked) && (
+      {!plain && (rewardOpen || rewardAsked) && (
         <section className="tb-reward" aria-live="polite">
           {rewardAsked ? (
             <>
@@ -283,6 +428,8 @@ export default function TableApp({ token, label, venueName, venueSlug, menu: ini
           )}
         </section>
       )}
+
+      {voice && <div className="hub-sheet tb-talk"><TalkRow agentId={voice.agentId} language={ar ? "ar" : "en"} words={voice.words} order={talk} table={{ token, label, call: () => call("waiter") }} /></div>}
 
       <div role="status">
         {payResult && (
@@ -326,11 +473,13 @@ export default function TableApp({ token, label, venueName, venueSlug, menu: ini
             <div className="tb-paidrow"><span>{t("pay.paidSoFar")}</span><b>{money(tab.paidFils)}</b></div>
           )}
           {tab.balanceFils > 0 && (
-            tab.calls.includes("cash")
+            tab.calls.includes("machine")
+              ? <p className="tb-cashon" role="status">{t("pay.machineOnTheWay")}</p>
+              : tab.calls.includes("cash")
               ? <p className="tb-cashon" role="status">{t("pay.cashOnTheWay")}</p>
               : <button type="button" className="btn primary tb-paybtn" onClick={() => { setError(null); setPayOpen(true); }}>{t("pay.button", { amount: filsText(tab.balanceFils) })}</button>
           )}
-          {tab.points?.card === "mine" ? (
+          {plain ? null : tab.points?.card === "mine" ? (
             <p className="tb-card on" role="status">
               <b>{tab.points.estimate > 0 ? t("points.mine", { points: tab.points.estimate }) : t("points.mineSome")}</b>
               <small>{t("points.mineSub")}</small>
@@ -347,9 +496,13 @@ export default function TableApp({ token, label, venueName, venueSlug, menu: ini
         </section>
       )}
 
-      {menu.length > 1 && (
+      {switching && (
+        <MealSwitch value={pick} onChange={(next) => { setPick(next); const first = forMeal(menu, next)[0]; if (first) setSection(first.id); }} />
+      )}
+
+      {shown.length > 1 && (
         <nav className="tb-chips" aria-label={t("menu")}>
-          {menu.map((c) => (
+          {shown.map((c) => (
             <a key={c.id} href={`#c-${c.id}`} className={`tb-chip${section === c.id ? " on" : ""}`} aria-current={section === c.id ? "true" : undefined}>{name(c)}</a>
           ))}
         </nav>
@@ -357,25 +510,27 @@ export default function TableApp({ token, label, venueName, venueSlug, menu: ini
 
       {menu.length === 0 && <p className="tb-empty">{t("noMenu")}</p>}
 
-      {menu.map((c) => (
+      {shown.map((c) => (
         <section key={c.id} id={`c-${c.id}`} className="tb-cat" aria-labelledby={`h-${c.id}`}>
           <h2 className="tb-cat-h" id={`h-${c.id}`}>{name(c)}<small>{c.items.length}</small></h2>
           <ul className="tb-items">
             {c.items.map((i, k) => {
               const n = qty[i.id] ?? 0;
-              const note = (ar && i.noteAr) || i.noteEn;
+              const note = ar ? i.noteAr : i.noteEn;
               return (
                 <li key={i.id} className={`tb-item rv${i.available ? "" : " off"}${n > 0 ? " picked" : ""}`} style={{ "--i": 2 + Math.min(k, 6) } as CSSProperties}>
-                  <div className="tb-item-main">
+                  <button type="button" className="tb-item-main" aria-haspopup="dialog" onClick={() => openLook(i.id)}>
                     <b>{name(i)}</b>
                     {note && <small>{note}</small>}
                     <span className="tb-price">{i.available ? money(i.priceFils) : t("soldOut")}</span>
-                  </div>
+                  </button>
                   {(i.imageUrl || i.available) && (
                     <div className={`tb-media${i.imageUrl ? "" : " bare"}`}>
                       {i.imageUrl && (
-                        /* eslint-disable-next-line @next/next/no-img-element -- venue photos live in the venue's own storage */
-                        <img className="tb-photo" src={i.imageUrl} alt="" width={112} height={112} loading="lazy" decoding="async" />
+                        <button type="button" className="tb-photobtn" aria-haspopup="dialog" aria-label={t("look.open", { item: name(i) })} onClick={() => openLook(i.id)}>
+                          {/* eslint-disable-next-line @next/next/no-img-element -- venue photos live in the venue's own storage */}
+                          <img className="tb-photo" src={i.imageUrl} alt="" width={112} height={112} loading="lazy" decoding="async" />
+                        </button>
                       )}
                       {i.available && (
                         <div className="tb-step">
@@ -393,10 +548,10 @@ export default function TableApp({ token, label, venueName, venueSlug, menu: ini
         </section>
       ))}
 
-      {poweredBy && <p className="foot">{poweredBy}</p>}
+      {poweredBy && <p className="foot"><PoweredBy text={poweredBy} href={orbynHref} /></p>}
       {allItems.some((i) => i.imageUrl?.startsWith("/menu-photos/")) && <p className="foot"><a href="/menu-photos/CREDITS.txt">{t("photoCredits")}</a></p>}
 
-      {!review && !payOpen && <div role="alert">{error && <p className="tb-error">{error}</p>}</div>}
+      {!review && !payOpen && !look && <div role="alert">{error && <p className="tb-error">{error}</p>}</div>}
 
       {count > 0 && (
         <div className="tb-bar">
@@ -406,6 +561,46 @@ export default function TableApp({ token, label, venueName, venueSlug, menu: ini
           </div>
         </div>
       )}
+
+      <dialog ref={lookSheet} className="tb-sheet tb-look" aria-labelledby="tb-h-look" onClose={() => setLook(null)} onClick={(e) => { if (e.target === e.currentTarget) setLook(null); }}>
+        {looked && (() => {
+          const other = ar ? looked.nameEn : looked.nameAr;
+          const about = (ar ? looked.noteAr || looked.noteEn : looked.noteEn || looked.noteAr) ?? "";
+          const inOrder = qty[looked.id] ?? 0;
+          return (
+            <div className="tb-sheet-in">
+              {!looked.imageUrl && <div className="tb-grip" aria-hidden="true" />}
+              <button type="button" className="tb-lookx" aria-label={t("look.close")} onClick={() => setLook(null)}>×</button>
+              {looked.imageUrl && (
+                /* eslint-disable-next-line @next/next/no-img-element -- venue photos live in the venue's own storage */
+                <img className={`tb-lookphoto${looked.available ? "" : " off"}`} src={looked.imageUrl} alt={name(looked)} width={480} height={360} decoding="async" />
+              )}
+              <h2 className="tb-h" id="tb-h-look">{name(looked)}</h2>
+              {other && other !== name(looked) && <p className="tb-lookother" dir="auto">{other}</p>}
+              {about && <p className="tb-lookabout" dir="auto">{about}</p>}
+              <p className="tb-lookprice">{looked.available ? money(looked.priceFils) : t("soldOut")}</p>
+              {looked.available && (
+                <>
+                  <div className="tb-lineextra">
+                    {choiceRows(looked)}
+                    <input className="tb-noteinput" type="text" dir="auto" maxLength={80} placeholder={t("notePh")} aria-label={t("noteFor", { item: name(looked) })} value={notes[looked.id] ?? ""} onChange={(e) => setNotes((x) => ({ ...x, [looked.id]: e.target.value }))} />
+                  </div>
+                  {inOrder > 0 && <p className="tb-lookin">{t("look.inOrder", { count: inOrder })}</p>}
+                  {lookError && <p className="tb-error" role="alert" style={{ marginBlock: "12px 0" }}>{t("look.chooseFirst")}</p>}
+                  <div className="tb-lookadd">
+                    <div className="tb-step">
+                      <button type="button" aria-label={t("less", { item: name(looked) })} disabled={lookQty <= 1} onClick={() => setLookQty((n) => Math.max(1, n - 1))}>−</button>
+                      <span aria-live="polite">{lookQty}</span>
+                      <button type="button" className="add" aria-label={t("more", { item: name(looked) })} disabled={inOrder + lookQty >= 20} onClick={() => setLookQty((n) => Math.min(20 - inOrder, n + 1))}>+</button>
+                    </div>
+                    <button type="button" className="btn primary" disabled={inOrder >= 20} onClick={addLooked}>{t("look.add", { amount: filsText(unit(looked) * lookQty) })}</button>
+                  </div>
+                </>
+              )}
+            </div>
+          );
+        })()}
+      </dialog>
 
       <dialog ref={sheet} className="tb-sheet" aria-labelledby="tb-h-order" onClose={() => setReview(false)} onClick={(e) => { if (e.target === e.currentTarget) setReview(false); }}>
         <div className="tb-sheet-in">
@@ -420,13 +615,17 @@ export default function TableApp({ token, label, venueName, venueSlug, menu: ini
                   <button type="button" className="add" aria-label={t("more", { item: name(i) })} onClick={() => change(i.id, 1)}>+</button>
                 </div>
                 <b>{name(i)}</b>
-                <em>{money(i.priceFils * qty[i.id])}</em>
+                <em>{money(unit(i) * qty[i.id])}</em>
+                <div className="tb-lineextra">
+                  {choiceRows(i)}
+                  <input className="tb-noteinput" type="text" dir="auto" maxLength={80} placeholder={t("notePh")} aria-label={t("noteFor", { item: name(i) })} value={notes[i.id] ?? ""} onChange={(e) => setNotes((x) => ({ ...x, [i.id]: e.target.value }))} />
+                </div>
               </li>
             ))}
           </ul>
           <div className="tb-sum-total"><span>{t("total")}</span><b>{money(total)}</b></div>
           {review && <div role="alert">{error && <p className="tb-error" style={{ marginBlock: "0 12px" }}>{error}</p>}</div>}
-          <button type="button" className="btn primary" disabled={busy} onClick={send}>{busy ? t("sending") : t("send", { count })}</button>
+          <button type="button" className="btn primary" disabled={busy} onClick={() => sendCart()}>{busy ? t("sending") : t("send", { count })}</button>
           <button type="button" className="tb-more" onClick={() => setReview(false)}>{t("addMore")}</button>
         </div>
       </dialog>
@@ -448,6 +647,9 @@ export default function TableApp({ token, label, venueName, venueSlug, menu: ini
               </button>
             </>
           )}
+          <button type="button" className="tb-payopt" disabled={payBusy !== null || paying} onClick={payMachine}>
+            <b>{t("pay.machine")}</b><small>{payBusy === "machine" ? t("sending") : t("pay.machineSub")}</small>
+          </button>
           <button type="button" className="tb-payopt" disabled={payBusy !== null || paying} onClick={payCash}>
             <b>{t("pay.cash")}</b><small>{payBusy === "cash" ? t("sending") : t("pay.cashSub")}</small>
           </button>

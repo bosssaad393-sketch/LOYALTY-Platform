@@ -6,10 +6,13 @@ import { tapOnFor } from "../tap/client";
 import { payingNow, recentCardPayments, tabMoney } from "../tap/payments";
 import { payState } from "../tap/rules";
 import { redeemByGuest } from "../ledgerDb";
-import { awardTabPoints, cardNames, linkCard, pointsFor, rewardFor, venueRate } from "./points";
+import { cardNames, linkCard, pointsFor, rewardFor, venueRate } from "./points";
+import { rewardPaidTab } from "./visitOnPay";
+import { mealNow, readMealTimes, showsAt, type Meal, type MealTimes } from "./meals";
+export type { MealTimes } from "./meals";
 import {
-  linesTotal, orderPatch, priceCart, REWARD_KIND, salesReport, tabCanClose, waitTable,
-  type Cart, type MenuRow, type OrderAction, type OrderStatus, type RequestKind,
+  linesTotal, ORDER_STAFF_COLUMNS, orderPatch, priceCart, REWARD_KIND, salesReport, staffTable, tabCanClose, waitTable,
+  type Cart, type Choice, type MenuRow, type OrderAction, type OrderStatus, type RequestKind,
 } from "./rules";
 
 // Every read and write here filters by venue. The venue comes from the table token (guests) or the signed-in person (staff, owner),
@@ -29,24 +32,42 @@ export async function findTable(token: string): Promise<TableRef | null> {
 
 // ---- menu ---------------------------------------------------------------------------------------------------------
 
-type CategoryRow = { id: string; name_en: string; name_ar: string | null; sort: number };
-type ItemRow = MenuRow & { category_id: string; note_en: string | null; note_ar: string | null; image_url: string | null; sort: number };
+type CategoryRow = { id: string; name_en: string; name_ar: string | null; sort: number; meal?: Meal | null };
+type ItemRow = MenuRow & { category_id: string; note_en: string | null; note_ar: string | null; image_url: string | null; sort: number; pos_name?: string | null; pos_group?: string | null };
 
 async function menuRows(venueId: string) {
-  const categories = must(await db().from("menu_categories").select("id, name_en, name_ar, sort").eq("venue_id", venueId).eq("active", true).order("sort")) as CategoryRow[];
-  const items = must(await db().from("menu_items").select("id, category_id, name_en, name_ar, note_en, note_ar, image_url, price_fils, available, active, sort").eq("venue_id", venueId).eq("active", true).order("sort")) as ItemRow[];
+  const categories = must(await db().from("menu_categories").select("id, name_en, name_ar, sort, meal").eq("venue_id", venueId).eq("active", true).order("sort")) as CategoryRow[];
+  const items = must(await db().from("menu_items").select("id, category_id, name_en, name_ar, note_en, note_ar, image_url, price_fils, available, active, sort, choices, pos_name, pos_group").eq("venue_id", venueId).eq("active", true).order("sort")) as ItemRow[];
   return { categories, items };
 }
 
-export type MenuView = { id: string; nameEn: string; nameAr: string | null; items: { id: string; nameEn: string; nameAr: string | null; noteEn: string | null; noteAr: string | null; imageUrl: string | null; priceFils: number; available: boolean }[] }[];
+/** The venue's breakfast and lunch times, or null when its menu does not switch. */
+export async function venueMealTimes(venueId: string): Promise<MealTimes | null> {
+  const row = must(await db().from("venues").select("meal_times").eq("id", venueId).maybeSingle()) as { meal_times?: unknown } | null;
+  return readMealTimes(row?.meal_times);
+}
 
-export async function readMenu(venueId: string): Promise<MenuView> {
-  const { categories, items } = await menuRows(venueId);
+export type MenuView = { id: string; nameEn: string; nameAr: string | null; meal?: Meal; items: { id: string; nameEn: string; nameAr: string | null; noteEn: string | null; noteAr: string | null; imageUrl: string | null; priceFils: number; available: boolean; choices?: Choice[] | null; posName?: string | null; posGroup?: string | null }[] }[];
+
+/** The venue's meal times and the meal being served now, for the guest's Breakfast / Lunch / Both switch. */
+export async function menuMeals(venueId: string, now?: Date): Promise<{ times: MealTimes | null; now: "breakfast" | "lunch" | null }> {
+  const times = await venueMealTimes(venueId);
+  return { times, now: mealNow(times, now) };
+}
+
+/**
+ * The whole menu, every section with its meal (breakfast, lunch or all day). Guests choose Breakfast, Lunch or Both on
+ * the page; it opens on the meal being served now. `meal` keeps only that meal's sections (and the all-day ones).
+ */
+export async function readMenu(venueId: string, opts: { all?: boolean; meal?: "breakfast" | "lunch" } = {}): Promise<MenuView> {
+  const { categories: allCategories, items } = await menuRows(venueId);
+  const categories = opts.meal ? allCategories.filter((c) => showsAt(c.meal, opts.meal ?? null)) : allCategories;
   return categories.map((c) => ({
     id: c.id,
     nameEn: c.name_en,
     nameAr: c.name_ar,
-    items: items.filter((i) => i.category_id === c.id).map((i) => ({ id: i.id, nameEn: i.name_en, nameAr: i.name_ar, noteEn: i.note_en, noteAr: i.note_ar, imageUrl: i.image_url, priceFils: i.price_fils, available: i.available })),
+    meal: c.meal ?? "all",
+    items: items.filter((i) => i.category_id === c.id).map((i) => ({ id: i.id, nameEn: i.name_en, nameAr: i.name_ar, noteEn: i.note_en, noteAr: i.note_ar, imageUrl: i.image_url, priceFils: i.price_fils, available: i.available, choices: i.choices ?? null, posName: i.pos_name ?? null, posGroup: i.pos_group ?? null })),
   }));
 }
 
@@ -54,7 +75,7 @@ export async function readMenu(venueId: string): Promise<MenuView> {
 
 type TabRow = { id: string; table_id: string; opened_at: string; card_id?: string | null };
 type OrderRow = { id: string; tab_id: string; table_id: string; status: OrderStatus; source: string; ready_minutes: number | null; created_at: string; accepted_at: string | null; ready_at: string | null };
-type LineRow = { order_id: string; name_en: string; name_ar: string | null; price_fils: number; qty: number; note: string | null };
+type LineRow = { order_id: string; item_id?: string | null; name_en: string; name_ar: string | null; price_fils: number; qty: number; note: string | null };
 
 const ORDER_COLUMNS = "id, tab_id, table_id, status, source, ready_minutes, created_at, accepted_at, ready_at";
 
@@ -74,7 +95,19 @@ async function ensureTab(tableId: string, venueId: string): Promise<TabRow> {
 
 async function linesFor(orderIds: string[], venueId: string): Promise<LineRow[]> {
   if (!orderIds.length) return [];
-  return must(await db().from("order_items").select("order_id, name_en, name_ar, price_fils, qty, note").eq("venue_id", venueId).in("order_id", orderIds)) as LineRow[];
+  return must(await db().from("order_items").select("order_id, item_id, name_en, name_ar, price_fils, qty, note").eq("venue_id", venueId).in("order_id", orderIds)) as LineRow[];
+}
+
+/** A tab's lines added up per dish and price, in the order they were first ordered. */
+export function billLines(lines: { name_en: string; name_ar?: string | null; price_fils: number; qty: number }[]): { name: string; nameAr: string | null; qty: number; priceFils: number }[] {
+  const out = new Map<string, { name: string; nameAr: string | null; qty: number; priceFils: number }>();
+  for (const l of lines) {
+    const key = `${l.name_en}|${l.price_fils}`;
+    const row = out.get(key) ?? { name: l.name_en, nameAr: l.name_ar ?? null, qty: 0, priceFils: l.price_fils };
+    row.qty += l.qty;
+    out.set(key, row);
+  }
+  return [...out.values()];
 }
 
 const liveTotal = (orders: { id: string; status: string }[], lines: LineRow[]) => {
@@ -87,7 +120,7 @@ export type OrderOutcome = { ok: true; orderId: string } | { ok: false; unavaila
 /** Places one round on the table's tab. Prices and names come from the menu here on the server. */
 export async function placeOrder(table: { id: string; venueId: string }, cart: Cart, by: { source: "guest" } | { source: "staff"; staffId: string }): Promise<OrderOutcome> {
   const ids = [...new Set(cart.items.map((i) => i.id))];
-  const menu = must(await db().from("menu_items").select("id, name_en, name_ar, price_fils, available, active").eq("venue_id", table.venueId).in("id", ids)) as MenuRow[];
+  const menu = must(await db().from("menu_items").select("id, name_en, name_ar, price_fils, available, active, choices").eq("venue_id", table.venueId).in("id", ids)) as MenuRow[];
   const priced = priceCart(cart, menu);
   if (!priced.ok) return priced;
 
@@ -200,6 +233,11 @@ export async function readBoard(venueId: string) {
   const calls = must(await db().from("table_requests").select("id, table_id, tab_id, kind, created_at").eq("venue_id", venueId).is("handled_at", null).order("created_at")) as { id: string; table_id: string; tab_id: string; kind: string; created_at: string }[];
   const { categories, items } = await menuRows(venueId);
   const label = (id: string) => labelOf.get(id) ?? "?";
+  // The dish as the venue's own till (Invo) calls it, so staff who key the order in there find the right button.
+  const posOf = new Map(items.filter((i) => i.pos_name).map((i) => [i.id, { pos: i.pos_name as string, posGroup: i.pos_group ?? null }]));
+  const tillName = (id?: string | null) => (id && posOf.get(id)) || {};
+  // Each dish's menu section, so the board can group a round under Drinks, Grills and so on.
+  const catOf = new Map(items.map((i) => [i.id, i.category_id]));
   const money = new Map(await Promise.all(tabIds.map(async (id) => [id, { ...(await tabMoney(venueId, id)), paying: await payingNow(venueId, id) }] as const)));
   // Tables that paid by card in the last 10 minutes, so staff can clear them.
   const recent = await recentCardPayments(venueId, new Date(Date.now() - 10 * 60_000).toISOString());
@@ -233,11 +271,15 @@ export async function readBoard(venueId: string) {
         at: o.created_at,
         acceptedAt: o.accepted_at,
         readyMinutes: o.ready_minutes,
-        lines: lines.filter((l) => l.order_id === o.id).map((l) => ({ name: l.name_en, qty: l.qty, note: l.note })),
+        lines: lines.filter((l) => l.order_id === o.id).map((l) => ({ name: l.name_en, nameAr: l.name_ar, qty: l.qty, note: l.note, cat: (l.item_id && catOf.get(l.item_id)) || null, ...tillName(l.item_id) })),
       })),
     guestCancelled: orders
       .filter((o) => o.status === "cancelled" && takenAt.has(o.id))
-      .map((o) => ({ id: o.id, table: label(o.table_id), at: takenAt.get(o.id)!, lines: lines.filter((l) => l.order_id === o.id).map((l) => ({ name: l.name_en, qty: l.qty })) })),
+      .map((o) => ({ id: o.id, table: label(o.table_id), at: takenAt.get(o.id)!, lines: lines.filter((l) => l.order_id === o.id).map((l) => ({ name: l.name_en, nameAr: l.name_ar, qty: l.qty })) })),
+    // Rounds already served on open tabs, so the till screen can show a table's whole evening. The board does not read it.
+    served: orders
+      .filter((o) => o.status === "served")
+      .map((o) => ({ id: o.id, table: label(o.table_id), at: o.created_at, lines: lines.filter((l) => l.order_id === o.id).map((l) => ({ name: l.name_en, nameAr: l.name_ar, qty: l.qty, note: l.note })) })),
     tabs: tabs.map((t) => {
       const own = orders.filter((o) => o.tab_id === t.id);
       const m = money.get(t.id);
@@ -251,26 +293,36 @@ export async function readBoard(venueId: string) {
         paying: m?.paying ?? false,
         pointsTo: t.card_id ? names.get(t.card_id) ?? null : null,
         canClose: tabCanClose(own),
+        // The bill so far, one line per dish and price, cancelled rounds left out: the till's ticket shows it.
+        lines: billLines(lines.filter((l) => own.some((o) => o.id === l.order_id && o.status !== "cancelled"))),
       };
     }),
     cardPaid: recent.map((p) => ({ id: p.id, table: label(tabOf.get(p.tab_id)?.table_id ?? ""), amountFils: p.amount_fils, method: p.method, at: p.paid_at, closed: tabOf.get(p.tab_id)?.status === "paid" })),
     menu: categories.map((c) => ({
       id: c.id,
       name: c.name_en,
-      items: items.filter((i) => i.category_id === c.id).map((i) => ({ id: i.id, name: i.name_en, priceFils: i.price_fils, available: i.available })),
+      nameAr: c.name_ar,
+      items: items.filter((i) => i.category_id === c.id).map((i) => ({ id: i.id, name: i.name_en, nameAr: i.name_ar, priceFils: i.price_fils, available: i.available })),
     })),
   };
 }
 
 export type ActResult = "ok" | "not_found" | "not_allowed" | "changed";
 
-export async function actOnOrder(venueId: string, orderId: string, action: OrderAction, minutes?: number): Promise<ActResult> {
+/** A database without 0035 has no "who pressed it" columns: the same change is then saved without them. */
+const noStaffColumns = (e: { message?: string } | null) => ORDER_STAFF_COLUMNS.some((c) => e?.message?.includes(c));
+
+export async function actOnOrder(venueId: string, orderId: string, action: OrderAction, minutes?: number, staffId?: string): Promise<ActResult> {
   const order = must(await db().from("orders").select("id, status").eq("id", orderId).eq("venue_id", venueId).maybeSingle()) as { status: OrderStatus } | null;
   if (!order) return "not_found";
-  const patch = orderPatch(order.status, action, minutes, new Date().toISOString());
+  const now = new Date().toISOString();
+  const patch = orderPatch(order.status, action, minutes, now, staffId);
   if (!patch) return "not_allowed";
   // Only if nobody else moved it since it was read.
-  const moved = must(await db().from("orders").update(patch).eq("id", orderId).eq("venue_id", venueId).eq("status", order.status).select("id")) as unknown[];
+  const save = (p: Record<string, unknown>) => db().from("orders").update(p).eq("id", orderId).eq("venue_id", venueId).eq("status", order.status).select("id");
+  let saved = await save(patch);
+  if (staffId && noStaffColumns(saved.error)) saved = await save(orderPatch(order.status, action, minutes, now)!);
+  const moved = must(saved) as unknown[];
   return moved.length ? "ok" : "changed";
 }
 
@@ -297,8 +349,15 @@ export async function handleRequest(venueId: string, requestId: string, staffId:
   return done.length > 0;
 }
 
-/** Marks the rest of a tab paid in cash and closes it, with any calls still open on it. Card first, then cash, is "mixed". */
-export async function closeTabCash(venueId: string, tabId: string, staffId: string): Promise<"ok" | "not_found" | "unfinished"> {
+/** How the cashier says the bill was paid at the till (0038): cash, the venue's card machine, or BenefitPay. */
+export const TILL_METHODS = ["cash", "card", "benefit"] as const;
+export type TillMethod = (typeof TILL_METHODS)[number];
+
+/**
+ * Marks the rest of a tab paid at the till and closes it, with any calls still open on it. `method` is what the
+ * cashier chose (cash when not said). A tab already part-paid online through the guest's phone is "mixed".
+ */
+export async function closeTabCash(venueId: string, tabId: string, staffId: string, method: TillMethod = "cash"): Promise<"ok" | "not_found" | "unfinished"> {
   const tab = must(await db().from("tabs").select("id").eq("id", tabId).eq("venue_id", venueId).eq("status", "open").maybeSingle());
   if (!tab) return "not_found";
   const orders = must(await db().from("orders").select("status").eq("tab_id", tabId).eq("venue_id", venueId)) as { status: string }[];
@@ -306,9 +365,10 @@ export async function closeTabCash(venueId: string, tabId: string, staffId: stri
   const now = new Date().toISOString();
   must(await db().from("table_requests").update({ handled_at: now, handled_by: staffId }).eq("tab_id", tabId).eq("venue_id", venueId).is("handled_at", null).select("id"));
   const { paidFils } = await tabMoney(venueId, tabId);
-  const closed = must(await db().from("tabs").update({ status: "paid", paid_method: paidFils > 0 ? "mixed" : "cash", closed_at: now, closed_by: staffId }).eq("id", tabId).eq("venue_id", venueId).eq("status", "open").select("id")) as unknown[];
+  const closed = must(await db().from("tabs").update({ status: "paid", paid_method: paidFils > 0 ? "mixed" : method, closed_at: now, closed_by: staffId }).eq("id", tabId).eq("venue_id", venueId).eq("status", "open").select("id")) as unknown[];
   if (!closed.length) return "not_found";
-  await awardTabPoints(venueId, tabId);
+  // Points for a points venue; at a visit-card venue the paid bill counts the guest's visit by itself.
+  await rewardPaidTab(venueId, tabId, staffId);
   return "ok";
 }
 
@@ -349,8 +409,8 @@ export async function addCategory(venueId: string, nameEn: string, nameAr: strin
   must(await db().from("menu_categories").insert({ venue_id: venueId, name_en: nameEn, name_ar: nameAr, sort: Date.now() % 2_000_000_000 }).select("id"));
 }
 
-export type ItemFields = { nameEn: string; nameAr: string | null; noteEn: string | null; noteAr: string | null; priceFils: number };
-const itemColumns = (f: ItemFields) => ({ name_en: f.nameEn, name_ar: f.nameAr, note_en: f.noteEn, note_ar: f.noteAr, price_fils: f.priceFils });
+export type ItemFields = { nameEn: string; nameAr: string | null; noteEn: string | null; noteAr: string | null; priceFils: number; choices?: Choice[]; posName?: string | null; posGroup?: string | null };
+const itemColumns = (f: ItemFields) => ({ name_en: f.nameEn, name_ar: f.nameAr, note_en: f.noteEn, note_ar: f.noteAr, price_fils: f.priceFils, ...(f.posName !== undefined ? { pos_name: f.posName || null, pos_group: f.posGroup || null } : {}), ...(f.choices ? { choices: f.choices.length ? f.choices : null } : {}) });
 
 export async function addItem(venueId: string, categoryId: string, fields: ItemFields): Promise<boolean> {
   const category = must(await db().from("menu_categories").select("id").eq("id", categoryId).eq("venue_id", venueId).eq("active", true).maybeSingle());
@@ -390,14 +450,23 @@ async function allSince<T>(table: string, columns: string, venueId: string, sinc
   }
 }
 
+type ReportOrderRow = { id: string; status: string; created_at: string; accepted_at: string | null; ready_at: string | null; source?: string | null; created_by?: string | null; accepted_by?: string | null };
+
 export async function serviceReport(venueId: string, sinceIso: string) {
-  const orders = await allSince<{ id: string; status: string; created_at: string; accepted_at: string | null; ready_at: string | null }>("orders", "id, status, created_at, accepted_at, ready_at", venueId, sinceIso);
+  const ORDER_COLUMNS = "id, status, created_at, accepted_at, ready_at, source, created_by";
+  // "accepted_by" came with 0035: a database without it still gets the rest of the report.
+  const orders = await allSince<ReportOrderRow>("orders", `${ORDER_COLUMNS}, accepted_by`, venueId, sinceIso)
+    .catch((e: Error) => { if (!noStaffColumns(e)) throw e; return allSince<ReportOrderRow>("orders", ORDER_COLUMNS, venueId, sinceIso); });
   const lines = await allSince<{ order_id: string; name_en: string; price_fils: number; qty: number; created_at: string }>("order_items", "order_id, name_en, price_fils, qty, created_at", venueId, sinceIso);
-  const requests = await allSince<{ kind: string; created_at: string; handled_at: string | null }>("table_requests", "kind, created_at, handled_at", venueId, sinceIso);
+  const requests = await allSince<{ kind: string; created_at: string; handled_at: string | null; handled_by: string | null }>("table_requests", "kind, created_at, handled_at, handled_by", venueId, sinceIso);
   const cancelled = new Set(orders.filter((o) => o.status === "cancelled").map((o) => o.id));
+  const live = orders.filter((o) => !cancelled.has(o.id));
+  // Names of the whole team, people since switched off included, so their past work keeps its name.
+  const team = must(await db().from("staff_users").select("id, name").eq("venue_id", venueId)) as { id: string; name: string }[];
   return {
     rounds: orders.length - cancelled.size,
-    waits: waitTable(orders.filter((o) => !cancelled.has(o.id)), requests),
+    waits: waitTable(live, requests),
+    staff: staffTable(live, requests, new Map(team.map((s) => [s.id, s.name]))),
     sales: salesReport(lines, cancelled),
   };
 }

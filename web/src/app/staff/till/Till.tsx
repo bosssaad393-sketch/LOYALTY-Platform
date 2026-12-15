@@ -1,0 +1,423 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { bahrainTime, filsMoney } from "@/lib/format";
+import { minutesBetween } from "@/lib/table/rules";
+import { tx } from "@/lib/uiArabic";
+import { LangToggle, UiLangProvider, useT, type T, type UiLang } from "@/lib/uiLang";
+import OrderSheet from "./OrderSheet";
+import ScanSheet from "./ScanSheet";
+import { alertIds, filterCounts, freshIds, groupTables, matchesFilter, tileFor, type BoardData, type BoardLine, type Tile, type TillFilter } from "./tillState";
+import "./till.css";
+import TablesLock, { lockTables } from "../TablesLock";
+import MoveForm, { type MoveTarget } from "../MoveForm";
+
+const POLL_MS = 4000;
+/** In the background it still checks, less often, so the alert can reach a screen that is switched away. Same as the board. */
+const HIDDEN_EVERY = 4;
+const money = filsMoney;
+/** A dish name in the screen's language: Arabic when the screen is Arabic and the dish has an Arabic name. */
+const dish = (t: T, x: { name: string; nameAr?: string | null }) => (t.lang === "ar" && x.nameAr) || x.name;
+const waited = (from: string, now: string) => Math.max(0, Math.floor(minutesBetween(from, now)));
+/** A round waiting this long is marked late, as on the board. */
+const LATE_MIN = 15;
+
+/** What each call asks for, as the board words it. */
+const CALL: Record<string, string> = { coal: tx("Coal"), waiter: tx("Waiter"), bill: tx("Bill"), cash: tx("Pay cash: bring the bill"), machine: tx("Pay by card: bring the card machine"), reward: tx("Reward: paid with points") };
+/** The short word on a tile's marker. */
+const MARK: Record<string, string> = { coal: tx("Coal"), waiter: tx("Waiter"), bill: tx("Bill"), cash: tx("Bill"), machine: tx("Card machine"), reward: tx("Reward") };
+const GROUP: Record<"inside" | "outside" | "all", string> = { inside: tx("Inside"), outside: tx("Outside"), all: tx("Tables") };
+const FILTERS: [TillFilter, string][] = [["all", tx("All")], ["attention", tx("Needs attention")], ["open", tx("Open bills")]];
+
+/** The board's two-note chime, made in the browser so there is no sound file to load. */
+function chime(ctx: AudioContext) {
+  const t = ctx.currentTime;
+  for (const [i, f] of [880, 1320].entries()) {
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, t + i * 0.18);
+    g.gain.exponentialRampToValueAtTime(0.35, t + i * 0.18 + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + i * 0.18 + 0.5);
+    o.connect(g).connect(ctx.destination);
+    o.start(t + i * 0.18);
+    o.stop(t + i * 0.18 + 0.55);
+  }
+}
+
+/** A button for something that cannot be taken back: the first tap asks, a second within four seconds does it (as on the board). */
+function Sure({ label, again, className, disabled, onSure }: { label: string; again: string; className: string; disabled?: boolean; onSure: () => void }) {
+  const [armed, setArmed] = useState(false);
+  useEffect(() => {
+    if (!armed) return;
+    const timer = setTimeout(() => setArmed(false), 4000);
+    return () => clearTimeout(timer);
+  }, [armed]);
+  return (
+    <button type="button" className={`${className}${armed ? " armed" : ""}`} disabled={disabled} aria-live="polite" onBlur={() => setArmed(false)} onClick={() => { if (armed) { setArmed(false); onSure(); } else setArmed(true); }}>
+      {armed ? again : label}
+    </button>
+  );
+}
+
+/** The state of a tile in words, so it never rests on colour alone. */
+function stateWord(tile: Tile, t: T): string {
+  if (tile.state === "new") return t("{n} new", { n: tile.newRounds });
+  if (tile.state === "open") return t("Bill open");
+  return t("Free");
+}
+
+export default function Till({ lang = "en", ...props }: { venue: string; lang?: UiLang; role: string; /** The server says this browser has not unlocked the tables (lib/boardLock.ts). */ locked?: boolean }) {
+  return <UiLangProvider lang={lang}><TillScreen {...props} /></UiLangProvider>;
+}
+
+function TillScreen({ venue, role, locked: startLocked = false }: { venue: string; role: string; locked?: boolean }) {
+  const t = useT();
+  // Locked = the PIN screen shows and nothing is fetched until a PIN opens it again (the server refuses anyway).
+  const [locked, setLockedState] = useState(startLocked);
+  const lockedRef = useRef(startLocked);
+  const setLocked = useCallback((on: boolean) => { lockedRef.current = on; setLockedState(on); }, []);
+  const [data, setData] = useState<BoardData | null>(null);
+  // Empty until the page is running in the browser, so the clock never differs between the server and the browser.
+  const [now, setNow] = useState("");
+  const [offline, setOffline] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [filter, setFilter] = useState<TillFilter>("all");
+  const [selected, setSelected] = useState<string | null>(null);
+  const [scan, setScan] = useState(false);
+  /** Taking an order: undefined = closed, null = open with no table yet, else the table it is for. */
+  const [taking, setTaking] = useState<string | null | undefined>(undefined);
+  // Alerts are always on at the till and cannot be switched off (Saad, 2026-12-01). A browser only lets a page play
+  // sound after the screen has been touched once, so the first touch anywhere unlocks it; `sound` says whether it has.
+  const [sound, setSound] = useState(false);
+  const audio = useRef<AudioContext | null>(null);
+  const seen = useRef<Set<string> | null>(null);
+
+  const load = useCallback(async () => {
+    if (lockedRef.current) return;
+    const res = await fetch("/api/staff/board").catch(() => null);
+    if (!res) { setOffline(true); return; }
+    if (res.status === 401) { window.location.assign("/staff"); return; }
+    if (res.status === 423) { setLocked(true); setData(null); return; }
+    if (!res.ok) { setOffline(true); return; }
+    const d = await res.json().catch(() => null);
+    if (!d) { setOffline(true); return; }
+    setOffline(false);
+    setData(d);
+  }, [setLocked]);
+
+  useEffect(() => {
+    const first = setTimeout(() => { setNow(new Date().toISOString()); void load(); }, 0);
+    let tick = 0;
+    const poll = setInterval(() => { tick++; if (!document.hidden || tick % HIDDEN_EVERY === 0) void load(); }, POLL_MS);
+    const clock = setInterval(() => setNow(new Date().toISOString()), 15_000);
+    return () => { clearTimeout(first); clearInterval(poll); clearInterval(clock); };
+  }, [load]);
+
+  // A new round, a new call, a card payment or a round a guest took back rings once (the board's rule).
+  useEffect(() => {
+    if (!data) return;
+    const ids = alertIds(data);
+    if (!seen.current) { seen.current = new Set(ids); return; }
+    const fresh = freshIds(seen.current, ids);
+    for (const id of fresh) seen.current.add(id);
+    if (!fresh.length) return;
+    if (audio.current) { void audio.current.resume().catch(() => {}); chime(audio.current); }
+    navigator.vibrate?.([200, 100, 200]);
+  }, [data]);
+
+  // The first touch or key press anywhere on the screen switches the sound on, and every later one keeps it awake
+  // (a tablet may put the sound to sleep after a while).
+  useEffect(() => {
+    const wake = () => {
+      const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!Ctx) return;
+      const first = !audio.current;
+      audio.current ??= new Ctx();
+      void audio.current.resume().then(() => { if (first && audio.current) chime(audio.current); setSound(true); }).catch(() => {});
+    };
+    // On the finished tap ("click"), never on the press: the label gets shorter when sound comes on, and if that
+    // happened mid-press the buttons would slide from under the finger and the first tap would be lost (2026-12-08).
+    window.addEventListener("click", wake);
+    window.addEventListener("keydown", wake);
+    return () => { window.removeEventListener("click", wake); window.removeEventListener("keydown", wake); };
+  }, []);
+
+  // An error stays on screen for a few seconds, then goes, so an old message is never mistaken for a new one.
+  useEffect(() => {
+    if (!error) return;
+    const timer = setTimeout(() => setError(null), 6000);
+    return () => clearTimeout(timer);
+  }, [error]);
+
+  // One action at a time: a double tap on Served, Done or Close sends once, not twice (the second would fail).
+  const pending = useRef(false);
+  async function act(path: string, body: unknown): Promise<boolean> {
+    if (pending.current) return false;
+    pending.current = true;
+    try { return await send(path, body); } finally { pending.current = false; }
+  }
+  async function send(path: string, body: unknown): Promise<boolean> {
+    setError(null);
+    const res = await fetch(`/api/staff/board/${path}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
+    if (!res) { setError(t("No connection. Try again.")); return false; }
+    const d = await res.json().catch(() => ({}));
+    if (res.status === 401) { window.location.assign("/staff"); return false; }
+    if (res.status === 423) { setLocked(true); setData(null); return false; }
+    if (!res.ok) { setError(t(typeof d.error === "string" ? d.error : "Something went wrong.")); void load(); return false; }
+    if (!d || !Array.isArray(d.tables)) { void load(); return true; }
+    setData(d);
+    setNow(new Date().toISOString());
+    return true;
+  }
+
+  const groups = useMemo(() => {
+    if (!data) return [];
+    return groupTables(data.tables).map((g) => ({ key: g.key, tiles: g.tables.map((tb) => tileFor(tb, data)) }));
+  }, [data]);
+  const tiles = useMemo(() => groups.flatMap((g) => g.tiles), [groups]);
+  const counts = filterCounts(tiles);
+  const closeScan = useCallback(() => setScan(false), []);
+  const closePanel = useCallback(() => setSelected(null), []);
+
+  // Escape closes the table panel (the scan sheet handles its own).
+  useEffect(() => {
+    if (!selected || scan) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") closePanel(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [selected, scan, closePanel]);
+
+  const pickedTable = data?.tables.find((x) => x.id === selected) ?? null;
+  const picked = pickedTable ? tiles.find((x) => x.id === pickedTable.id) ?? null : null;
+
+  if (locked) return <TablesLock venue={venue} onOpen={() => { setLocked(false); void load(); }} />;
+
+  return (
+    <main className="tl" dir={t.dir} lang={t.lang}>
+      <header className="tl-top">
+        <div className="tl-id">
+          <p className="tl-venue">{venue}</p>
+          <p className="tl-clock" aria-label={t("Time now")}>{now && <time dateTime={now}>{bahrainTime(now)}</time>}</p>
+        </div>
+        <div className="tl-tools">
+          <button type="button" className="tl-btn tl-ordernew" onClick={() => setTaking(selected)}>{t("Take order")}</button>
+          <button type="button" className="tl-btn tl-scanbtn" onClick={() => setScan(true)}>{t("Scan card")}</button>
+          <span className={`tl-btn tl-alerts${sound ? " on" : ""}`} role="status">{sound ? t("Alerts on") : t("Touch the screen once for sound")}</span>
+          <a className="tl-btn tl-link" href="/staff/board">{t("Table board")}</a>
+          <a className="tl-btn tl-link" href="/staff">{t("Staff app")}</a>
+          <LangToggle className="tl-btn tl-link" staff />
+          <button type="button" className="tl-btn tl-link" aria-label={t("Lock the tables on this screen")} onClick={() => { setLocked(true); setData(null); void lockTables(); }}>{t("Lock")}</button>
+        </div>
+      </header>
+
+      {offline && <p className="tl-banner bad" role="alert">{t("No connection. This screen may be out of date.")}</p>}
+      <div role="alert">{error && <p className="tl-banner bad">{error}</p>}</div>
+
+      {!data || !now ? <p className="tl-loading" role="status">{offline ? t("No connection. Trying again…") : t("Loading…")}</p> : (
+        <div className={`tl-body${picked ? " has-panel" : ""}`}>
+          <section className="tl-floor" aria-label={t("Tables")}>
+            <div className="tl-filters" role="group" aria-label={t("Show tables")}>
+              {FILTERS.map(([f, label]) => (
+                <button key={f} type="button" className={filter === f ? "on" : ""} aria-pressed={filter === f} onClick={() => setFilter(f)}>
+                  {t(label)} <b>{counts[f]}</b>
+                </button>
+              ))}
+            </div>
+            {data.tables.length === 0 && <p className="tl-none">{t("No tables are set up for this venue yet.")}</p>}
+            {data.tables.length > 0 && filter !== "all" && counts[filter] === 0 && (
+              <p className="tl-none">{filter === "attention" ? t("Nothing needs attention right now.") : t("No open bills.")}</p>
+            )}
+            {groups.map((g) => {
+              const shown = g.tiles.filter((x) => matchesFilter(x, filter));
+              if (!shown.length) return null;
+              return (
+                <div key={g.key} className="tl-group">
+                  {(groups.length > 1 || g.key !== "all") && <h2 className="tl-gh">{t(GROUP[g.key])}</h2>}
+                  <div className="tl-tiles">
+                    {shown.map((x) => (
+                      <button key={x.id} type="button" className={`tl-tile ${x.state}${selected === x.id ? " picked" : ""}`} aria-pressed={selected === x.id} onClick={() => setSelected(selected === x.id ? null : x.id)}>
+                        <span className="tl-tname">{x.label}</span>
+                        {x.calls.length > 0 && <span className="tl-mark">{t(MARK[x.calls[0]] ?? tx("Call"))}{x.calls.length > 1 ? ` +${x.calls.length - 1}` : ""}</span>}
+                        <span className="tl-tstate">{stateWord(x, t)}</span>
+                        <span className="tl-ttotal">{x.totalFils !== null ? money(x.totalFils) : " "}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+          </section>
+
+          {picked && pickedTable && (
+            <>
+              <div className="tl-panelscrim" aria-hidden="true" onClick={closePanel} />
+              <TablePanel key={pickedTable.id} label={pickedTable.label} tile={picked} data={data} now={now} act={act} onClose={closePanel}
+                targets={tiles.filter((x) => x.id !== pickedTable.id).map((x) => ({ id: x.id, label: x.label, busy: x.state !== "free" || x.calls.length > 0 }))}
+                onMoved={(toId) => setSelected(toId)} onTake={() => setTaking(pickedTable.id)} />
+            </>
+          )}
+          {!picked && <aside className="tl-hint"><p>{t("Tap a table to see its rounds and bill.")}</p></aside>}
+        </div>
+      )}
+
+      {scan && <ScanSheet role={role} onClose={closeScan} />}
+      {taking !== undefined && data && (
+        <OrderSheet data={data} tableId={taking} error={error} onClose={() => { setTaking(undefined); setError(null); }}
+          send={async (tableId, items) => { const ok = await act("add", { tableId, items }); if (ok) setSelected(tableId); return ok; }} />
+      )}
+    </main>
+  );
+}
+
+
+function Lines({ lines }: { lines: BoardLine[] }) {
+  const t = useT();
+  return (
+    <ul className="tl-lines">
+      {lines.map((l, i) => <li key={i}><b>{l.qty}×</b> <span>{dish(t, l)}{l.pos && <small className="pos">Invo: {l.posGroup ? `${l.posGroup} › ` : ""}{l.pos}</small>}{l.note && <small>{l.note}</small>}</span></li>)}
+    </ul>
+  );
+}
+
+/** One table: its calls, every round on the open tab with what to do next, and the bill. The board's actions, unchanged. */
+/** Why a round is cancelled: the usual reasons as one tap, or the cashier's own words. The owner reads it in the activity log. */
+const CANCEL_REASONS = [tx("Guest changed their mind"), tx("Sold out"), tx("Entered by mistake"), tx("Guest left")];
+
+function TablePanel({ label, tile, data, now, act, onClose, targets, onMoved, onTake }: { label: string; tile: Tile; data: BoardData; now: string; act: (path: string, body: unknown) => Promise<boolean>; onClose: () => void; /** The other tables, to move this bill to. `busy` = it has its own bill: moving there joins the two. */ targets: MoveTarget[]; onMoved: (toTableId: string) => void; /** Opens Take order for this table. */ onTake: () => void }) {
+  const t = useT();
+  // Cancelling asks for a reason first (Saad, 2026-12-01). `cancelling` is the round being cancelled.
+  const [cancelling, setCancelling] = useState<string | null>(null);
+  const [reason, setReason] = useState("");
+  const [moving, setMoving] = useState(false);
+  const [moveTo, setMoveTo] = useState("");
+  const [busy, setBusy] = useState(false);
+  const why = reason.trim();
+  async function cancelRound(orderId: string) {
+    if (why.length < 3 || busy) return;
+    setBusy(true);
+    const ok = await act("order", { orderId, action: "cancel", reason: why });
+    setBusy(false);
+    if (ok) { setCancelling(null); setReason(""); }
+  }
+  const calls = data.calls.filter((c) => c.table === label);
+  const rounds = data.orders.filter((o) => o.table === label);
+  const served = (data.served ?? []).filter((o) => o.table === label);
+  const tab = data.tabs.find((x) => x.table === label);
+  const paid = (data.cardPaid ?? []).filter((p) => p.table === label);
+  const gone = (data.guestCancelled ?? []).filter((c) => c.table === label);
+  const empty = !tab && calls.length === 0 && rounds.length === 0 && paid.length === 0 && gone.length === 0;
+  const head = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { head.current?.focus({ preventScroll: true }); }, []);
+
+  return (
+    <aside className="tl-panel" aria-labelledby="tl-panel-h">
+      <header className="tl-phead">
+        <div>
+          <h2 id="tl-panel-h" ref={head} tabIndex={-1}>{t("Table {label}", { label })}</h2>
+          <p className="tl-pstate">{stateWord(tile, t)}</p>
+        </div>
+        <button type="button" className="tl-btn" onClick={onClose}>{t("Close")}</button>
+      </header>
+
+      <div className="tl-pbody">
+        <button type="button" className="tl-btn tl-ordernew tl-paneltake" onClick={onTake}>{t("Take order for this table")}</button>
+        {empty && <p className="tl-none">{t("Nothing open on this table.")}</p>}
+
+        {calls.map((c) => {
+          const m = waited(c.at, now);
+          return (
+            <article key={c.id} className={`tl-call${m >= 5 ? " late" : ""}`}>
+              <div className="tl-row"><strong>{t(CALL[c.kind] ?? c.kind)}</strong><span className="tl-min">{t("{n} min", { n: m })}</span></div>
+              {(c.kind === "cash" || c.kind === "machine") && tab && <p className="tl-sub">{t("To collect {money}", { money: money(tab.balanceFils) })}</p>}
+              {c.kind === "reward" && <p className="tl-sub">{c.guest ? t("{name} used their points. Bring: {reward}", { name: c.guest, reward: c.reward || t("the reward") }) : t("Points already taken. Bring: {reward}", { reward: c.reward || t("the reward") })}</p>}
+              <button type="button" className="tl-btn tl-do" onClick={() => act("request", { requestId: c.id })}>{c.kind === "reward" ? t("Served") : t("Done")}</button>
+            </article>
+          );
+        })}
+
+        {paid.map((p) => (
+          <p key={p.id} className="tl-note ok">{t("Paid {money} by card.", { money: money(p.amountFils) })} {p.closed ? t("Tab closed. The table can be cleared.") : t("Part paid. The rest is still open on the tab.")}</p>
+        ))}
+        {gone.map((c) => (
+          <p key={c.id} className="tl-note">{t("The guest took back a round: {items}", { items: c.lines.map((l) => `${l.qty}× ${dish(t, l)}`).join(", ") })}</p>
+        ))}
+
+        {/* One step (owner, 2026-12-01): a round is new until it is served. No time promise, no accept or ready. */}
+        {rounds.map((o) => {
+          const m = waited(o.at, now);
+          return (
+            <article key={o.id} className={`tl-round new${m >= LATE_MIN ? " late" : ""}`}>
+              <div className="tl-row">
+                <span className="tl-status">{t("Not served yet")}</span>
+                <span className="tl-min">{t("{n} min", { n: m })}</span>
+              </div>
+              <Lines lines={o.lines} />
+              <button type="button" className="tl-btn tl-do tl-serve" onClick={() => act("order", { orderId: o.id, action: "serve" })}>{t("Served")}</button>
+              {o.status !== "ready" && cancelling !== o.id && <button type="button" className="tl-quiet" onClick={() => { setCancelling(o.id); setReason(""); }}>{t("Cancel this round")}</button>}
+              {cancelling === o.id && (
+                <form className="tl-why" onSubmit={(e) => { e.preventDefault(); void cancelRound(o.id); }}>
+                  <p className="tl-sub">{t("Why is it cancelled? The owner sees this.")}</p>
+                  <div className="tl-whychips">
+                    {CANCEL_REASONS.map((r) => <button key={r} type="button" className={`tl-chip${why === t(r) ? " on" : ""}`} aria-pressed={why === t(r)} onClick={() => setReason(t(r))}>{t(r)}</button>)}
+                  </div>
+                  <label className="tl-whyfield">
+                    <span className="tl-sr">{t("Reason")}</span>
+                    <input value={reason} maxLength={200} onChange={(e) => setReason(e.target.value)} placeholder={t("Or write the reason")} autoComplete="off" dir="auto" />
+                  </label>
+                  <div className="tl-whyacts">
+                    <button type="submit" className="tl-btn tl-danger" disabled={why.length < 3 || busy}>{t("Cancel the round")}</button>
+                    <button type="button" className="tl-btn" onClick={() => { setCancelling(null); setReason(""); }}>{t("Keep it")}</button>
+                  </div>
+                </form>
+              )}
+            </article>
+          );
+        })}
+
+        {served.length > 0 && (
+          <details className="tl-served">
+            <summary>{t("Served rounds: {n}", { n: served.length })}</summary>
+            {served.map((o) => (
+              <article key={o.id} className="tl-round served">
+                <div className="tl-row"><span className="tl-status">{t("Served")}</span><span className="tl-min">{bahrainTime(o.at)}</span></div>
+                <Lines lines={o.lines} />
+              </article>
+            ))}
+          </details>
+        )}
+
+        {tab && (
+          <section className="tl-bill" aria-label={t("Bill")}>
+            <div className="tl-row tl-billtop"><span>{t("Tab total")}</span><b>{money(tab.totalFils)}</b></div>
+            {(tab.lines ?? []).length > 0 && (
+              <ul className="tl-billlines">
+                {tab.lines!.map((l) => <li key={`${l.name}|${l.priceFils}`}><span>{l.qty}× {dish(t, l)}</span><span>{money(l.priceFils * l.qty)}</span></li>)}
+              </ul>
+            )}
+            {tab.paidFils > 0 && <p className="tl-sub">{t("Paid by card {paid} · Left {left}", { paid: money(tab.paidFils), left: money(tab.balanceFils) })}</p>}
+            <p className="tl-sub">{t("Open {n} min", { n: waited(tab.openedAt, now) })}{tab.paying ? ` · ${t("The guest has the card payment page open")}` : ""}</p>
+            <p className="tl-sub">{tab.pointsTo ? t("Points go to {name}'s card when paid.", { name: tab.pointsTo }) : t("No guest card on this tab.")}</p>
+            {/* The cashier says how it was paid (Saad, 2026-12-01). Tap twice: closing a bill cannot be undone here. */}
+            <p className="tl-sub tl-paylabel">{tab.paidFils > 0 ? t("The rest was paid by") : t("Paid by")}</p>
+            <div className="tl-pay">
+              <Sure className="tl-btn tl-close" disabled={!tab.canClose} label={t("Cash")} again={t("Tap again to close the tab")} onSure={() => act("close", { tabId: tab.id, method: "cash" })} />
+              <Sure className="tl-btn tl-close" disabled={!tab.canClose} label={t("Card")} again={t("Tap again to close the tab")} onSure={() => act("close", { tabId: tab.id, method: "card" })} />
+              <Sure className="tl-btn tl-close" disabled={!tab.canClose} label={t("Benefit")} again={t("Tap again to close the tab")} onSure={() => act("close", { tabId: tab.id, method: "benefit" })} />
+            </div>
+            {!tab.canClose && <p className="tl-sub">{t("A round is still open on this tab.")}</p>}
+
+            {/* The guests changed tables: the bill, its rounds and its calls go with them (or join the bill already there). */}
+            {!moving ? (
+              <button type="button" className="tl-quiet tl-movebtn" onClick={() => { setMoving(true); setMoveTo(""); }}>{t("Move to another table")}</button>
+            ) : (
+              <MoveForm targets={targets} value={moveTo} onChange={setMoveTo} busy={busy} formClass="tl-why" fieldClass="tl-whyfield" noteClass="tl-sub" actsClass="tl-whyacts" goClass="tl-btn tl-do" keepClass="tl-btn"
+                onCancel={() => setMoving(false)}
+                onMove={async (join) => { setBusy(true); const ok = await act("move", { tabId: tab.id, toTableId: moveTo, join }); setBusy(false); if (ok) { setMoving(false); onMoved(moveTo); } }} />
+            )}
+          </section>
+        )}
+      </div>
+    </aside>
+  );
+}

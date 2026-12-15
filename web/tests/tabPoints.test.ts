@@ -20,6 +20,8 @@ vi.mock("../src/lib/supabase", async () => {
   return { db: () => makeDb(h.state) };
 });
 vi.mock("../src/lib/staffAuth", () => ({ currentStaff: async () => h.staff }));
+// These screens need the tables PIN too (boardLock.ts); here it has been typed.
+vi.mock("next/headers", async () => (await import("./helpers/tablesUnlocked")).tablesUnlockedHeaders(() => h.staff?.id));
 vi.mock("../src/lib/googleWallet", () => ({ googleWalletConfigured: () => false, updatePoints: async () => {} }));
 vi.mock("../src/lib/apns", () => ({ notifyAppleDevices: async (cardId: string) => { h.pushed.push(cardId); } }));
 vi.mock("../src/lib/ledgerDb", () => ({
@@ -170,14 +172,14 @@ describe("points when the tab is paid", () => {
     h.fail = "bill is too small to earn points";
     expect((await closePOST(req("POST", { tabId: TABA }))).status).toBe(200);
     expect(tab()).toMatchObject({ status: "paid", points_added: 0 });
-    expect(h.state.tables.audit_log).toHaveLength(0);
+    expect(h.state.tables.audit_log.filter((a) => a.action !== "bill_closed")).toHaveLength(0);
   });
   it("logs a failure for the owner without stopping the close", async () => {
     await view(CARD_A);
     h.fail = "database is down";
     expect((await closePOST(req("POST", { tabId: TABA }))).status).toBe(200);
     expect(tab().status).toBe("paid");
-    expect(h.state.tables.audit_log.map((a) => a.action)).toEqual(["tab_points_failed"]);
+    expect(h.state.tables.audit_log.map((a) => a.action)).toEqual(["tab_points_failed", "bill_closed"]);
   });
   it("a card payment through Tap closes the tab and adds the points by themselves", async () => {
     vi.stubEnv("TAP_SECRET_KEY", "sk_test_INVENTEDinventedKEY123");

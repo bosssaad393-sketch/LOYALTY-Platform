@@ -16,7 +16,7 @@ export async function POST(request: Request) {
     const photo = parsePhoto(parsed.data.image);
     if (!photo) return fail("Please choose a JPEG, PNG or WebP photo.");
     await setItemPhoto(staff.venueId, parsed.data.id, await storePhoto(staff.venueId, parsed.data.id, photo));
-    return Response.json({ menu: await readMenu(staff.venueId) });
+    return Response.json({ menu: await readMenu(staff.venueId, { all: true }) });
   });
 }
 
@@ -25,6 +25,6 @@ export async function DELETE(request: Request) {
     const parsed = Delete.safeParse(await request.json().catch(() => null));
     if (!parsed.success) return fail("Check the item.");
     if (!(await setItemPhoto(staff.venueId, parsed.data.id, null))) return fail("Item not found.", 404);
-    return Response.json({ menu: await readMenu(staff.venueId) });
+    return Response.json({ menu: await readMenu(staff.venueId, { all: true }) });
   });
 }

@@ -1,0 +1,11 @@
+{
+  "niche": {
+    "x": 60.5,
+    "y": 20,
+    "w": 32,
+    "h": 64
+  },
+  "lit": true,
+  "wallLoop": true,
+  "wordmark": 2.319
+}

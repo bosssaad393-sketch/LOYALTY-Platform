@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { db } from "@/lib/supabase";
 import { fail } from "@/lib/staffApi";
+import { doorCookie } from "@/lib/staffDoor";
 import { generatePin, setPin } from "@/lib/pin";
 import { MAX_WAITING, joinedEvent, readInvite, waitingIds } from "@/lib/teamInvite";
 
@@ -29,7 +30,10 @@ export async function POST(request: Request) {
       throw new Error("could not make a free PIN");
     }
     await db().from("audit_log").insert(joinedEvent(venueId, id, name));
-    return Response.json({ name, pin }, { headers: { "cache-control": "no-store" } });
+    // The join link lets this phone in through the staff door too, so "Go to sign in" works (lib/staffDoor.ts).
+    const res = Response.json({ name, pin }, { headers: { "cache-control": "no-store" } });
+    res.headers.append("set-cookie", doorCookie());
+    return res;
   } catch (err) {
     console.error("team join failed", err instanceof Error ? err.message : err);
     return fail("Something went wrong. Please try again.", 500);
