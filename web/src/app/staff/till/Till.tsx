@@ -1,5 +1,6 @@
 "use client";
 
+import TabGuests from "./TabGuests";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { bahrainTime, filsMoney } from "@/lib/format";
 import { minutesBetween } from "@/lib/table/rules";
@@ -577,7 +578,7 @@ function TablePanel({ label, tile, data, now, act, onClose, targets, onMoved, on
             {data.till && <BillTools tab={tab} till={data.till} act={act} isManager={isManager} payDisabled={!tab.canClose} />}
             {tab.paidFils > 0 && <p className="tl-sub">{(tab.onlineFils ?? tab.paidFils) === tab.paidFils ? t("Paid by card {paid} · Left {left}", { paid: money(tab.paidFils), left: money(tab.balanceFils) }) : t("Paid {paid} · Left {left}", { paid: money(tab.paidFils), left: money(tab.balanceFils) })}</p>}
             <p className="tl-sub">{t("Open {n} min", { n: waited(tab.openedAt, now) })}{tab.paying ? ` · ${t("The guest has the card payment page open")}` : ""}</p>
-            {!away && <p className="tl-sub">{tab.pointsTo ? t("Points go to {name}'s card when paid.", { name: tab.pointsTo }) : t("No guest card on this tab.")}</p>}
+            {!away && <TabGuests tabId={tab.id} guests={tab.guests ?? []} act={act} />}
             {/* The cashier says how it was paid (Saad, 2026-12-01). Tap twice: closing a bill cannot be undone here. */}
             <p className="tl-sub tl-paylabel">{tab.paidFils > 0 ? t("The rest was paid by") : t("Paid by")}</p>
             {away && isApp(away.channel) ? (

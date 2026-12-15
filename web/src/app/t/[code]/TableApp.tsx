@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useLocale, useTranslations } from "next-intl";
+import QuickJoin from "./QuickJoin";
 import { filsText, linesTotal, type RequestKind } from "@/lib/table/rules";
 import type { PayMethod } from "@/lib/tap/rules";
 import type { MenuView } from "@/lib/table/db";
@@ -16,7 +17,7 @@ import PoweredBy from "@/components/PoweredBy";
 
 type Round = { id: string; status: string; readyMinutes: number | null; acceptedAt: string | null; canCancel?: boolean; lines: { nameEn: string; nameAr: string | null; qty: number; note: string | null }[] };
 type PayState = "off" | "nothing" | "wait" | "paying" | "ready";
-type Points = { card: "mine" | "other" | "none"; estimate: number };
+type Points = { card: "mine" | "other" | "none"; estimate: number; guests?: number };
 type Reward = { points: number; goal: number; text: string; ready: boolean };
 type Tab = { rounds: Round[]; totalFils: number; paidFils: number; balanceFils: number; pay: PayState; points?: Points; reward?: Reward | null; calls: string[] };
 /** After coming back from Tap: what the payment turned out to be. */
@@ -481,17 +482,14 @@ export default function TableApp({ token, label, venueName, venueSlug, menu: ini
           )}
           {plain ? null : tab.points?.card === "mine" ? (
             <p className="tb-card on" role="status">
-              <b>{tab.points.estimate > 0 ? t("points.mine", { points: tab.points.estimate }) : t("points.mineSome")}</b>
+              <b>{tab.points.estimate > 0 ? ((tab.points.guests ?? 1) > 1 ? t("points.shared", { points: tab.points.estimate, guests: tab.points.guests ?? 1 }) : t("points.mine", { points: tab.points.estimate })) : t("points.mineSome")}</b>
               <small>{t("points.mineSub")}</small>
             </p>
-          ) : tab.points?.card === "other" ? (
+          ) : tab.points?.card === "other" && reward ? (
             <p className="tb-card"><small>{t("points.other")}</small></p>
           ) : (
-            // A new tab, so this page stays open; once the card is made, this page picks it up by itself.
-            <a className="tb-card" href={`/join/${venueSlug}`} target="_blank" rel="noopener">
-              <b>{t("cardOffer", { venue: venueName })}</b>
-              <small>{t("points.joinSub")}</small>
-            </a>
+            // "Your number is your card": joins right here, this phone then collects the points (2026-12-15).
+            <QuickJoin<Tab> token={token} venueSlug={venueSlug} shared={tab.points?.card === "other"} onJoined={(next) => setTab(next)} />
           )}
         </section>
       )}

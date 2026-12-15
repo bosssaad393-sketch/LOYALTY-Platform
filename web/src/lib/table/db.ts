@@ -9,7 +9,7 @@ import { payingNow, recentCardPayments, tabMoney } from "../tap/payments";
 import { adjustmentsOf, missing, openShiftOf, recordTillPayment, stampReceipt, tillPaymentsOf, venueTax } from "../till/store";
 import { payState } from "../tap/rules";
 import { redeemByGuest } from "../ledgerDb";
-import { cardNames, linkCard, pointsFor, rewardFor, venueRate } from "./points";
+import { cardNames, guestBriefs, linkCard, pointsFor, rewardFor, shareOf, tabCards, tabGuestsMany, venueRate } from "./points";
 import { rewardPaidTab } from "./visitOnPay";
 import { closeMethodAllowed } from "./away";
 import { awayChannelOfTab, awayRows } from "./awayDb";
@@ -205,7 +205,7 @@ export async function spendReward(table: { id: string; venueId: string }, phoneC
 }
 
 /** Whose card this tab's points go to, as the guest's page may show it: theirs, someone else's (no name), or nobody's yet. */
-export type TabPoints = { card: "mine" | "other" | "none"; estimate: number };
+export type TabPoints = { card: "mine" | "other" | "none"; estimate: number; /** Guest cards on the bill (0053). */ guests?: number };
 
 /**
  * What the guest's page shows: this table's current tab only. No names, no other tables.
@@ -225,8 +225,12 @@ export async function tableView(table: TableRef, phoneCard: string | null = null
   const money = await tabMoney(table.venueId, tab.id);
   const paying = cardOn && (await payingNow(table.venueId, tab.id));
   const linked = await linkCard(table.venueId, tab.id, tab.card_id ?? null, phoneCard);
+  // This phone's card is on the bill when it is the first card or one of the further guests (0053): its share of the points.
+  const onBill = linked ? await tabCards(table.venueId, tab.id, linked).catch(() => [linked]) : [];
+  const mine = Boolean(phoneCard && onBill.includes(phoneCard));
+  const share = shareOf(money.totalFils, onBill.length);
   const points: TabPoints = linked
-    ? { card: linked === phoneCard ? "mine" : "other", estimate: linked === phoneCard ? pointsFor(money.totalFils, await venueRate(table.venueId)) : 0 }
+    ? { card: mine ? "mine" : "other", estimate: mine ? pointsFor(linked === phoneCard ? share.first : share.each, await venueRate(table.venueId)) : 0, guests: onBill.length }
     : none;
   return {
     rounds: orders.map((o) => ({
@@ -299,6 +303,10 @@ export async function readBoard(venueId: string) {
   const recentTabs = recent.length ? (must(await db().from("tabs").select("id, table_id, status").eq("venue_id", venueId).in("id", [...new Set(recent.map((p) => p.tab_id))])) as { id: string; table_id: string; status: string }[]) : [];
   const tabOf = new Map(recentTabs.map((t) => [t.id, t]));
   const names = await cardNames(venueId, [...new Set(tabs.map((t) => t.card_id).filter((c): c is string => Boolean(c)))]);
+  // Every guest card on each open bill (0053), and what staff may know about each ("know the guest").
+  const extraGuests = await tabGuestsMany(venueId, tabIds);
+  const cardsOfTab = (t: { id: string; card_id?: string | null }) => [...new Set([t.card_id, ...(extraGuests.get(t.id) ?? [])].filter((c): c is string => Boolean(c)))];
+  const briefs = await guestBriefs(venueId, tabs.flatMap(cardsOfTab)).catch(() => new Map<string, import("./points").GuestBrief>());
   // Rounds a guest took back in the last 10 minutes, so staff who already saw one know why it went.
   const taken = must(await db().from("audit_log").select("detail, created_at").eq("venue_id", venueId).eq("action", "order_cancelled_by_guest").gte("created_at", new Date(Date.now() - 10 * 60_000).toISOString())) as { detail: { order?: string } | null; created_at: string }[];
   const takenAt = new Map(taken.filter((a) => a.detail?.order).map((a) => [a.detail!.order!, a.created_at]));
@@ -358,6 +366,7 @@ export async function readBoard(venueId: string) {
         balanceFils: m?.balanceFils ?? 0,
         paying: m?.paying ?? false,
         pointsTo: t.card_id ? names.get(t.card_id) ?? null : null,
+        guests: cardsOfTab(t).map((c) => briefs.get(c)).filter((g): g is import("./points").GuestBrief => Boolean(g)).map(({ name, visits, favourite, tags }) => ({ name, visits, favourite, tags })),
         canClose: tabCanClose(own),
         // The bill so far, one line per dish and price, cancelled rounds left out: the till's ticket shows it.
         lines: billLines(lines.filter((l) => own.some((o) => o.id === l.order_id && o.status !== "cancelled"))),

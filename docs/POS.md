@@ -125,3 +125,18 @@ or USB) as the device's printer with 80 mm paper, then start Chrome or Edge for 
 print straight to the default printer without the print box. Without it, the print box opens once per ticket.
 Printers that speak only raw ESC/POS over the network need a print server or the maker's driver; that is checked on
 site with the venue's own printer model.
+
+### Your number is your card, "It's on me", know the guest (migration 0053, 2026-12-15)
+
+- **Join at the table.** A guest whose phone has no card sees "Your number is your card" on the table page: first name,
+  mobile, terms. `POST /api/table/[code]/join` makes the card, remembers it on that phone (`orbyn_card` cookie) and puts it on
+  the open bill. No Wallet card is needed; the Wallet card stays available from the card link. A number that already has a
+  card here is never opened from the guest page (`already_member`): staff add it instead. Venues that also ask for email
+  or year of birth keep the full sign-up page (`full_form`).
+- **Staff add a member by mobile.** Till > bill > "Add a member by mobile" (`POST /api/staff/board/guest`, tables unlock).
+- **It's on me.** Every further guest card on an open bill goes into `tab_guests`. When the bill is paid, each card gets a
+  visit (visit venues) or an equal share of the bill's points (points venues; the first card keeps receipt `tab:<id>`, the
+  others `tab:<id>:<card>`, so nothing can earn twice). At most 11 further guests per bill.
+- **Know the guest.** The board's `tabs[].guests` lists each card's first name, visit count, usual dish (from earlier paid
+  bills) and labels. Never a phone, email or birthday.
+- Without 0053 the till works as before: one card per bill.

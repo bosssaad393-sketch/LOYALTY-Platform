@@ -149,3 +149,13 @@ button.tb-item-main { background: none; border: 0; padding: 2px 0; color: inheri
 .tb-look .tb-sheet-in { padding-block-end: 0; }
 .tb-lookadd .btn { flex: 1; min-width: 0; }
 .tb-lookadd .tb-step button:disabled { opacity: 0.4; cursor: default; }
+
+/* "Your number is your card" (2026-12-15): join from the table, no Wallet card needed. */
+button.tb-card.tb-quick { inline-size: 100%; text-align: start; background: none; font: inherit; cursor: pointer; }
+.tb-quickform { display: grid; gap: 10px; }
+.tb-quickform label { display: grid; gap: 4px; font-size: var(--fs-sm); color: var(--muted); }
+.tb-quickform input:not([type="checkbox"]) { inline-size: 100%; padding: 10px 12px; border: 1px solid var(--gold-dim); border-radius: var(--r-sm); background: transparent; color: var(--text); font: inherit; }
+.tb-dial { display: flex; align-items: center; gap: 8px; }
+.tb-dial > span { color: var(--text); }
+.tb-quickform .tb-check { display: flex; align-items: center; gap: 8px; color: var(--text); }
+.tb-quickerr { margin: 0; color: var(--bad, #e06464); font-size: var(--fs-sm); }

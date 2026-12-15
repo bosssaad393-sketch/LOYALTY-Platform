@@ -1,5 +1,5 @@
 -- Al Roshinah: the whole database in one file.
--- Made by web/scripts/make-roshinah-setup.py, run from the repository root (do not edit by hand): migrations 0001 to 0052 in order, then the two seeds.
+-- Made by web/scripts/make-roshinah-setup.py, run from the repository root (do not edit by hand): migrations 0001 to 0053 in order, then the two seeds.
 -- Run ONCE on Al Roshinah's OWN new, EMPTY Supabase project (SQL editor, or as one migration). Not a second time:
 -- the earliest parts stop with "already exists" on a database that has them.
 -- Checked by web/tests/roshinahSetup.test.ts, which runs this exact file on a real Postgres engine and walks a guest
@@ -2456,6 +2456,29 @@ do $$ begin
   alter table orders add constraint orders_client_ref_check check (client_ref is null or length(client_ref) between 8 and 64);
 exception when duplicate_object then null; end $$;
 create unique index if not exists orders_client_ref_once on orders (venue_id, client_ref) where client_ref is not null;
+
+-- ===================================================================================================
+-- 0053_tab_guests.sql
+-- ===================================================================================================
+-- 0053: more than one guest card on one bill ("It's on me", 2026-12-15).
+--
+-- A table's bill was linked to the first guest card seen on it (0013), so friends at the same table lost their visit or
+-- points when one of them paid for everyone. Each further guest card seen on the open bill (the guest scanned the table's
+-- QR on their own phone, or the cashier added them by mobile number) is now listed here. When the bill is paid, every
+-- card on it is counted: a visit each at a visit-card venue, an equal share of the bill's points at a points venue.
+-- tabs.card_id stays the first card, so everything that reads it keeps working.
+-- Additive only. Safe to run twice. Run after 0052, on the client's OWN database, after a backup.
+
+create table if not exists tab_guests (
+  venue_id uuid not null references venues(id) on delete cascade,
+  tab_id uuid not null references tabs(id) on delete cascade,
+  card_id uuid not null references cards(id) on delete cascade,
+  added_at timestamptz not null default now(),
+  primary key (tab_id, card_id)
+);
+create index if not exists tab_guests_venue_idx on tab_guests (venue_id, tab_id);
+
+alter table tab_guests enable row level security;
 
 -- ===================================================================================================
 -- roshinah.sql

@@ -293,3 +293,9 @@
 .tl-topts { display: block; color: var(--muted); font-size: 13px; font-weight: 400; }
 .tl-btn.sk-warn { border-color: var(--bad); color: var(--bad); }
 .ob-wait { border-color: var(--gold2); } .ob-wait ul, .tl-banner ul { margin: 6px 0 0; padding-inline-start: 18px; }
+
+/* Who is on the bill (2026-12-15): name, visit number, usual dish, labels; add a member by mobile. */
+.tl-guestlist { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
+.tl-guestlist li { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; color: var(--muted); font-size: var(--fs-base); }
+.tl-guestlist b { color: var(--text); }
+.tl-tag { padding: 0 8px; border: 1px solid var(--line, currentColor); border-radius: 999px; font-size: var(--fs-sm); }
