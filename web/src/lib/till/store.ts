@@ -94,7 +94,12 @@ export async function openShift(venueId: string, staffId: string, floatFils: num
   const r = await db().from("shifts").insert({ venue_id: venueId, z_no: (last[0]?.z_no ?? 0) + 1, opened_by: staffId, float_fils: floatFils, opened_at: new Date().toISOString(), closed_at: null }).select(SHIFT_COLUMNS).single();
   // Another till opened one at the same moment (one open shift per venue).
   if (r.error?.code === "23505") return { ok: false, reason: "open" };
-  return { ok: true, shift: must(r) as ShiftRow };
+  const shift = must(r) as ShiftRow;
+  // Money taken while no shift was open (a guest paid by card on their phone after closing time, or a till that never
+  // opened one) goes into this shift, so every payment ends up in a Z report.
+  must(await db().from("till_payments").update({ shift_id: shift.id }).eq("venue_id", venueId).is("shift_id", null).select("id"));
+  must(await db().from("tabs").update({ shift_id: shift.id }).eq("venue_id", venueId).neq("status", "open").is("shift_id", null).not("receipt_no", "is", null).select("id"));
+  return { ok: true, shift };
 }
 
 export async function cashMove(venueId: string, staffId: string, kind: "in" | "out", amountFils: number, reason: string): Promise<"ok" | "no_shift"> {
@@ -201,6 +206,38 @@ async function dishesOnTab(venueId: string, tabId: string) {
 
 // ---- payments and closing -------------------------------------------------------------------------------------------
 
+/** How long a bill stays locked by a till that took it and then went silent (lost connection mid-payment). */
+export const MONEY_LOCK_MS = 30_000;
+
+/**
+ * Runs `fn` while this till holds the bill's money lock (0054), so a double tap or two tablets at once cannot record the
+ * same cash twice or take more than the bill: the second one gets "busy". A lock older than MONEY_LOCK_MS is taken over.
+ * On a database without 0054 `fn` runs without a lock, as before.
+ */
+export async function withMoneyLock<T>(venueId: string, tabId: string, fn: () => Promise<T>): Promise<T | "busy"> {
+  const at = new Date().toISOString();
+  const take = async (stale: boolean) => {
+    let q = db().from("tabs").update({ money_lock_at: at }).eq("id", tabId).eq("venue_id", venueId).eq("status", "open");
+    q = stale ? q.lt("money_lock_at", new Date(Date.now() - MONEY_LOCK_MS).toISOString()) : q.is("money_lock_at", null);
+    return q.select("id");
+  };
+  let r = await take(false);
+  if (r.error && missing(r.error)) return fn();
+  if (r.error) throw new Error(r.error.message);
+  if (!(r.data ?? []).length) {
+    r = await take(true);
+    if (r.error) throw new Error(r.error.message);
+    // Not open any more (another till closed it), or locked by a till that is paying right now.
+    if (!(r.data ?? []).length) return "busy";
+  }
+  try {
+    return await fn();
+  } finally {
+    await db().from("tabs").update({ money_lock_at: null }).eq("id", tabId).eq("venue_id", venueId).eq("money_lock_at", at);
+  }
+}
+
+
 export async function recordTillPayment(venueId: string, tabId: string, method: string, amountFils: number, tenderedFils: number | null, staffId: string): Promise<boolean> {
   const shift = await openShiftOf(venueId);
   const r = await db().from("till_payments").insert({ venue_id: venueId, tab_id: tabId, shift_id: shift?.id ?? null, method, amount_fils: amountFils, tendered_fils: tenderedFils, staff_id: staffId, created_at: new Date().toISOString() }).select("id");
@@ -215,8 +252,13 @@ export async function recordTillPayment(venueId: string, tabId: string, method: 
  * Gives a just-closed tab its receipt number (running per venue) and keeps the bill as it was when closed, with the
  * shift it was closed in. Best effort on a database without 0048. Retries when two tills close at the same moment.
  */
-export async function stampReceipt(venueId: string, tabId: string, bill: Bill): Promise<number | null> {
+export async function stampReceipt(venueId: string, tabId: string, bill: Bill, tax?: Tax): Promise<number | null> {
   const shift = await openShiftOf(venueId);
+  // The VAT rule the bill was closed with (0054), so a reprint never changes. Best effort on a database without 0054.
+  if (tax) {
+    const f = await db().from("tabs").update({ vat_rate_bp: tax.rateBp, prices_include_vat: tax.inclusive }).eq("id", tabId).eq("venue_id", venueId).select("id");
+    if (f.error && !missing(f.error)) throw new Error(f.error.message);
+  }
   for (let i = 0; i < 5; i++) {
     const last = await rows<{ receipt_no: number | null }>(db().from("tabs").select("receipt_no").eq("venue_id", venueId).not("receipt_no", "is", null).order("receipt_no", { ascending: false }).limit(1));
     const next = (last[0]?.receipt_no ?? 0) + 1;
@@ -251,8 +293,11 @@ export async function receiptData(venueId: string, tabId: string) {
     grouped.set(k, g);
   }
   const tax = await venueTax(venueId);
+  // A closed bill is shown with the VAT it was closed with (0054), not today's settings.
+  const [frozen] = tab.status !== "open" ? await rows<{ vat_rate_bp: number | null; prices_include_vat: boolean | null }>(db().from("tabs").select("vat_rate_bp, prices_include_vat").eq("id", tabId).eq("venue_id", venueId)) : [];
+  const billTax: Tax = frozen && frozen.prices_include_vat !== null && frozen.prices_include_vat !== undefined ? { rateBp: frozen.vat_rate_bp, inclusive: frozen.prices_include_vat } : tax;
   const adjustments = (await adjustmentsOf(venueId, [tabId])).filter((a) => !a.removed);
-  const bill = billFor(lines.reduce((s, l) => s + l.price_fils * l.qty, 0), adjustments, tax);
+  const bill = billFor(lines.reduce((s, l) => s + l.price_fils * l.qty, 0), adjustments, billTax);
   const till = await tillPaymentsOf(venueId, [tabId]);
   const online = must(await db().from("payments").select("amount_fils, method, paid_at").eq("tab_id", tabId).eq("venue_id", venueId).eq("status", "captured")) as { amount_fils: number; method: string | null; paid_at: string | null }[];
   return {

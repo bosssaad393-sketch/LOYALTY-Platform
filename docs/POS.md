@@ -140,3 +140,17 @@ site with the venue's own printer model.
 - **Know the guest.** The board's `tabs[].guests` lists each card's first name, visit count, usual dish (from earlier paid
   bills) and labels. Never a phone, email or birthday.
 - Without 0053 the till works as before: one card per bill.
+
+### Money you can trust (migration 0054, 2026-12-15)
+
+From the 14 Dec audit. A till owners pay for must never get the money wrong:
+- **One till at a time on a bill.** Paid and part payments take a short lock on the bill (`tabs.money_lock_at`). A double
+  tap or a second tablet gets "Another till is taking payment on this bill" (409) instead of recording the cash twice or
+  taking more than the bill. A lock older than 30 seconds (a till that lost its connection) is taken over.
+- **Close first, then record.** The bill is switched to paid before the till payment is written, so a guest's card payment
+  that closes the same bill at the same moment is never paid again at the till. If writing the payment fails, the bill
+  reopens.
+- **Receipts keep their VAT.** The VAT rate and "prices include VAT" are saved on the bill when it closes; a reprint uses
+  them, not today's settings.
+- **Every payment lands in a Z.** Money taken while no shift was open (for example a guest paying on their phone after
+  closing) goes into the next shift that is opened.

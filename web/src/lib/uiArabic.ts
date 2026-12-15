@@ -1753,4 +1753,6 @@ export const AR: Record<string, string> = {
   "Bill not found.": "الفاتورة غير موجودة.",
   "No member here with that number. The guest can join from the table's QR.": "لا يوجد عضو بهذا الرقم. يمكن للضيف التسجيل من رمز QR على الطاولة.",
   "This bill cannot take another guest card.": "لا يمكن إضافة بطاقة ضيف أخرى إلى هذه الفاتورة.",
+  "Another till is taking payment on this bill. Check the bill and try again.": "جهاز آخر يأخذ الدفع على هذه الفاتورة. تحقق من الفاتورة وحاول مرة أخرى.",
+  "The bill changed. Check what is left and try again.": "تغيّرت الفاتورة. تحقق من المبلغ المتبقي وحاول مرة أخرى.",
 };

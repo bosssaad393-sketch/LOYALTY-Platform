@@ -4,10 +4,12 @@ import { withBoard } from "@/lib/boardLock";
 import { closeTabCash, readBoard, TILL_METHODS } from "@/lib/table/db";
 import { logTable } from "@/lib/table/audit";
 import { tabMoney } from "@/lib/tap/payments";
-import { featureOn, recordTillPayment } from "@/lib/till/store";
+import { featureOn, recordTillPayment, withMoneyLock } from "@/lib/till/store";
 import { changeFor } from "@/lib/till/money";
 import { closeMethodAllowed } from "@/lib/table/away";
 import { awayChannelOfTab } from "@/lib/table/awayDb";
+
+const BUSY = "Another till is taking payment on this bill. Check the bill and try again.";
 
 const Input = z.object({
   tabId: z.uuid(),
@@ -36,15 +38,22 @@ export async function POST(request: Request) {
     if (amountFils === m.balanceFils) {
       const r = await closeTabCash(staff.venueId, tabId, staff.id, method, tenderedFils ?? null);
       if (r === "not_found") return fail("Bill not found.", 404);
+      if (r === "busy") return fail(BUSY, 409);
       if (r === "wrong_method") return fail("Close a Talabat or Keeta order as paid through that app, and only such an order.", 409);
       if (r === "unfinished") return fail("A round on this bill is still open. Finish or cancel it first.", 409);
       await logTable(staff.venueId, staff.id, "bill_closed", { tabId }, { method, amount_fils: amountFils });
       return Response.json({ ...(await readBoard(staff.venueId)), changeFils: change, closed: tabId });
     }
     if (!(await featureOn(staff.venueId, "split"))) return fail("Split payments are switched off for the venue.", 403);
-    if (!(await recordTillPayment(staff.venueId, tabId, method, amountFils, tenderedFils ?? null, staff.id))) {
-      return fail("Split payments need the till update on the database first (migration 0048).", 409);
-    }
+    // Checked again under the bill's money lock (0054): two part payments at once can never take more than the bill.
+    const taken = await withMoneyLock(staff.venueId, tabId, async () => {
+      const now = await tabMoney(staff.venueId, tabId);
+      if (amountFils >= now.balanceFils) return "over" as const;
+      return (await recordTillPayment(staff.venueId, tabId, method, amountFils, tenderedFils ?? null, staff.id)) ? "ok" as const : "not_ready" as const;
+    });
+    if (taken === "busy") return fail(BUSY, 409);
+    if (taken === "over") return fail("The bill changed. Check what is left and try again.", 409);
+    if (taken === "not_ready") return fail("Split payments need the till update on the database first (migration 0048).", 409);
     await logTable(staff.venueId, staff.id, "bill_part_paid", { tabId }, { method, amount_fils: amountFils });
     return Response.json({ ...(await readBoard(staff.venueId)), changeFils: change });
   });

@@ -6,7 +6,7 @@ import { randomBytes } from "node:crypto";
 import { db } from "../supabase";
 import { tapOnFor } from "../tap/client";
 import { payingNow, recentCardPayments, tabMoney } from "../tap/payments";
-import { adjustmentsOf, missing, openShiftOf, recordTillPayment, stampReceipt, tillPaymentsOf, venueTax } from "../till/store";
+import { adjustmentsOf, missing, openShiftOf, recordTillPayment, stampReceipt, tillPaymentsOf, venueTax, withMoneyLock } from "../till/store";
 import { payState } from "../tap/rules";
 import { redeemByGuest } from "../ledgerDb";
 import { cardNames, guestBriefs, linkCard, pointsFor, rewardFor, shareOf, tabCards, tabGuestsMany, venueRate } from "./points";
@@ -434,24 +434,37 @@ export type TillMethod = (typeof TILL_METHODS)[number];
  * Marks the rest of a tab paid at the till and closes it, with any calls still open on it. `method` is what the
  * cashier chose (cash when not said). A tab already part-paid online through the guest's phone is "mixed".
  */
-export async function closeTabCash(venueId: string, tabId: string, staffId: string, method: TillMethod = "cash", tenderedFils?: number | null): Promise<"ok" | "not_found" | "unfinished" | "wrong_method"> {
+export async function closeTabCash(venueId: string, tabId: string, staffId: string, method: TillMethod = "cash", tenderedFils?: number | null): Promise<"ok" | "not_found" | "unfinished" | "wrong_method" | "busy"> {
   const tab = must(await db().from("tabs").select("id").eq("id", tabId).eq("venue_id", venueId).eq("status", "open").maybeSingle());
   if (!tab) return "not_found";
   // A Talabat or Keeta order is paid through the app, and only such an order may be closed that way (0046).
   if (!closeMethodAllowed(await awayChannelOfTab(venueId, tabId), method)) return "wrong_method";
   const orders = must(await db().from("orders").select("status").eq("tab_id", tabId).eq("venue_id", venueId)) as { status: string }[];
   if (!tabCanClose(orders)) return "unfinished";
-  const now = new Date().toISOString();
-  must(await db().from("table_requests").update({ handled_at: now, handled_by: staffId }).eq("tab_id", tabId).eq("venue_id", venueId).is("handled_at", null).select("id"));
-  const m = await tabMoney(venueId, tabId);
-  // What is left is taken now, in the method the cashier chose, so the shift report counts it (0048).
-  const tillRecorded = m.balanceFils > 0 ? await recordTillPayment(venueId, tabId, method, m.balanceFils, tenderedFils ?? null, staffId) : false;
-  const methods = new Set(m.paidFils > 0 ? [...(await tillPaymentsOf(venueId, [tabId])).map((p) => p.method), ...(m.onlineFils > 0 ? ["tap"] : [])] : []);
-  if (m.balanceFils > 0) methods.add(method);
-  const paidMethod = methods.size > 1 || (!tillRecorded && m.paidFils > 0) ? "mixed" : [...methods][0] ?? method;
-  const closed = must(await db().from("tabs").update({ status: "paid", paid_method: paidMethod, closed_at: now, closed_by: staffId }).eq("id", tabId).eq("venue_id", venueId).eq("status", "open").select("id")) as unknown[];
-  if (!closed.length) return "not_found";
-  await stampReceipt(venueId, tabId, m.bill);
+  // One till at a time takes money on a bill (0054): a double tap or a second tablet gets "busy" instead of paying twice.
+  const done = await withMoneyLock(venueId, tabId, async () => {
+    const now = new Date().toISOString();
+    const m = await tabMoney(venueId, tabId);
+    const earlier = m.paidFils > 0 ? (await tillPaymentsOf(venueId, [tabId])).map((p) => p.method) : [];
+    const methods = new Set([...earlier, ...(m.onlineFils > 0 ? ["tap"] : [])]);
+    if (m.balanceFils > 0) methods.add(method);
+    const paidMethod = methods.size > 1 ? "mixed" : [...methods][0] ?? method;
+    // The bill is closed first and the money recorded after, so a bill closed at the same moment elsewhere (a guest's
+    // card payment) is never paid a second time at the till.
+    const closed = must(await db().from("tabs").update({ status: "paid", paid_method: paidMethod, closed_at: now, closed_by: staffId }).eq("id", tabId).eq("venue_id", venueId).eq("status", "open").select("id")) as unknown[];
+    if (!closed.length) return "not_found" as const;
+    // What is left is taken now, in the method the cashier chose, so the shift report counts it (0048).
+    try {
+      if (m.balanceFils > 0) await recordTillPayment(venueId, tabId, method, m.balanceFils, tenderedFils ?? null, staffId);
+    } catch (e) {
+      await db().from("tabs").update({ status: "open", paid_method: null, closed_at: null, closed_by: null }).eq("id", tabId).eq("venue_id", venueId);
+      throw e;
+    }
+    must(await db().from("table_requests").update({ handled_at: now, handled_by: staffId }).eq("tab_id", tabId).eq("venue_id", venueId).is("handled_at", null).select("id"));
+    await stampReceipt(venueId, tabId, m.bill, await venueTax(venueId));
+    return "ok" as const;
+  });
+  if (done !== "ok") return done;
   // Points for a points venue; at a visit-card venue the paid bill counts the guest's visit by itself.
   await rewardPaidTab(venueId, tabId, staffId);
   return "ok";

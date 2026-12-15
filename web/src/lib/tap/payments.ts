@@ -2,7 +2,7 @@ import "server-only";
 import { must } from "../must";
 import { db } from "../supabase";
 import { awardTabPoints } from "../table/points";
-import { billOf, stampReceipt } from "../till/store";
+import { billOf, stampReceipt, venueTax } from "../till/store";
 import { tabCanClose } from "../table/rules";
 import { createCharge, readCharge, tapConfig } from "./client";
 import { judgeCharge, safePayUrl, type PayMethod, type PaymentStatus } from "./rules";
@@ -74,7 +74,7 @@ async function settleTab(venueId: string, tabId: string, paymentId: string) {
   must(await db().from("table_requests").update({ handled_at: now }).eq("tab_id", tabId).eq("venue_id", venueId).is("handled_at", null).select("id"));
   const closed = must(await db().from("tabs").update({ status: "paid", paid_method: m.tillPaidFils > 0 ? "mixed" : "tap", closed_at: now }).eq("id", tabId).eq("venue_id", venueId).eq("status", "open").select("id")) as unknown[];
   if (closed.length) {
-    await stampReceipt(venueId, tabId, m.bill);
+    await stampReceipt(venueId, tabId, m.bill, await venueTax(venueId));
     await awardTabPoints(venueId, tabId);
   }
 }

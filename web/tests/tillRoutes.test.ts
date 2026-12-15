@@ -140,3 +140,48 @@ describe("shifts", () => {
     expect((await shiftPOST(post({ action: "cash", kind: "in", amountFils: 100, reason: "Change" }))).status).toBe(409);
   });
 });
+
+describe("money the owner can trust (0054)", () => {
+  const tab = () => h.state.tables.tabs.find((t) => t.id === TAB)!;
+  it("a double tap on Paid records the cash once", async () => {
+    const [a, b] = await Promise.all([closePOST(post({ tabId: TAB, method: "cash" })), closePOST(post({ tabId: TAB, method: "cash" }))]);
+    expect([a.status, b.status].sort()).toEqual([200, 409]);
+    expect(h.state.tables.till_payments).toHaveLength(1);
+    expect(tab()).toMatchObject({ status: "paid", money_lock_at: null });
+  });
+  it("two part payments at the same moment can never take more than the bill", async () => {
+    const [a, b] = await Promise.all([
+      payPOST(post({ tabId: TAB, method: "card", amountFils: 6000 })),
+      payPOST(post({ tabId: TAB, method: "cash", amountFils: 6000 })),
+    ]);
+    expect([a.status, b.status].sort()).toEqual([200, 409]);
+    expect(h.state.tables.till_payments.reduce((s, p) => s + Number(p.amount_fils), 0)).toBe(6000);
+    expect(tab().money_lock_at).toBeNull();
+  });
+  it("takes over a lock left by a till that went silent, but not a fresh one", async () => {
+    tab().money_lock_at = new Date(Date.now() - 5_000).toISOString();
+    expect((await closePOST(post({ tabId: TAB, method: "cash" }))).status).toBe(409);
+    tab().money_lock_at = new Date(Date.now() - 60_000).toISOString();
+    expect((await closePOST(post({ tabId: TAB, method: "cash" }))).status).toBe(200);
+    expect(h.state.tables.till_payments).toHaveLength(1);
+  });
+  it("a reprinted receipt keeps the VAT it was closed with", async () => {
+    h.state.tables.venues[0].vat_rate_bp = 1000;
+    h.state.tables.venues[0].prices_include_vat = true;
+    expect((await closePOST(post({ tabId: TAB, method: "card" }))).status).toBe(200);
+    expect(tab()).toMatchObject({ vat_rate_bp: 1000, prices_include_vat: true, vat_fils: 909 });
+    h.state.tables.venues[0].vat_rate_bp = null;
+    const { receiptData } = await import("../src/lib/till/store");
+    expect((await receiptData(VA, TAB))!.bill).toMatchObject({ totalFils: 10000, vatFils: 909, rateBp: 1000 });
+  });
+  it("money taken while no shift was open goes into the next shift's report", async () => {
+    expect((await closePOST(post({ tabId: TAB, method: "cash" }))).status).toBe(200);
+    expect(h.state.tables.till_payments[0].shift_id).toBeNull();
+    expect((await shiftPOST(post({ action: "open", floatFils: 0 }))).status).toBe(200);
+    const shift = h.state.tables.shifts[0];
+    expect(h.state.tables.till_payments[0].shift_id).toBe(shift.id);
+    expect(tab().shift_id).toBe(shift.id);
+    const x = await json(await shiftGET(new Request("http://x/api/staff/shift")));
+    expect(x.body.report.totals).toMatchObject({ expectedCashFils: 10000, bills: 1 });
+  });
+});
