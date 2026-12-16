@@ -62,7 +62,7 @@ function split(el){if(el.dataset.split)return;el.dataset.split="1";var i=0;
 [].slice.call(d.querySelectorAll(".phead h1, .h2, .cta h2")).forEach(split);
 
 /* ---------- reveal on scroll ---------- */
-var sel=".hero .eyebrow,.hero .lead,.hero .btns,.facts li,.ed-img,.ed-txt>*,.fed figure,.quotes,.qctl,.bm-intro>*,.bmap .figure,.bm-panels,.fsteps,.phead .crumbs,.phead p,.head .eyebrow,.head .lead,.head .link,.ccard,.ecard,.dcard,.steps li,.revs li,.faq details,.rcard,.fgrid figure,.visit .img,.prose>*,.titem,.box,.klist>div,.map,.profile,.vals li,.cta .btns,.ftr .grid>div,.wsplit";
+var sel=".hero .eyebrow,.hero .lead,.hero .btns,.facts li,.ed-img,.ed-txt>*,.fed figure,.quotes,.qctl,.bm-intro>*,.bmap .figure,.bm-panels,.fsteps,.phead .crumbs,.phead p,.head .eyebrow,.head .lead,.head .link,.ccard,.ecard,.sp-row,.sp-stage,.dcard,.steps li,.revs li,.faq details,.rcard,.fgrid figure,.visit .img,.prose>*,.titem,.box,.klist>div,.map,.profile,.vals li,.cta .btns,.ftr .grid>div,.wsplit";
 var els=[].slice.call(d.querySelectorAll(sel)).filter(function(el){return !el.closest(".hs-track")});
 var hsT=d.querySelector(".hs-track");if(hsT)els.push(hsT);
 els.forEach(function(el){el.classList.add("rv");
