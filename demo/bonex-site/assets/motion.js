@@ -63,7 +63,8 @@ function split(el){if(el.dataset.split)return;el.dataset.split="1";var i=0;
 
 /* ---------- reveal on scroll ---------- */
 var sel=".hero .eyebrow,.hero .lead,.hero .btns,.facts li,.phead .crumbs,.phead p,.head .eyebrow,.head .lead,.head .link,.ccard,.ecard,.dcard,.steps li,.revs li,.faq details,.rcard,.fgrid figure,.visit .img,.prose>*,.titem,.box,.klist>div,.map,.profile,.bmap .tabs,.bmap figure,.vals li,.cta .btns,.ftr .grid>div,.wsplit";
-var els=[].slice.call(d.querySelectorAll(sel));
+var els=[].slice.call(d.querySelectorAll(sel)).filter(function(el){return !el.closest(".hs-track")});
+var hsT=d.querySelector(".hs-track");if(hsT)els.push(hsT);
 els.forEach(function(el){el.classList.add("rv");
  if(el.matches(".fgrid figure,.visit .img,.ecard,.dcard"))el.classList.add("rvi");
  var p=el.parentNode,sib=[].filter.call(p.children,function(c){return c.classList.contains("rv")}),k=sib.indexOf(el);
