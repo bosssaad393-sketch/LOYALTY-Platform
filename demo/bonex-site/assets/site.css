@@ -997,3 +997,77 @@ html[lang=ar] .sp-row h3{font-size:clamp(24px,2.6vw,38px);line-height:1.4}
 .cond-sec .finder .head p:not(.lead):not(.note){grid-column:1;grid-row:4}
 @media (max-width:900px){.cond-sec .finder .head .lead,.cond-sec .finder .head p.note,.cond-sec .finder .head p:not(.lead):not(.note){grid-column:1;grid-row:auto}}
 @media (max-width:760px){.head.row{grid-template-columns:minmax(0,1fr);gap:16px}}
+
+/* ===== v7: scroll-driven motion ===== */
+.prog{position:fixed;top:0;inset-inline:0;height:2px;z-index:120;pointer-events:none}
+.prog i{display:block;height:100%;background:var(--indigo);transform:scaleX(0);transform-origin:left}
+[dir=rtl] .prog i{transform-origin:right}
+.state{padding-block:clamp(88px,13vw,200px)}
+.scrub{font:400 clamp(34px,5.4vw,92px)/1.04 var(--f-h);letter-spacing:-.022em;max-width:18ch;color:var(--ink);max-width:none}
+html[lang=ar] .scrub{font-weight:600;font-size:clamp(28px,4vw,64px);line-height:1.5;letter-spacing:0}
+.scrub span{transition:opacity .25s linear;will-change:opacity}
+html.mo .ed-img{will-change:clip-path}
+html.mo .ed-img img{will-change:transform;transition:none}
+html.mo .cgrid>li{will-change:transform}
+.anat .sil,.anat .bones{vector-effect:none}.anat .sil *,.anat .bones *{vector-effect:none}
+html.mo .anat path,html.mo .anat rect,html.mo .anat circle,html.mo .anat line,html.mo .anat ellipse,html.mo .anat polyline{stroke-dasharray:1;stroke-dashoffset:1;transition:stroke-dashoffset 2.6s var(--slow) calc(var(--di,0)*28ms)}
+html.mo .figure.in .anat path,html.mo .figure.in .anat rect,html.mo .figure.in .anat circle,html.mo .figure.in .anat line,html.mo .figure.in .anat ellipse,html.mo .figure.in .anat polyline{stroke-dashoffset:0}
+html.mo .figure .hot{opacity:0;transition:opacity 1s var(--slow) 1.6s}
+html.mo .figure.in .hot{opacity:1}
+html.mo .figure.rv{opacity:1;transform:none}
+/* cursor */
+.cur{display:none}
+html.has-cur .cur{display:grid;place-items:center;position:fixed;left:0;top:0;width:0;height:0;z-index:150;pointer-events:none;transition:opacity .4s}
+.cur::before{content:"";position:absolute;width:10px;height:10px;margin:-5px 0 0 -5px;left:0;top:0;border-radius:50%;background:var(--ivory);transition:transform .6s var(--slow),background-color .5s,opacity .5s}
+.cur span{position:absolute;font:500 10.5px/1 var(--f-b);letter-spacing:.16em;text-transform:uppercase;color:var(--deep);opacity:0;transform:translate(-50%,-50%) scale(.6);left:0;top:0;transition:opacity .4s,transform .6s var(--slow);white-space:nowrap}
+html[lang=ar] .cur span{letter-spacing:0;font-size:13px}
+.cur.big::before{transform:scale(8.4)}
+.cur.big span{opacity:1;transform:translate(-50%,-50%) scale(1)}
+.cur.lnk::before{transform:scale(3.2);background:rgba(239,233,221,.18);box-shadow:inset 0 0 0 .3px var(--ivory)}
+.cur.off{opacity:0}
+@media (prefers-reduced-motion:reduce){.cur,.prog{display:none!important}.scrub span{opacity:1!important}}
+
+/* v7: pinned scenes (GSAP ScrollTrigger). Without motion they are plain full-bleed blocks. */
+.state{min-height:100vh;min-height:100svh;display:grid;align-items:center;padding-block:clamp(72px,9vw,128px)}
+.zoom{position:relative}
+.zoom-pin{position:relative;height:100vh;height:100svh;overflow:hidden;background:var(--deep)}
+.zoom-img{position:absolute;inset:0;will-change:clip-path}
+.zoom-img picture,.zoom-img img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.zoom-img::after{content:"";position:absolute;inset:0;background:rgba(6,10,16,.38)}
+.zoom-cap{position:absolute;inset-inline:0;bottom:clamp(40px,7vw,96px);z-index:2;color:var(--ivory)}
+.zoom-cap .wrap{display:grid;gap:14px}
+.zoom-cap .eyebrow{margin:0}
+.zoom-cap .link{color:var(--ivory);justify-self:start}
+.fed.two-up{grid-template-columns:repeat(12,minmax(0,1fr))}
+.fed.two-up .f2{grid-column:1/8;grid-row:auto;aspect-ratio:3/2;margin-top:0}
+.fed.two-up .f3{grid-column:8/13;aspect-ratio:4/5;margin-top:clamp(0px,6vw,96px)}
+@media (max-width:760px){.fed.two-up .f2{grid-column:1/-1}.fed.two-up .f3{grid-column:3/-1;margin-top:0}}
+.h2.xl{font-size:clamp(56px,9vw,148px)}
+.cta h2{font-size:clamp(48px,8vw,128px);will-change:transform}
+.cta .wrap{grid-template-columns:minmax(0,1fr);gap:40px}
+
+/* web interface guidelines pass */
+h1,h2,h3,.scrub{text-wrap:balance}
+p{text-wrap:pretty}
+[id]{scroll-margin-top:110px}
+a,button,summary,label,input,select,textarea{touch-action:manipulation;-webkit-tap-highlight-color:rgba(157,182,224,.18)}
+.mnav{overscroll-behavior:contain}
+.facts span,.klist dd,.sp-row .n,.sp-count,.fsteps li{font-variant-numeric:tabular-nums}
+@media (max-width:760px){.phtag{font-size:8.5px;letter-spacing:.1em;padding:5px 7px;top:10px;inset-inline-end:10px;max-width:70%}}
+
+/* interaction feel (Emil Kowalski's design-engineering rules): fast, ease-out UI feedback; slow only for storytelling */
+:root{--out:cubic-bezier(.23,1,.32,1)}
+.btn{transition:background-color .2s var(--out),color .2s var(--out),border-color .2s var(--out),transform .16s var(--out)}
+.btn:active,.tab:active,.qb:active{transform:scale(.97)}
+.tab,.qb,.lang,.burger,.radios label,.fsteps li{transition:background-color .2s var(--out),color .2s var(--out),border-color .2s var(--out),transform .16s var(--out)}
+.link::after,.nav a::after{transition:transform .3s var(--out)}
+.ccard .card-arrow,.sp-row .card-arrow{transition:opacity .25s var(--out),transform .3s var(--out),background-color .2s var(--out),color .2s var(--out)}
+.panel:not([hidden]){animation-duration:.45s;animation-timing-function:var(--out)}
+html.mo .fstep:not([hidden]){animation-duration:.3s;animation-timing-function:var(--out)}
+.faq summary svg{transition:transform .2s var(--out)}
+.sp-row h3{transition:opacity .3s var(--out),transform .45s var(--out)}
+.sp-row p{transition:max-height .45s var(--out),opacity .3s var(--out),margin-top .45s var(--out)}
+.sp-pic{transition:clip-path .8s var(--out)}
+.cur::before{transition:transform .3s var(--out),background-color .2s,opacity .2s}
+.cur span{transition:opacity .2s,transform .3s var(--out)}
+@media (hover:none){.ccard:hover .cimg img,.dcard:hover .img img,.ecard:hover .img img{transform:none}}
