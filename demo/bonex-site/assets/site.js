@@ -18,6 +18,11 @@ d.addEventListener("click",function(e){var a=e.target.closest("[data-track]");if
  function loop(now){if(!d.hidden&&now-last>33){last=now;draw(now)}requestAnimationFrame(loop)}
  window.addEventListener("resize",size);size();if(!still)requestAnimationFrame(loop);else window.addEventListener("scroll",function(){draw(t0)},{passive:true})})();
 
+// hero film: desktop only, never under reduced motion or data saver; the poster stays otherwise
+(function(){var v=d.querySelector(".hero video[data-src]");if(!v)return;var red=window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches,save=navigator.connection&&navigator.connection.saveData;
+ if(red||save||window.innerWidth<=760)return;v.src=v.getAttribute("data-src");var p=v.play();if(p&&p.catch)p.catch(function(){});
+ d.addEventListener("visibilitychange",function(){d.hidden?v.pause():v.play().catch(function(){})})})();
+
 // header compacts on scroll
 var hdr=d.querySelector(".hdr");
 function onScroll(){if(hdr)hdr.classList.toggle("scrolled",window.scrollY>24)}

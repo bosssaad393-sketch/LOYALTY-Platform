@@ -16,7 +16,7 @@ store("bx-t",null);
 function lift(){if(html.classList.contains("intro-on")){intro();return}if(!arriving){html.classList.add("ready");return}
  requestAnimationFrame(function(){requestAnimationFrame(function(){html.classList.add("bx-entering");html.classList.remove("bx-enter");
   setTimeout(function(){html.classList.add("ready")},250);
-  setTimeout(function(){html.classList.remove("bx-entering")},1100)})})}
+  setTimeout(function(){html.classList.remove("bx-entering")},900)})})}
 
 /* ---------- logo intro film (home, once per visit) ---------- */
 function intro(){var box=d.querySelector(".intro"),v=box&&box.querySelector("video"),done=false;
@@ -40,7 +40,7 @@ d.addEventListener("click",function(e){var a=e.target.closest&&e.target.closest(
  e.preventDefault();var label=(a.getAttribute("data-label")||a.textContent||"").replace(/\s+/g," ").trim();if(label.length>34)label="";
  if(a.closest(".logo"))label=html.lang==="ar"?"الرئيسية":"Home";
  if(clabel)clabel.textContent=label;store("bx-t",label||" ");
- html.classList.add("bx-leave");var go=function(){location.href=a.href};setTimeout(go,640)});
+ html.classList.add("bx-leave");var go=function(){location.href=a.href};setTimeout(go,560)});
 W.addEventListener("pageshow",function(e){if(e.persisted){html.classList.remove("bx-leave","bx-enter","bx-entering");html.classList.add("ready")}});
 
 /* ---------- smooth scroll ---------- */

@@ -1071,3 +1071,18 @@ html.mo .fstep:not([hidden]){animation-duration:.3s;animation-timing-function:va
 .cur::before{transition:transform .3s var(--out),background-color .2s,opacity .2s}
 .cur span{transition:opacity .2s,transform .3s var(--out)}
 @media (hover:none){.ccard:hover .cimg img,.dcard:hover .img img,.ecard:hover .img img{transform:none}}
+
+/* v8: page transition = six fast shutters (no logo, no loader), hero film */
+.curtain{display:grid;grid-template-columns:repeat(6,1fr);background:none!important;clip-path:none!important;transition:none!important;color:inherit}
+.curtain i{display:block;background:#0E1520;border-inline-start:1px solid rgba(239,233,221,.06);transform:translateY(101%);margin-inline-end:-1px}
+html.bx-leave .curtain i{transform:translateY(0);transition:transform .38s cubic-bezier(.77,0,.18,1) calc(var(--i)*28ms)}
+html.bx-enter .curtain i{transform:translateY(0)}
+html.bx-entering .curtain i{transform:translateY(-101%);transition:transform .5s cubic-bezier(.77,0,.18,1) calc(.05s + var(--i)*34ms)}
+html.bx-leave main{transform:translateY(-24px);opacity:.5;transition:transform .5s var(--out),opacity .4s}
+html.bx-entering main{animation:pgIn .9s var(--out) both}
+@keyframes pgIn{from{transform:translateY(36px)}to{transform:none}}
+.hero video.hero-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 60%}
+.hero .hero-m{display:none;position:absolute;inset:0}
+.hero .hero-m picture,.hero .hero-m img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 70%}
+@media (max-width:760px){.hero .hero-m{display:block}.hero video.hero-img{display:none}}
+.curtain{place-items:stretch;grid-template-rows:100%}.curtain i{height:100%}
