@@ -1,0 +1,4 @@
+# Concept site: keep out of search until BONEX approves launch.
+User-agent: *
+Disallow: /
+# Sitemap: https://bonex-klinik-demo.vercel.app/sitemap.xml
