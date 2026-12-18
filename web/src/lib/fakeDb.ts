@@ -146,6 +146,32 @@ function sampleReceipts(): { receipts: Row[]; receipt_items: Row[] } {
   return { receipts, receipt_items };
 }
 
+/**
+ * A venue's own menu (SAMPLE_MENU) gets a few weeks of past rounds with no bill attached, so the till's "often ordered
+ * with this" and kitchen-wait chips have something to learn from in the demo. Invented, and never on the board.
+ */
+function sampleRounds(): { orders: Row[]; order_items: Row[] } {
+  if (!OWN_MENU) return { orders: [], order_items: [] };
+  const items = OWN_MENU.categories.flatMap((c, ci) => c.items.map((it, i) => ({ id: fakeId(41_000 + ci * 100 + i), en: it.en, ar: it.ar, fils: it.fils, cat: ci })));
+  const drinks = items.filter((i) => /drink|tea|coffee|juice|beverage/i.test(OWN_MENU.categories[i.cat].en));
+  const food = items.filter((i) => !drinks.includes(i));
+  if (food.length < 3 || drinks.length < 2) return { orders: [], order_items: [] };
+  const combos = [[food[0], drinks[0]], [food[0], drinks[0], food[1]], [food[1], drinks[1]], [food[2], drinks[0]], [food[1], drinks[1], food[0]]];
+  const orders: Row[] = [], order_items: Row[] = [];
+  const now = Date.now();
+  let n = 0;
+  const add = (at: number, took: number, combo: typeof items) => {
+    const id = fakeId(60_000 + n++);
+    const created = new Date(at).toISOString();
+    orders.push({ id, venue_id: VENUE, tab_id: null, table_id: fakeId(11 + (n % 6)), status: "served", source: "staff", ready_minutes: null, created_at: created, accepted_at: created, ready_at: new Date(at + took * 60_000).toISOString(), served_at: new Date(at + (took + 2) * 60_000).toISOString() });
+    for (const d of combo) order_items.push({ id: fakeId(70_000 + order_items.length), venue_id: VENUE, order_id: id, item_id: d.id, name_en: d.en, name_ar: d.ar, price_fils: d.fils, qty: 1, note: null, created_at: created });
+  };
+  for (let day = 1; day <= 20; day++) for (let k = 0; k < combos.length; k++) add(now - day * 86_400_000 - k * 3_600_000, 10 + ((day + k) % 6), combos[k]);
+  // Today: rounds made ready in the last two hours, for the kitchen wait.
+  for (let k = 0; k < 5; k++) add(now - (110 - k * 20) * 60_000, [12, 9, 15, 11, 13][k], combos[k]);
+  return { orders, order_items };
+}
+
 const store: Record<string, Row[]> = (globalThis as { __fakeDb?: Record<string, Row[]> }).__fakeDb ??= {
   venues: [
     {
@@ -215,8 +241,7 @@ const store: Record<string, Row[]> = (globalThis as { __fakeDb?: Record<string, 
     ? OWN_MENU.categories.flatMap((c, ci) => c.items.map((it, i) => ({ id: fakeId(41_000 + ci * 100 + i), venue_id: VENUE, category_id: fakeId(40_000 + ci), name_en: it.en, name_ar: it.ar, note_en: it.noteEn, note_ar: it.noteAr, image_url: it.photo ? `/venues/${OWN_MENU_NAME}/menu/${it.photo}.webp` : null, price_fils: it.fils, available: true, active: true, sort: i, choices: SAMPLE_CHOICES[it.en] ?? null })))
     : sampleItems.map(([n, cat, en, ar, fils, photo], i) => ({ id: fakeId(n), venue_id: VENUE, category_id: fakeId(cat), name_en: en, name_ar: ar, note_en: null, note_ar: null, image_url: `/menu-photos/${photo}.webp`, price_fils: fils, available: true, active: true, sort: i })),
   tabs: [],
-  orders: [],
-  order_items: [],
+  ...sampleRounds(),
   table_requests: [],
   payments: [],
   audit_log: [],
@@ -300,6 +325,22 @@ class Query implements PromiseLike<Result> {
   }
   gte(column: string, value: string) {
     this.filters.push((r) => String(r[column]) >= value);
+    return this;
+  }
+  /** PostgREST's or=(a.gte.x,b.eq.y): any one of the simple comparisons (eq, neq, gte, gt, lte, lt, is.null). */
+  or(expr: string) {
+    const parts = expr.split(",").map((p) => {
+      const [col, op, ...rest] = p.split(".");
+      const v = rest.join(".");
+      return (r: Row) => {
+        const x = r[col];
+        if (op === "is") return v === "null" ? x == null : String(x) === v;
+        if (x == null) return false;
+        const a = String(x);
+        return op === "eq" ? a === v : op === "neq" ? a !== v : op === "gte" ? a >= v : op === "gt" ? a > v : op === "lte" ? a <= v : op === "lt" ? a < v : false;
+      };
+    });
+    this.filters.push((r) => parts.some((f) => f(r)));
     return this;
   }
   order(col: string, o?: { ascending?: boolean }) {

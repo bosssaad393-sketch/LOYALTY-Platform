@@ -20,6 +20,7 @@ export const FEATURE_LABELS: [string, string][] = [
   ["floor", tx("Floor plan with zones, named bills and guests")],
   ["stock", tx("Stock and recipes: served dishes use stock, low-stock warning, auto sold out")],
   ["reservations", tx("Reservations: phone bookings, held tables, seat guests")],
+  ["upsell", tx("Suggest dishes guests often order together, and show the kitchen wait")],
 ];
 
 /** The till: VAT, what the receipt says, and which till tools are on. Owner only to change. */

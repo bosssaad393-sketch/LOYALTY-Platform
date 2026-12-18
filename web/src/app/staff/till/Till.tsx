@@ -14,6 +14,7 @@ import Reservations from "./Reservations";
 import { tableHolds, type Reservation } from "@/lib/table/reservations";
 import { hasZones, openMinutes, zonesOf } from "@/lib/table/floor";
 import ScanSheet from "./ScanSheet";
+import { useUpsell } from "./useUpsell";
 import { canQueue, enqueue, flush, newRef, readOutbox, type Queued } from "./outbox";
 import { alertIds, filterCounts, freshIds, matchesFilter, tileFor, tillGroups, type BoardData, type BoardLine, type BoardTable, type Tile, type TillFilter } from "./tillState";
 import "./till.css";
@@ -112,6 +113,7 @@ function TillScreen({ venue, role, locked: startLocked = false }: { venue: strin
 
   // The offline till (0052): rounds and "served" taps kept on this tablet while the internet is down.
   const [outbox, setOutbox] = useState<Queued[]>([]);
+  const upsell = useUpsell(!locked);
   const [refused, setRefused] = useState<Queued[]>([]);
   const flushing = useRef(false);
   const store = () => (typeof window === "undefined" ? null : window.localStorage);
@@ -317,6 +319,11 @@ function TillScreen({ venue, role, locked: startLocked = false }: { venue: strin
           <button type="button" className="tl-btn tl-ordernew" onClick={() => setTaking(selected)}>{t("Take order")}</button>
           <button type="button" className="tl-btn tl-scanbtn" onClick={() => setScan(true)}>{t("Scan card")}</button>
           {bookingsOn && <button type="button" className="tl-btn tl-link rv-open" onClick={() => setDiary(null)}>{t("Reservations")}{requests > 0 && <b className="rv-badge" aria-label={t("{n} requests to answer", { n: requests })}>{requests}</b>}</button>}
+          {upsell.on && upsell.wait && (upsell.wait.minutes != null || upsell.wait.queue > 0) && (
+            <span className="tl-btn tl-wait" role="status" title={t("Typical time from order to ready, last 3 hours")}>
+              {upsell.wait.minutes != null ? t("Kitchen ~{n} min", { n: upsell.wait.minutes }) : t("Kitchen")}{upsell.wait.queue > 0 ? ` · ${t("{n} waiting", { n: upsell.wait.queue })}` : ""}
+            </span>
+          )}
           <span className={`tl-btn tl-alerts${sound ? " on" : ""}`} role="status">{sound ? t("Alerts on") : t("Touch the screen once for sound")}</span>
           {data?.till?.features.stock && <a className={`tl-btn tl-link${data.till.lowStock ? " sk-warn" : ""}`} href="/staff/stock">{data.till.lowStock ? t("Stock: {n} low", { n: data.till.lowStock }) : t("Stock")}</a>}
           {data?.till?.features.shifts && <a className="tl-btn tl-link" href="/staff/shift">{data.till.shift ? t("Shift Z{n}", { n: data.till.shift.zNo }) : t("Open shift")}</a>}
@@ -429,7 +436,7 @@ function TillScreen({ venue, role, locked: startLocked = false }: { venue: strin
       {scan && <ScanSheet role={role} onClose={closeScan} />}
       {diary !== undefined && data && <Reservations tables={data.tables} forTable={diary} onClose={closeDiary} onChanged={() => void load()} onLocked={() => { setDiary(undefined); setLocked(true); setData(null); }} />}
       {taking !== undefined && data && (
-        <OrderSheet data={data} tableId={taking} error={error} onClose={() => { setTaking(undefined); setError(null); }}
+        <OrderSheet data={data} tableId={taking} error={error} pairs={upsell.pairs} onClose={() => { setTaking(undefined); setError(null); }}
           send={async (tableId, items) => { const ok = await act("add", { tableId, items }); if (ok) setSelected(tableId); return ok; }}
           sendAway={async (details, items) => { const made = await actMade("away", { details, items }); if (made) setSelected(made); return Boolean(made); }} />
       )}

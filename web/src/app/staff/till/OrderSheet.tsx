@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { suggestFor } from "@/lib/till/upsell";
 import { filsMoney } from "@/lib/format";
 import { useT } from "@/lib/uiLang";
 import type { BoardData, BoardMenuItem } from "./tillState";
@@ -20,7 +21,9 @@ export type AwayDraft = { channel: AwayChannel; ref: string; name: string; phone
  * Pick-up, Talabat and Keeta (0046): instead of a table, staff choose where the order came from and type its details;
  * the order gets its own number and is sent through POST /api/staff/board/away.
  */
-export default function OrderSheet({ data, tableId: startTable, error, send, sendAway, onClose }: {
+export default function OrderSheet({ data, tableId: startTable, error, send, sendAway, onClose, pairs = {} }: {
+  /** Dishes guests often order together (useUpsell): suggested under the ticket. */
+  pairs?: Record<string, string[]>;
   data: BoardData;
   tableId: string | null;
   error: string | null;
@@ -62,6 +65,10 @@ export default function OrderSheet({ data, tableId: startTable, error, send, sen
     .map((c) => ({ ...c, items: c.items.filter((i) => !q || i.name.toLowerCase().includes(q) || (i.nameAr ?? "").includes(find.trim())) }))
     .filter((c) => c.items.length > 0);
   const dishes = useMemo(() => new Map(allItems.map((i) => [i.id, i])), [allItems]);
+  const suggest = useMemo(() => {
+    const available = new Set(allItems.filter((i) => i.available).map((i) => i.id));
+    return suggestFor(ticket.map((l) => l.id), pairs, available).map((id) => dishes.get(id)!).filter(Boolean);
+  }, [ticket, pairs, allItems, dishes]);
   const count = ticket.reduce((n, l) => n + l.qty, 0);
   const total = ticketTotal(ticket, dishes);
   const onTicket = (id: string) => ticket.filter((l) => l.id === id).reduce((n, l) => n + l.qty, 0);
@@ -213,6 +220,12 @@ export default function OrderSheet({ data, tableId: startTable, error, send, sen
                     );
                   })}
                 </ul>
+              )}
+              {suggest.length > 0 && (
+                <div className="tl-upsell" aria-label={t("Often ordered with this")}>
+                  <small>{t("Often ordered with this")}</small>
+                  {suggest.map((i) => <button key={i.id} type="button" className="tl-chip" onClick={() => tapDish(i)}>+ {nm(i)}</button>)}
+                </div>
               )}
               <div role="alert">{error && <p className="tl-msg bad">{error}</p>}</div>
               <div className="tl-sendbar">

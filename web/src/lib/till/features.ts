@@ -13,6 +13,7 @@ export const TILL_FEATURES = {
   floor: { en: "Floor plan with zones, named bills and guests", ar: "مخطط الصالة بالمناطق وأسماء الفواتير وعدد الضيوف" },
   stock: { en: "Stock and recipes: served dishes use stock, low-stock warning, auto sold out", ar: "المخزون والوصفات: خصم الأطباق المقدمة وتنبيه نقص المخزون ونفاد تلقائي" },
   reservations: { en: "Reservations: phone bookings, held tables, seat guests", ar: "الحجوزات: حجز بالهاتف وحجز الطاولات وإجلاس الضيوف" },
+  upsell: { en: "Suggest dishes guests often order together, and show the kitchen wait", ar: "اقتراح الأطباق التي تُطلب معاً عادةً، وعرض وقت انتظار المطبخ" },
 } as const;
 
 export type TillFeature = keyof typeof TILL_FEATURES;

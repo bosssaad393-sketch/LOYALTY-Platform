@@ -1813,4 +1813,9 @@ export const AR: Record<string, string> = {
   "Your line on the card (optional, your own offer in your words)": "سطرك على البطاقة (اختياري، عرضك بكلماتك)",
   "Print bag cards": "اطبع بطاقات الكيس",
   "Keep the line under 120 letters.": "اجعل السطر أقل من 120 حرفاً.",
+  "Suggest dishes guests often order together, and show the kitchen wait": "اقتراح الأطباق التي يطلبها الضيوف معاً عادةً، وعرض وقت انتظار المطبخ",
+  "Often ordered with this": "يُطلب عادةً مع هذا",
+  "Typical time from order to ready, last 3 hours": "الوقت المعتاد من الطلب حتى الجاهزية، آخر 3 ساعات",
+  "Kitchen ~{n} min": "المطبخ ~{n} د",
+  "{n} waiting": "{n} بالانتظار",
 };

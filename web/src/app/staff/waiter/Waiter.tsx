@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { suggestFor } from "@/lib/till/upsell";
+import { useUpsell } from "../till/useUpsell";
 import { filsMoney } from "@/lib/format";
 import { LangToggle, UiLangProvider, useT, type UiLang } from "@/lib/uiLang";
 import { chosenOptions, choiceGroup } from "@/lib/table/rules";
@@ -101,6 +103,11 @@ function WaiterScreen({ venue, locked: startLocked = false }: { venue: string; l
   const urgent = needsMe(tiles);
   const menu = useMemo(() => (data?.menu ?? []).filter((c) => c.items.length), [data]);
   const dishes = useMemo(() => new Map(menu.flatMap((c) => c.items).map((i) => [i.id, i])), [menu]);
+  const upsell = useUpsell(!locked);
+  const suggest = useMemo(() => {
+    const available = new Set([...dishes.values()].filter((i) => i.available).map((i) => i.id));
+    return suggestFor(ticket.map((l) => l.id), upsell.pairs, available, 2).map((id) => dishes.get(id)!).filter(Boolean);
+  }, [ticket, upsell.pairs, dishes]);
   const table = data?.tables.find((x) => x.id === tableId) ?? null;
   const tab = table ? data?.tabs.find((x) => x.table === table.label) : undefined;
   const tile = tiles.find((x) => x.id === tableId);
@@ -305,6 +312,11 @@ function WaiterScreen({ venue, locked: startLocked = false }: { venue: string; l
         </section>
       )}
 
+      {suggest.length > 0 && (
+        <div className="wt-upsell" aria-label={t("Often ordered with this")}>
+          {suggest.map((i) => <button key={i.id} type="button" onClick={() => tapDish(i)}>+ {nm(i)}</button>)}
+        </div>
+      )}
       <footer className="wt-send">
         <button type="button" className="wt-sum" disabled={!count} onClick={() => setShowTicket((s) => !s)} aria-expanded={showTicket}>
           {count ? t("{n} items · {total}", { n: count, total: filsMoney(total) }) : t("Tap dishes to add")}
