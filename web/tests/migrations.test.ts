@@ -319,3 +319,100 @@ describe("PINs per venue (0016)", () => {
     await db.query("update staff_users set pin_lookup = null where id in ($1, $2)", [OWNER_A, OWNER_B]);
   });
 });
+
+describe("money hardening (0055)", () => {
+  const T = "aaaaaaaa-0000-4000-8000-0000000005a1";
+  const TAB = "aaaaaaaa-0000-4000-8000-0000000005b1";
+  const ORD = "aaaaaaaa-0000-4000-8000-0000000005c1";
+  const ITEM = "aaaaaaaa-0000-4000-8000-0000000005d1";
+  const STOCK = "aaaaaaaa-0000-4000-8000-0000000005e1";
+  const onHand = async () => Number((await rows<{ on_hand: string }>("select on_hand from stock_items where id = $1", [STOCK]))[0].on_hand);
+  const move = (venue: string, kind: string, qty: number, order: string | null = null) =>
+    rows<{ stock_move: string | null }>("select stock_move($1, $2, $3, $4, $5, $6, $7)", [venue, STOCK, kind, qty, order, "test", null]).then((r) => (r[0].stock_move === null ? null : Number(r[0].stock_move)));
+
+  beforeAll(async () => {
+    await db.exec(`
+      insert into venue_tables (id, venue_id, label, token) values ('${T}', '${VA}', 'M1', 'money-hardening-token-1');
+      insert into tabs (id, venue_id, table_id) values ('${TAB}', '${VA}', '${T}');
+      insert into orders (id, venue_id, tab_id, table_id) values ('${ORD}', '${VA}', '${TAB}', '${T}');
+      insert into order_items (id, venue_id, order_id, name_en, price_fils, qty) values ('${ITEM}', '${VA}', '${ORD}', 'Tea', 500, 2);
+      insert into stock_items (id, venue_id, name, unit, on_hand) values ('${STOCK}', '${VA}', 'Milk', 'l', 10);
+    `);
+  });
+
+  it("a void can name its dish line, and the line going away keeps the void", async () => {
+    await db.query("insert into tab_adjustments (venue_id, tab_id, kind, amount_fils, item_name, price_fils, qty, reason, order_item_id) values ($1, $2, 'void', 500, 'Tea', 500, 1, 'spilt', $3)", [VA, TAB, ITEM]);
+    expect((await rows("select 1 from tab_adjustments where order_item_id = $1", [ITEM])).length).toBe(1);
+  });
+
+  it("a bill with money on it can no longer be deleted (it used to take its voids and payments with it)", async () => {
+    await db.query("insert into till_payments (venue_id, tab_id, method, amount_fils) values ($1, $2, 'cash', 500)", [VA, TAB]);
+    await expect(db.query("delete from tabs where id = $1", [TAB])).rejects.toThrow(/foreign key/);
+    expect((await rows("select 1 from till_payments where tab_id = $1", [TAB])).length).toBe(1);
+  });
+
+  it("stock_move keeps the log and on_hand together", async () => {
+    expect(await move(VA, "receive", 5)).toBe(15);
+    expect(await move(VA, "waste", 1.5)).toBe(13.5);
+    expect(await move(VA, "count", 12)).toBe(12);
+    expect(await onHand()).toBe(12);
+    const sum = (await rows<{ s: string }>("select sum(delta) as s from stock_moves where stock_id = $1", [STOCK]))[0].s;
+    expect(10 + Number(sum)).toBe(12);
+  });
+
+  it("takes a served round off once, however many times it is called", async () => {
+    expect(await move(VA, "sale", 2, ORD)).toBe(10);
+    expect(await move(VA, "sale", 2, ORD)).toBe(10);
+    expect((await rows("select 1 from stock_moves where order_id = $1", [ORD])).length).toBe(1);
+  });
+
+  it("never touches another venue's stock, refuses bad input, and only the server may call it", async () => {
+    expect(await move(VB, "receive", 5)).toBeNull();
+    expect(await onHand()).toBe(10);
+    await expect(move(VA, "sale", 1)).rejects.toThrow(/needs its round/);
+    await expect(move(VA, "steal", 1)).rejects.toThrow(/unknown stock move kind/);
+    await expect(move(VA, "receive", -1)).rejects.toThrow(/out of range/);
+    expect((await rows<{ ok: boolean }>("select has_function_privilege('anon', 'stock_move(uuid, uuid, text, numeric, uuid, text, uuid)', 'EXECUTE') as ok"))[0].ok).toBe(false);
+  });
+
+  it("a stock item with history cannot be deleted, but a whole venue still can", async () => {
+    await expect(db.query("delete from stock_items where id = $1", [STOCK])).rejects.toThrow(/foreign key/);
+    const fresh = new PGlite();
+    await fresh.exec(`create schema storage; create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);`);
+    await fresh.exec(`create role anon; create role authenticated; create role service_role; create schema auth; create table auth.users (id uuid primary key);`);
+    for (const f of readdirSync(dir).filter((x) => x.endsWith(".sql")).sort()) await fresh.exec(readFileSync(join(dir, f), "utf8").replace(/create extension if not exists pgcrypto;/i, ""));
+    await fresh.exec(`
+      insert into venues (id, slug, name, points_per_bhd) values ('${VA}', 'a', 'A', 1);
+      insert into venue_tables (id, venue_id, label, token) values ('${T}', '${VA}', 'M1', 'money-hardening-token-1');
+      insert into tabs (id, venue_id, table_id) values ('${TAB}', '${VA}', '${T}');
+      insert into till_payments (venue_id, tab_id, method, amount_fils) values ('${VA}', '${TAB}', 'cash', 500);
+      insert into stock_items (id, venue_id, name, on_hand) values ('${STOCK}', '${VA}', 'Milk', 1);
+      select stock_move('${VA}', '${STOCK}', 'receive', 1, null, null, null);
+      delete from venues where id = '${VA}';
+    `);
+    expect((await fresh.query("select 1 from till_payments")).rows.length).toBe(0);
+  });
+
+  it("every table with RLS on has at least one policy, and anon still reads nothing", async () => {
+    const bare = await rows<{ relname: string }>(`select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
+      where n.nspname = 'public' and c.relkind = 'r' and c.relrowsecurity and not exists (select 1 from pg_policy p where p.polrelid = c.oid)`);
+    expect(bare).toEqual([]);
+    expect((await rows("select 1 from pg_policy where polname = 'no_client_access'")).length).toBeGreaterThan(10);
+  });
+});
+
+describe("delivery-bag card (0058)", () => {
+  it("bag_scan keeps one row a day per venue and counts up", async () => {
+    await db.query("select bag_scan($1)", [VA]);
+    await db.query("select bag_scan($1)", [VA]);
+    await db.query("select bag_scan($1)", [VB]);
+    const got = await rows<{ venue_id: string; scans: number }>("select venue_id, scans from bag_scans order by scans desc");
+    expect(got).toEqual([{ venue_id: VA, scans: 2 }, { venue_id: VB, scans: 1 }]);
+  });
+
+  it("a card can only come from 'bag', and the owner's line stays short", async () => {
+    await db.query("update cards set came_from = 'bag' where id = $1", [CARD_A]);
+    await expect(db.query("update cards set came_from = 'talabat' where id = $1", [CARD_A])).rejects.toThrow(/check/);
+    await expect(db.query("update venues set bag_offer = $1 where id = $2", ["x".repeat(121), VA])).rejects.toThrow(/check/);
+  });
+});

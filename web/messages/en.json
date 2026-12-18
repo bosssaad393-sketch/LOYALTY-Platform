@@ -45,7 +45,13 @@
     "birthyear_required": "Please choose your year of birth."
   },
   "table": {
-    "look": { "open": "See {item}", "close": "Close", "add": "Add · BHD {amount}", "inOrder": "{count, plural, one {# already in your order} other {# already in your order}}", "chooseFirst": "Please choose an option first." },
+    "look": {
+      "open": "See {item}",
+      "close": "Close",
+      "add": "Add · BHD {amount}",
+      "inOrder": "{count, plural, one {# already in your order} other {# already in your order}}",
+      "chooseFirst": "Please choose an option first."
+    },
     "money": "BHD {amount}",
     "tableLabel": "Table {label}",
     "back": "Back",
@@ -130,7 +136,8 @@
       "mineSome": "Points for this bill go to your card",
       "mineSub": "Added to your card by themselves once the bill is paid.",
       "other": "Points for this bill go to another guest's card at this table.",
-      "joinSub": "Join now and this bill's points are added once it is paid. Nothing to download."
+      "joinSub": "Join now and this bill's points are added once it is paid. Nothing to download.",
+      "shared": "Your share: +{points, plural, one {# point} other {# points}}, split between {guests} guests"
     },
     "reward": {
       "asked": "Done. Staff are bringing your reward.",
@@ -154,6 +161,28 @@
       "keep": "Keep it",
       "done": "Round cancelled.",
       "started": "Staff have already started this round. Please ask your waiter."
+    },
+    "quick": {
+      "title": "Your number is your card",
+      "sub": "Points for this bill, and every visit after, added by themselves. Nothing to download.",
+      "shareSub": "Eating together? Add your number and get your share of this bill's points, even if a friend pays.",
+      "name": "First name",
+      "mobile": "Mobile number",
+      "terms": "I agree to the terms",
+      "termsLink": "Read the terms",
+      "news": "Send me offers (optional)",
+      "go": "Save my number",
+      "going": "Saving…",
+      "full": "Use the full sign-up page",
+      "done": "Done. This phone now collects your points here.",
+      "errors": {
+        "already_member": "This number already has a card here. Ask staff to add it to your bill.",
+        "bad_mobile": "That mobile number doesn't look right.",
+        "incomplete": "Add your first name and mobile, and tick the terms.",
+        "full_form": "This place asks a few more details. Please use the full sign-up page.",
+        "too_many": "Too many tries. Please wait a few minutes.",
+        "failed": "Something went wrong. Please try again."
+      }
     }
   },
   "notFound": {

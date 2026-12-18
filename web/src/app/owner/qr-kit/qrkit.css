@@ -69,6 +69,7 @@
 .qk-say { top: calc(var(--say-top) * var(--u)); z-index: 2; display: grid; gap: calc(0.9 * var(--u)); padding: 0 calc(12 * var(--u)); }
 .qk-say p { font: 500 calc(3.5 * var(--u))/1.35 var(--sans); }
 .qk-say p[lang="ar"] { font: 500 calc(3.5 * var(--u))/1.6 var(--font-ar-display, var(--font-ar)), var(--sans); }
+.qk-say p.qk-offer { font-weight: 700; font-size: calc(4.2 * var(--u)); margin-bottom: calc(1 * var(--u)); }
 .qk-say .qk-words { font-weight: 600; font-size: calc(3.1 * var(--u)); letter-spacing: 0.14em; text-indent: 0.14em; text-transform: uppercase; white-space: nowrap; }
 .qk-say .qk-words[lang="ar"] { font-weight: 500; font-size: calc(3.7 * var(--u)); letter-spacing: 0; text-indent: 0; text-transform: none; }
 .qk-words i { font-style: normal; color: var(--k-dot, var(--k-accent)); }

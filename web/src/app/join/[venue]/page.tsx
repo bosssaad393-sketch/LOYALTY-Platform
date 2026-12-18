@@ -19,7 +19,9 @@ export const instant = false;
 export default async function JoinPage({ params, searchParams }: PageProps<"/join/[venue]">) {
   const { venue: slug } = await params;
   // The branch whose QR the guest scanned (?b=<branch slug>), passed on so the owner sees where guests join.
-  const { b, r } = await searchParams;
+  const { b, r, src } = await searchParams;
+  // From the delivery-bag card (0058): the new card is marked, so the owner sees bag guests who came back.
+  const fromBag = src === "bag";
   // A member's invite link (?r=<code>): passed on so that member is thanked after this guest's first visit.
   const invite = typeof r === "string" && /^[a-z0-9]{8,16}$/.test(r) ? r : undefined;
   const branch = typeof b === "string" && /^[a-z0-9-]{1,40}$/.test(b) ? b : undefined;
@@ -54,7 +56,7 @@ export default async function JoinPage({ params, searchParams }: PageProps<"/joi
       />
       </div>
       {invite && <p className="note jn-invited">{t("invited")}</p>}
-      <JoinForm invite={invite} venue={venue.slug} venueName={venue.name} fields={joinFields(venue.join_fields)} branch={branch} markType={markType} newsTicked={offersBoxTicked()} />
+      <JoinForm invite={invite} venue={venue.slug} venueName={venue.name} fields={joinFields(venue.join_fields)} branch={branch} fromBag={fromBag} markType={markType} newsTicked={offersBoxTicked()} />
       <p className="foot"><PoweredBy text={foot} /></p>
     </main>
     </NextIntlClientProvider>

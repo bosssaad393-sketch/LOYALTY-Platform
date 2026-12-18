@@ -44,10 +44,12 @@ import { newState } from "./helpers/fakeDb";
 import { GET as tableGET } from "../src/app/api/table/[code]/route";
 import { GET as boardGET } from "../src/app/api/staff/board/route";
 import { POST as closePOST } from "../src/app/api/staff/board/close/route";
+import { POST as guestPOST } from "../src/app/api/staff/board/guest/route";
+import { rewardPaidTab } from "../src/lib/table/visitOnPay";
 import { POST as payPOST } from "../src/app/api/table/[code]/pay/route";
 import { POST as checkPOST } from "../src/app/api/table/[code]/pay/check/route";
 import { DELETE as forgetDELETE, POST as rememberPOST } from "../src/app/api/card/[cardId]/remember/route";
-import { awardTabPoints, guestCardFrom, pointsFor } from "../src/lib/table/points";
+import { awardTabPoints, guestCardFrom, pointsFor, shareOf } from "../src/lib/table/points";
 
 const id = (n: number) => `aaaaaaaa-aaaa-4aaa-8aaa-${String(n).padStart(12, "0")}`;
 const VA = id(1), VB = id(2);
@@ -127,12 +129,25 @@ describe("linking a guest's card to the table's tab", () => {
     expect(await view(CARD_A)).toMatchObject({ points: { card: "mine", estimate: 25 } });
     expect(tab().card_id).toBe(CARD_A);
   });
-  it("the first card keeps the tab: a second phone sees it is someone else's, without a name", async () => {
+  it("the first card keeps the tab; a friend's phone joins the bill for an equal share, and sees no name", async () => {
     await view(CARD_A);
     const other = await view(CARD_A2);
-    expect(other.points).toEqual({ card: "other", estimate: 0 });
+    expect(other.points).toEqual({ card: "mine", estimate: 12, guests: 2 });
     expect(JSON.stringify(other)).not.toContain("Layla");
     expect(tab().card_id).toBe(CARD_A);
+    expect(h.state.tables.tab_guests).toEqual([expect.objectContaining({ venue_id: VA, tab_id: TABA, card_id: CARD_A2 })]);
+    // Seen again: still once.
+    await view(CARD_A2);
+    expect(h.state.tables.tab_guests).toHaveLength(1);
+  });
+  it("a phone with no card on the bill sees that the bill is someone else's", async () => {
+    await view(CARD_A);
+    expect((await view()).points.card).toBe("other");
+  });
+  it("without migration 0053 the second phone simply stays off the bill", async () => {
+    h.state.failing.add("tab_guests");
+    await view(CARD_A);
+    expect((await view(CARD_A2)).points).toMatchObject({ card: "other", estimate: 0 });
   });
   it("never links a card of another venue, or of a guest who deleted their data", async () => {
     expect((await view(CARD_B)).points.card).toBe("none");
@@ -209,6 +224,75 @@ describe("points when the tab is paid", () => {
     await view(CARD_A);
     const board = await (await boardGET()).json();
     expect(board.tabs[0].pointsTo).toBe("Layla");
+  });
+});
+
+describe("It's on me: several guests on one bill (0053)", () => {
+  it("splits a bill in whole fils, the first card taking what is left over", () => {
+    expect(shareOf(12500, 1)).toEqual({ first: 12500, each: 12500 });
+    expect(shareOf(10000, 3)).toEqual({ first: 3334, each: 3333 });
+  });
+  it("one friend pays: each card on the bill gets its share of the points, once", async () => {
+    await view(CARD_A);
+    await view(CARD_A2);
+    expect((await closePOST(req("POST", { tabId: TABA }))).status).toBe(200);
+    expect(h.sales).toEqual([
+      { venue: VA, code: "1111", bill: 6.25, receipt: `tab:${TABA}` },
+      { venue: VA, code: "2222", bill: 6.25, receipt: `tab:${TABA}:${CARD_A2}` },
+    ]);
+    expect(tab().points_added).toBe(24);
+    expect(await awardTabPoints(VA, TABA)).toBeNull();
+    expect(h.sales).toHaveLength(2);
+  });
+  it("a visit-card venue counts a visit for every guest on the bill", async () => {
+    const visits: string[] = [];
+    vi.doMock("../src/lib/vouchersDb", () => ({ recordVisit: async (c: string) => { visits.push(c); return { ledger_id: 1, visits: 1, vouchers_issued: 0 }; } }));
+    vi.resetModules();
+    const { rewardPaidTab: fresh } = await import("../src/lib/table/visitOnPay");
+    h.state.tables.venues[0].card_mode = "visits";
+    h.state.tables.branches = [];
+    await view(CARD_A);
+    await view(CARD_A2);
+    tab().status = "paid";
+    await fresh(VA, TABA, id(99));
+    expect(visits).toEqual([CARD_A, CARD_A2]);
+    expect(tab().points_added).toBe(2);
+    vi.doUnmock("../src/lib/vouchersDb");
+    vi.resetModules();
+    expect(typeof rewardPaidTab).toBe("function");
+  });
+  it("the cashier adds a member by mobile: the first card if the bill has none, beside it otherwise", async () => {
+    h.state.tables.members.find((m) => m.id === MA)!.phone = "+97333001122";
+    h.state.tables.members.find((m) => m.id === MA2)!.phone = "+97333004455";
+    let r = await guestPOST(req("POST", { tabId: TABA, mobile: "3300 1122" }));
+    expect(r.status).toBe(200);
+    expect(tab().card_id).toBe(CARD_A);
+    r = await guestPOST(req("POST", { tabId: TABA, mobile: "+973 33004455" }));
+    const board = await r.json();
+    expect(h.state.tables.tab_guests).toEqual([expect.objectContaining({ card_id: CARD_A2 })]);
+    expect(board.tabs[0].guests.map((g: { name: string }) => g.name)).toEqual(["Layla", "Omar"]);
+    expect(JSON.stringify(board)).not.toContain("33004455");
+  });
+  it("refuses an unknown number, another venue's bill and a wrong number", async () => {
+    expect((await guestPOST(req("POST", { tabId: TABA, mobile: "33009999" }))).status).toBe(404);
+    h.staff = staffOf(VB);
+    h.state.tables.members.find((m) => m.id === MA)!.phone = "+97333001122";
+    expect((await guestPOST(req("POST", { tabId: TABA, mobile: "33001122" }))).status).toBe(404);
+    h.staff = staffOf(VA);
+    expect((await guestPOST(req("POST", { tabId: TABA, mobile: "12" }))).status).toBe(400);
+    expect(tab().card_id).toBeNull();
+  });
+  it("shows staff each guest's visits and usual dish, never contact details", async () => {
+    h.state.tables.members.find((m) => m.id === MA)!.phone = "+97333001122";
+    h.state.tables.cards.find((c) => c.id === CARD_A)!.visits = 3;
+    const old = id(42);
+    h.state.tables.tabs.push({ id: old, venue_id: VA, table_id: TA, status: "paid", opened_at: "2026-11-01T10:00:00Z", closed_at: "2026-11-01T12:00:00Z", card_id: CARD_A });
+    h.state.tables.orders.push({ id: id(52), venue_id: VA, tab_id: old, table_id: TA, status: "served", source: "guest", created_at: "2026-11-01T10:00:00Z" });
+    h.state.tables.order_items.push({ id: id(82), venue_id: VA, order_id: id(52), name_en: "Karak", name_ar: null, price_fils: 500, qty: 2, note: null });
+    await view(CARD_A);
+    const board = await (await boardGET()).json();
+    expect(board.tabs[0].guests).toEqual([{ name: "Layla", visits: 3, favourite: "Karak", tags: [] }]);
+    expect(JSON.stringify(board)).not.toContain("33001122");
   });
 });
 

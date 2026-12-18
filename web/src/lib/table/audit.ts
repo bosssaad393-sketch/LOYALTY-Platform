@@ -6,7 +6,7 @@ import { filsMoney } from "../format";
 // cancelled, a call answered, a bill closed and how it was paid. Best effort: a log line that cannot be written never
 // stops the action it describes.
 
-export type TableAction = "order_placed" | "order_taken" | "order_served" | "order_cancelled" | "call_answered" | "bill_closed" | "table_moved";
+export type TableAction = "order_placed" | "order_taken" | "order_served" | "order_cancelled" | "call_answered" | "bill_closed" | "bill_part_paid" | "table_moved" | "guest_added";
 type Where = { tableId?: string; orderId?: string; tabId?: string; requestId?: string };
 type Raw = Record<string, unknown>;
 

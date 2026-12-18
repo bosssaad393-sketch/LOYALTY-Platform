@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { getVenue } from "@/lib/supabase";
 import { cardByInvite, createCard, hasCardAt } from "@/lib/cards";
+import { markBagCard } from "@/lib/bag";
 import { allowed, LIMITS } from "@/lib/rateLimitDb";
 import { joinFields, parseBirthday, parseBirthYear } from "@/lib/joinFields";
 import { listBranches } from "@/lib/branchesDb";
@@ -24,6 +25,8 @@ const JoinInput = z
     branch: z.string().regex(/^[a-z0-9-]{1,40}$/).optional(),
     // The invite code of the member whose link the guest opened (bring a friend). Unknown = ignored.
     invite: z.string().regex(/^[a-z0-9]{8,16}$/).optional(),
+    // Opened from the delivery-bag card (0058).
+    src: z.literal("bag").optional(),
   });
 
 export async function POST(request: Request) {
@@ -31,7 +34,7 @@ export async function POST(request: Request) {
   if (!parsed.success) {
     return Response.json({ code: "incomplete", error: "Please fill in your name and mobile number, and accept the terms." }, { status: 400 });
   }
-  const { venue: slug, name, mobile, dial, email, news, birthday, birthYear, branch, invite } = parsed.data;
+  const { venue: slug, name, mobile, dial, email, news, birthday, birthYear, branch, invite, src } = parsed.data;
 
   if (!mobile && !email) {
     return Response.json({ code: "contact_required", error: "Please add your mobile number." }, { status: 400 });
@@ -77,6 +80,7 @@ export async function POST(request: Request) {
     }
     const invitedBy = invite ? await cardByInvite(venue.id, invite) : null;
     const card = await createCard(venue, { name, phone, email: mail, news, birthday: born, birthYear: year, branchId, invitedBy });
+    if (src === "bag") await markBagCard(venue.id, card.id);
     return Response.json({ cardId: card.id });
   } catch (err) {
     console.error("join failed", err);

@@ -56,6 +56,20 @@ export async function hasCardAt(venueId: string, contact: { phone?: string; emai
   return (data ?? []).length > 0;
 }
 
+/**
+ * The card of this venue held under this mobile number, for STAFF only (they can see the guest in front of them).
+ * Never used on a guest's page: typing a number must not open anyone's card there.
+ */
+export async function staffCardByPhone(venueId: string, phone: string): Promise<string | null> {
+  const { data, error } = await db().from("members").select("id, deleted_at").eq("phone", phone).is("deleted_at", null).limit(50);
+  if (error) throw error;
+  const ids = (data ?? []).map((m) => m.id as string);
+  if (!ids.length) return null;
+  const cards = await db().from("cards").select("id").eq("venue_id", venueId).in("member_id", ids).limit(1);
+  if (cards.error) throw cards.error;
+  return ((cards.data ?? [])[0]?.id as string | undefined) ?? null;
+}
+
 export async function getCardView(cardId: string): Promise<CardView | null> {
   const { data, error } = await db()
     .from("cards")

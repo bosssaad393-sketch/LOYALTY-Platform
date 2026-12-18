@@ -1,13 +1,19 @@
 import "server-only";
+import { liveReservations } from "./reservationsDb";
+import { lowStockCount, serveStock } from "../till/stockDb";
+import { benefitQrOf } from "../till/benefitQr";
 import { must } from "../must";
 import { randomBytes } from "node:crypto";
 import { db } from "../supabase";
 import { tapOnFor } from "../tap/client";
 import { payingNow, recentCardPayments, tabMoney } from "../tap/payments";
+import { adjustmentsOf, missing, openShiftOf, recordTillPayment, stampReceipt, tillPaymentsOf, venueTax, withMoneyLock } from "../till/store";
 import { payState } from "../tap/rules";
 import { redeemByGuest } from "../ledgerDb";
-import { cardNames, linkCard, pointsFor, rewardFor, venueRate } from "./points";
+import { cardNames, guestBriefs, linkCard, pointsFor, rewardFor, shareOf, tabCards, tabGuestsMany, venueRate } from "./points";
 import { rewardPaidTab } from "./visitOnPay";
+import { closeMethodAllowed } from "./away";
+import { awayChannelOfTab, awayRows } from "./awayDb";
 import { mealNow, readMealTimes, showsAt, type Meal, type MealTimes } from "./meals";
 export type { MealTimes } from "./meals";
 import {
@@ -117,21 +123,35 @@ const liveTotal = (orders: { id: string; status: string }[], lines: LineRow[]) =
 
 export type OrderOutcome = { ok: true; orderId: string } | { ok: false; unavailable: string[] };
 
+/** Can this cart be ordered now (every dish on this venue's menu and not sold out)? Checked before opening a pick-up or delivery order. */
+export async function cartOrderable(venueId: string, cart: Cart): Promise<boolean> {
+  const ids = [...new Set(cart.items.map((i) => i.id))];
+  const menu = must(await db().from("menu_items").select("id, name_en, name_ar, price_fils, available, active, choices").eq("venue_id", venueId).in("id", ids)) as MenuRow[];
+  return priceCart(cart, menu).ok;
+}
+
 /** Places one round on the table's tab. Prices and names come from the menu here on the server. */
-export async function placeOrder(table: { id: string; venueId: string }, cart: Cart, by: { source: "guest" } | { source: "staff"; staffId: string }): Promise<OrderOutcome> {
+export async function placeOrder(table: { id: string; venueId: string }, cart: Cart, by: { source: "guest" } | { source: "staff"; staffId: string }, clientRef?: string): Promise<OrderOutcome> {
+  // The offline till (0052): a round the tablet already sent (a retry, or its queue sent again) is placed only once.
+  if (clientRef) {
+    const seen = await orderByRef(table.venueId, clientRef);
+    if (seen) return { ok: true, orderId: seen };
+  }
   const ids = [...new Set(cart.items.map((i) => i.id))];
   const menu = must(await db().from("menu_items").select("id, name_en, name_ar, price_fils, available, active, choices").eq("venue_id", table.venueId).in("id", ids)) as MenuRow[];
   const priced = priceCart(cart, menu);
   if (!priced.ok) return priced;
 
   const tab = await ensureTab(table.id, table.venueId);
-  const order = must(await db().from("orders").insert({
-    venue_id: table.venueId,
-    tab_id: tab.id,
-    table_id: table.id,
-    source: by.source,
-    created_by: by.source === "staff" ? by.staffId : null,
-  }).select("id").single()) as { id: string };
+  const row: Record<string, unknown> = { venue_id: table.venueId, tab_id: tab.id, table_id: table.id, source: by.source, created_by: by.source === "staff" ? by.staffId : null };
+  let made = await db().from("orders").insert(clientRef ? { ...row, client_ref: clientRef } : row).select("id").single();
+  if (made.error && clientRef) {
+    // Two copies of the same round at once: the unique index let one in, the other answers with it.
+    if (made.error.code === "23505") { const seen = await orderByRef(table.venueId, clientRef); if (seen) return { ok: true, orderId: seen }; }
+    // A database without 0052: placed without the reference, as before.
+    if (missingColumn(made.error)) made = await db().from("orders").insert(row).select("id").single();
+  }
+  const order = must(made) as { id: string };
 
   const { error } = await db().from("order_items").insert(priced.lines.map((l) => ({ ...l, venue_id: table.venueId, order_id: order.id })));
   if (error) {
@@ -141,6 +161,13 @@ export async function placeOrder(table: { id: string; venueId: string }, cart: C
   }
   return { ok: true, orderId: order.id };
 }
+
+/** The round a tablet sent with this reference (0052), or null; null too on a database without 0052. */
+async function orderByRef(venueId: string, clientRef: string): Promise<string | null> {
+  const r = await db().from("orders").select("id").eq("venue_id", venueId).eq("client_ref", clientRef).maybeSingle();
+  return r.error || !r.data ? null : String((r.data as { id: string }).id);
+}
+const missingColumn = (e: { code?: string; message?: string }) => e.code === "42703" || e.code === "PGRST204" || /client_ref|schema cache/i.test(e.message ?? "");
 
 /** Coal, waiter or bill. Answers the new call's id, or null when one was already open. A second tap while the first is still open changes nothing, so the clock keeps the first time. */
 export async function addRequest(table: { id: string; venueId: string }, kind: RequestKind | typeof REWARD_KIND): Promise<string | null> {
@@ -179,7 +206,7 @@ export async function spendReward(table: { id: string; venueId: string }, phoneC
 }
 
 /** Whose card this tab's points go to, as the guest's page may show it: theirs, someone else's (no name), or nobody's yet. */
-export type TabPoints = { card: "mine" | "other" | "none"; estimate: number };
+export type TabPoints = { card: "mine" | "other" | "none"; estimate: number; /** Guest cards on the bill (0053). */ guests?: number };
 
 /**
  * What the guest's page shows: this table's current tab only. No names, no other tables.
@@ -199,8 +226,12 @@ export async function tableView(table: TableRef, phoneCard: string | null = null
   const money = await tabMoney(table.venueId, tab.id);
   const paying = cardOn && (await payingNow(table.venueId, tab.id));
   const linked = await linkCard(table.venueId, tab.id, tab.card_id ?? null, phoneCard);
+  // This phone's card is on the bill when it is the first card or one of the further guests (0053): its share of the points.
+  const onBill = linked ? await tabCards(table.venueId, tab.id, linked).catch(() => [linked]) : [];
+  const mine = Boolean(phoneCard && onBill.includes(phoneCard));
+  const share = shareOf(money.totalFils, onBill.length);
   const points: TabPoints = linked
-    ? { card: linked === phoneCard ? "mine" : "other", estimate: linked === phoneCard ? pointsFor(money.totalFils, await venueRate(table.venueId)) : 0 }
+    ? { card: mine ? "mine" : "other", estimate: mine ? pointsFor(linked === phoneCard ? share.first : share.each, await venueRate(table.venueId)) : 0, guests: onBill.length }
     : none;
   return {
     rounds: orders.map((o) => ({
@@ -223,10 +254,37 @@ export async function tableView(table: TableRef, phoneCard: string | null = null
 
 // ---- staff board --------------------------------------------------------------------------------------------------
 
+type BoardTableRow = { id: string; label: string; zone?: string | null; seats?: number | null; shape?: "square" | "round" | "long" | null; x?: number | null; y?: number | null };
+
+/** The venue's active tables with their zone, seats, shape and plan cell (0049); just id and label on an older database. */
+async function floorTables(venueId: string): Promise<BoardTableRow[]> {
+  const full = await db().from("venue_tables").select("id, label, zone, seats, shape, pos_x, pos_y").eq("venue_id", venueId).eq("active", true).order("label");
+  if (!full.error) {
+    return (full.data as { id: string; label: string; zone: string | null; seats: number | null; shape: BoardTableRow["shape"]; pos_x: number | null; pos_y: number | null }[])
+      .map((t) => ({ id: t.id, label: t.label, zone: t.zone ?? null, seats: t.seats ?? null, shape: t.shape ?? null, x: t.pos_x ?? null, y: t.pos_y ?? null }));
+  }
+  if (!missing(full.error)) throw new Error(full.error.message);
+  return must(await db().from("venue_tables").select("id, label").eq("venue_id", venueId).eq("active", true).order("label")) as BoardTableRow[];
+}
+
+/** Open tabs, with the bill's name and guests (0049) when the database has them. */
+async function openTabsWithNames(venueId: string): Promise<(TabRow & { guest_name?: string | null; covers?: number | null })[]> {
+  const full = await db().from("tabs").select("id, table_id, opened_at, card_id, guest_name, covers").eq("venue_id", venueId).eq("status", "open").order("opened_at");
+  if (!full.error) return full.data as (TabRow & { guest_name: string | null; covers: number | null })[];
+  if (!missing(full.error)) throw new Error(full.error.message);
+  return must(await db().from("tabs").select("id, table_id, opened_at, card_id").eq("venue_id", venueId).eq("status", "open").order("opened_at")) as TabRow[];
+}
+
 export async function readBoard(venueId: string) {
-  const tables = must(await db().from("venue_tables").select("id, label").eq("venue_id", venueId).eq("active", true).order("label")) as { id: string; label: string }[];
+  // The floor plan columns (0049) and the bill's name and guests come along when the database has them.
+  const tables = await floorTables(venueId);
   const labelOf = new Map(tables.map((t) => [t.id, t.label]));
-  const tabs = must(await db().from("tabs").select("id, table_id, opened_at, card_id").eq("venue_id", venueId).eq("status", "open").order("opened_at")) as TabRow[];
+  const tabs = await openTabsWithNames(venueId);
+  // Pick-up and delivery-app orders (0046) sit on hidden tables, which the floor list leaves out: their names come from here.
+  const hiddenIds = [...new Set(tabs.map((t) => t.table_id).filter((id) => !labelOf.has(id)))];
+  const hidden = hiddenIds.length ? (must(await db().from("venue_tables").select("id, label").eq("venue_id", venueId).in("id", hiddenIds)) as { id: string; label: string }[]) : [];
+  for (const h of hidden) labelOf.set(h.id, h.label);
+  const away = await awayRows(venueId, hidden);
   const tabIds = tabs.map((t) => t.id);
   const orders = tabIds.length ? (must(await db().from("orders").select(ORDER_COLUMNS).eq("venue_id", venueId).in("tab_id", tabIds).order("created_at")) as OrderRow[]) : [];
   const lines = await linesFor(orders.map((o) => o.id), venueId);
@@ -239,11 +297,17 @@ export async function readBoard(venueId: string) {
   // Each dish's menu section, so the board can group a round under Drinks, Grills and so on.
   const catOf = new Map(items.map((i) => [i.id, i.category_id]));
   const money = new Map(await Promise.all(tabIds.map(async (id) => [id, { ...(await tabMoney(venueId, id)), paying: await payingNow(venueId, id) }] as const)));
+  // The till's own payments, voids and discounts (0048), and the cashier's shift; empty on a database without them.
+  const [tillPaid, adjustments, shift, tax] = await Promise.all([tillPaymentsOf(venueId, tabIds), adjustmentsOf(venueId, tabIds), openShiftOf(venueId), venueTax(venueId)]);
   // Tables that paid by card in the last 10 minutes, so staff can clear them.
   const recent = await recentCardPayments(venueId, new Date(Date.now() - 10 * 60_000).toISOString());
   const recentTabs = recent.length ? (must(await db().from("tabs").select("id, table_id, status").eq("venue_id", venueId).in("id", [...new Set(recent.map((p) => p.tab_id))])) as { id: string; table_id: string; status: string }[]) : [];
   const tabOf = new Map(recentTabs.map((t) => [t.id, t]));
   const names = await cardNames(venueId, [...new Set(tabs.map((t) => t.card_id).filter((c): c is string => Boolean(c)))]);
+  // Every guest card on each open bill (0053), and what staff may know about each ("know the guest").
+  const extraGuests = await tabGuestsMany(venueId, tabIds);
+  const cardsOfTab = (t: { id: string; card_id?: string | null }) => [...new Set([t.card_id, ...(extraGuests.get(t.id) ?? [])].filter((c): c is string => Boolean(c)))];
+  const briefs = await guestBriefs(venueId, tabs.flatMap(cardsOfTab)).catch(() => new Map<string, import("./points").GuestBrief>());
   // Rounds a guest took back in the last 10 minutes, so staff who already saw one know why it went.
   const taken = must(await db().from("audit_log").select("detail, created_at").eq("venue_id", venueId).eq("action", "order_cancelled_by_guest").gte("created_at", new Date(Date.now() - 10 * 60_000).toISOString())) as { detail: { order?: string } | null; created_at: string }[];
   const takenAt = new Map(taken.filter((a) => a.detail?.order).map((a) => [a.detail!.order!, a.created_at]));
@@ -253,10 +317,15 @@ export async function readBoard(venueId: string) {
     ? ((must(await db().from("venues").select("reward_text").eq("id", venueId).maybeSingle()) as { reward_text: string | null } | null)?.reward_text ?? "").trim()
     : "";
   const cardOfTab = new Map(tabs.map((t) => [t.id, t.card_id ?? null]));
+  // Bookings holding a table now and guest requests waiting (0050 over 0028), when the venue uses reservations.
+  const reservations = tax.features.reservations ? await liveReservations(venueId).catch(() => []) : [];
 
   return {
     now: new Date().toISOString(),
     tables,
+    away,
+    till: { shift: shift ? { id: shift.id, zNo: shift.z_no, openedAt: shift.opened_at } : null, vatRateBp: tax.rateBp, pricesIncludeVat: tax.inclusive, features: tax.features, lowStock: tax.features.stock ? await lowStockCount(venueId) : 0, benefitQr: await benefitQrOf(venueId) },
+    reservations,
     calls: calls.map((c) => ({
       id: c.id, table: label(c.table_id), kind: c.kind, at: c.created_at,
       ...(c.kind === REWARD_KIND ? { reward: rewardText, guest: names.get(cardOfTab.get(c.tab_id) ?? "") ?? null } : {}),
@@ -287,11 +356,18 @@ export async function readBoard(venueId: string) {
         id: t.id,
         table: label(t.table_id),
         openedAt: t.opened_at,
-        totalFils: liveTotal(own, lines.filter((l) => own.some((o) => o.id === l.order_id))),
+        name: t.guest_name ?? null,
+        covers: t.covers ?? null,
+        totalFils: m?.totalFils ?? liveTotal(own, lines.filter((l) => own.some((o) => o.id === l.order_id))),
+        bill: m?.bill ?? null,
         paidFils: m?.paidFils ?? 0,
+        onlineFils: m?.onlineFils ?? 0,
+        tillPaid: tillPaid.filter((p) => p.tabId === t.id).map((p) => ({ id: p.id, method: p.method, amountFils: p.amountFils, tenderedFils: p.tenderedFils, at: p.at })),
+        adjustments: adjustments.filter((a) => a.tabId === t.id && !a.removed).map((a) => ({ id: a.id, kind: a.kind, amountFils: a.amountFils, percentBp: a.percentBp, itemName: a.itemName, qty: a.qty, reason: a.reason })),
         balanceFils: m?.balanceFils ?? 0,
         paying: m?.paying ?? false,
         pointsTo: t.card_id ? names.get(t.card_id) ?? null : null,
+        guests: cardsOfTab(t).map((c) => briefs.get(c)).filter((g): g is import("./points").GuestBrief => Boolean(g)).map(({ name, visits, favourite, tags }) => ({ name, visits, favourite, tags })),
         canClose: tabCanClose(own),
         // The bill so far, one line per dish and price, cancelled rounds left out: the till's ticket shows it.
         lines: billLines(lines.filter((l) => own.some((o) => o.id === l.order_id && o.status !== "cancelled"))),
@@ -302,7 +378,7 @@ export async function readBoard(venueId: string) {
       id: c.id,
       name: c.name_en,
       nameAr: c.name_ar,
-      items: items.filter((i) => i.category_id === c.id).map((i) => ({ id: i.id, name: i.name_en, nameAr: i.name_ar, priceFils: i.price_fils, available: i.available })),
+      items: items.filter((i) => i.category_id === c.id).map((i) => ({ id: i.id, name: i.name_en, nameAr: i.name_ar, priceFils: i.price_fils, available: i.available, ...(i.choices?.length ? { choices: i.choices } : {}) })),
     })),
   };
 }
@@ -323,6 +399,8 @@ export async function actOnOrder(venueId: string, orderId: string, action: Order
   let saved = await save(patch);
   if (staffId && noStaffColumns(saved.error)) saved = await save(orderPatch(order.status, action, minutes, now)!);
   const moved = must(saved) as unknown[];
+  // A served round takes its dishes' recipes off stock (0051); best effort, never stops the serve.
+  if (moved.length && action === "serve") await serveStock(venueId, orderId, staffId ?? null);
   return moved.length ? "ok" : "changed";
 }
 
@@ -350,23 +428,44 @@ export async function handleRequest(venueId: string, requestId: string, staffId:
 }
 
 /** How the cashier says the bill was paid at the till (0038): cash, the venue's card machine, or BenefitPay. */
-export const TILL_METHODS = ["cash", "card", "benefit"] as const;
+export const TILL_METHODS = ["cash", "card", "benefit", "talabat", "keeta"] as const;
 export type TillMethod = (typeof TILL_METHODS)[number];
 
 /**
  * Marks the rest of a tab paid at the till and closes it, with any calls still open on it. `method` is what the
  * cashier chose (cash when not said). A tab already part-paid online through the guest's phone is "mixed".
  */
-export async function closeTabCash(venueId: string, tabId: string, staffId: string, method: TillMethod = "cash"): Promise<"ok" | "not_found" | "unfinished"> {
+export async function closeTabCash(venueId: string, tabId: string, staffId: string, method: TillMethod = "cash", tenderedFils?: number | null): Promise<"ok" | "not_found" | "unfinished" | "wrong_method" | "busy"> {
   const tab = must(await db().from("tabs").select("id").eq("id", tabId).eq("venue_id", venueId).eq("status", "open").maybeSingle());
   if (!tab) return "not_found";
+  // A Talabat or Keeta order is paid through the app, and only such an order may be closed that way (0046).
+  if (!closeMethodAllowed(await awayChannelOfTab(venueId, tabId), method)) return "wrong_method";
   const orders = must(await db().from("orders").select("status").eq("tab_id", tabId).eq("venue_id", venueId)) as { status: string }[];
   if (!tabCanClose(orders)) return "unfinished";
-  const now = new Date().toISOString();
-  must(await db().from("table_requests").update({ handled_at: now, handled_by: staffId }).eq("tab_id", tabId).eq("venue_id", venueId).is("handled_at", null).select("id"));
-  const { paidFils } = await tabMoney(venueId, tabId);
-  const closed = must(await db().from("tabs").update({ status: "paid", paid_method: paidFils > 0 ? "mixed" : method, closed_at: now, closed_by: staffId }).eq("id", tabId).eq("venue_id", venueId).eq("status", "open").select("id")) as unknown[];
-  if (!closed.length) return "not_found";
+  // One till at a time takes money on a bill (0054): a double tap or a second tablet gets "busy" instead of paying twice.
+  const done = await withMoneyLock(venueId, tabId, async () => {
+    const now = new Date().toISOString();
+    const m = await tabMoney(venueId, tabId);
+    const earlier = m.paidFils > 0 ? (await tillPaymentsOf(venueId, [tabId])).map((p) => p.method) : [];
+    const methods = new Set([...earlier, ...(m.onlineFils > 0 ? ["tap"] : [])]);
+    if (m.balanceFils > 0) methods.add(method);
+    const paidMethod = methods.size > 1 ? "mixed" : [...methods][0] ?? method;
+    // The bill is closed first and the money recorded after, so a bill closed at the same moment elsewhere (a guest's
+    // card payment) is never paid a second time at the till.
+    const closed = must(await db().from("tabs").update({ status: "paid", paid_method: paidMethod, closed_at: now, closed_by: staffId }).eq("id", tabId).eq("venue_id", venueId).eq("status", "open").select("id")) as unknown[];
+    if (!closed.length) return "not_found" as const;
+    // What is left is taken now, in the method the cashier chose, so the shift report counts it (0048).
+    try {
+      if (m.balanceFils > 0) await recordTillPayment(venueId, tabId, method, m.balanceFils, tenderedFils ?? null, staffId);
+    } catch (e) {
+      await db().from("tabs").update({ status: "open", paid_method: null, closed_at: null, closed_by: null }).eq("id", tabId).eq("venue_id", venueId);
+      throw e;
+    }
+    must(await db().from("table_requests").update({ handled_at: now, handled_by: staffId }).eq("tab_id", tabId).eq("venue_id", venueId).is("handled_at", null).select("id"));
+    await stampReceipt(venueId, tabId, m.bill, await venueTax(venueId));
+    return "ok" as const;
+  });
+  if (done !== "ok") return done;
   // Points for a points venue; at a visit-card venue the paid bill counts the guest's visit by itself.
   await rewardPaidTab(venueId, tabId, staffId);
   return "ok";
@@ -469,4 +568,35 @@ export async function serviceReport(venueId: string, sinceIso: string) {
     staff: staffTable(live, requests, new Map(team.map((s) => [s.id, s.name]))),
     sales: salesReport(lines, cancelled),
   };
+}
+
+// ---- floor plan (0049) ----------------------------------------------------------------------------------------------
+
+/** Moves a table on the plan or changes its zone, seats or shape. Only keys given are changed. */
+export async function setTableFloor(venueId: string, tableId: string, f: { zone?: string | null; seats?: number | null; shape?: string | null; x?: number | null; y?: number | null }): Promise<"ok" | "not_found" | "not_ready"> {
+  const patch: Record<string, unknown> = {};
+  if (f.zone !== undefined) patch.zone = f.zone;
+  if (f.seats !== undefined) patch.seats = f.seats;
+  if (f.shape !== undefined) patch.shape = f.shape;
+  if (f.x !== undefined) patch.pos_x = f.x;
+  if (f.y !== undefined) patch.pos_y = f.y;
+  const r = await db().from("venue_tables").update(patch).eq("id", tableId).eq("venue_id", venueId).eq("active", true).select("id");
+  if (r.error) {
+    if (missing(r.error)) return "not_ready";
+    throw new Error(r.error.message);
+  }
+  return (r.data as unknown[]).length ? "ok" : "not_found";
+}
+
+/** Names an open bill and says how many guests sit at it. */
+export async function setTabName(venueId: string, tabId: string, f: { name?: string | null; covers?: number | null }): Promise<"ok" | "not_found" | "not_ready"> {
+  const patch: Record<string, unknown> = {};
+  if (f.name !== undefined) patch.guest_name = f.name;
+  if (f.covers !== undefined) patch.covers = f.covers;
+  const r = await db().from("tabs").update(patch).eq("id", tabId).eq("venue_id", venueId).eq("status", "open").select("id");
+  if (r.error) {
+    if (missing(r.error)) return "not_ready";
+    throw new Error(r.error.message);
+  }
+  return (r.data as unknown[]).length ? "ok" : "not_found";
 }

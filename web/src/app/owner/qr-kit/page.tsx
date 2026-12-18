@@ -8,9 +8,10 @@ import { brandColors, brandFinish, brandLanguages, brandVenue, cardName, powered
 import { QR_QUIET } from "@/lib/qr";
 import { currentStaff } from "@/lib/staffAuth";
 import { listTables } from "@/lib/table/db";
-import { KIT_LOOKS, KIT_PLATE_MM, counterCard, isLocalBase, kitBase, kitCards, kitInk, kitLook, kitSize, labelFit, qrShape, sheets, shortHost, type KitCard, type KitLook } from "@/lib/table/qrKit";
+import { KIT_LOOKS, KIT_PLATE_MM, bagCards, counterCard, isLocalBase, kitBase, kitCards, kitInk, kitLook, kitSize, labelFit, qrShape, sheets, shortHost, type KitCard, type KitLook } from "@/lib/table/qrKit";
 import { cardArt, wordmark } from "@/lib/venueArt";
 import PrintButton from "./PrintButton";
+import { bagOfferOf } from "@/lib/bag";
 import "./qrkit.css";
 
 export const metadata: Metadata = { title: "QR kit", robots: { index: false } };
@@ -38,10 +39,11 @@ function Code({ url, label, ink }: { url: string; label: string; ink: string }) 
   );
 }
 
-type Face = { venue: string; mark: boolean; crest: string | null; arabic: boolean; credit: string; ink: string; /** What this venue calls its card ("Loyalty card", or its own name). */ card: { en: string; ar: string } };
+type Face = { venue: string; mark: boolean; crest: string | null; arabic: boolean; credit: string; ink: string; /** What this venue calls its card ("Loyalty card", or its own name). */ card: { en: string; ar: string }; /** The owner's own line on the bag card (0058), or null. */ bagOffer: string | null };
 
 function Card({ card, face }: { card: KitCard; face: Face }) {
   const table = card.kind === "table";
+  const bag = card.kind === "bag";
   const { venue, arabic } = face;
   return (
     <article className={`qk-card ${table ? "qk-table" : "qk-till"}`}>
@@ -60,7 +62,13 @@ function Card({ card, face }: { card: KitCard; face: Face }) {
       </header>
 
       <div className="qk-title">
-        {table ? (
+        {bag ? (
+          <>
+            <span className="qk-kicker">Enjoyed it?{arabic && <><span aria-hidden="true"> · </span><span lang="ar">أعجبك؟</span></>}</span>
+            <strong className="qk-head">Get our card</strong>
+            {arabic && <span className="qk-head-ar" lang="ar" dir="rtl">احصل على بطاقتنا</span>}
+          </>
+        ) : table ? (
           <>
             <span className="qk-kicker">Table{arabic && <><span aria-hidden="true"> · </span><span lang="ar">طاولة</span></>}</span>
             <strong className={`qk-label fit-${labelFit(card.label)}`} dir="auto">{card.label}</strong>
@@ -74,11 +82,17 @@ function Card({ card, face }: { card: KitCard; face: Face }) {
       </div>
 
       <div className="qk-plate">
-        <Code url={card.url} ink={face.ink} label={table ? `QR code for table ${card.label}` : `QR code for the ${venue} card`} />
+        <Code url={card.url} ink={face.ink} label={card.kind === "table" ? `QR code for table ${card.label}` : `QR code for the ${venue} card`} />
       </div>
 
       <div className="qk-say">
-        {table ? (
+        {bag ? (
+          <>
+            {face.bagOffer && <p className="qk-offer" dir="auto">{face.bagOffer}</p>}
+            <p>Points on every visit. No app needed.</p>
+            {arabic && <p lang="ar" dir="rtl">نقاط مع كل زيارة. بدون تطبيق.</p>}
+          </>
+        ) : table ? (
           <>
             <p className="qk-words">Menu<i aria-hidden="true"> · </i>{face.card.en}<i aria-hidden="true"> · </i>Review</p>
             {arabic && <p className="qk-words" lang="ar" dir="rtl">القائمة<i aria-hidden="true"> · </i>{face.card.ar}<i aria-hidden="true"> · </i>قيّمنا</p>}
@@ -106,12 +120,13 @@ export default async function QrKitPage(props: PageProps<"/owner/qr-kit">) {
   const q = await props.searchParams;
   const look = kitLook(q.look);
   const large = kitSize(q.size) === "a5";
-  const only = !large && typeof q.table === "string" ? q.table : null;
+  const bag = q.kind === "bag";
+  const only = !large && !bag && typeof q.table === "string" ? q.table : null;
 
   const h = await headers();
   const base = kitBase(process.env.PUBLIC_BASE_URL, h.get("x-forwarded-host") ?? h.get("host"), h.get("x-forwarded-proto") ?? (process.env.NODE_ENV === "production" ? "https" : "http"));
-  const tables = large ? [] : await listTables(staff.venueId);
-  const cards = !base ? [] : large ? [counterCard(base, staff.venueSlug)] : kitCards(base, staff.venueSlug, tables, only);
+  const tables = large || bag ? [] : await listTables(staff.venueId);
+  const cards = !base ? [] : bag ? bagCards(base, staff.venueSlug) : large ? [counterCard(base, staff.venueSlug)] : kitCards(base, staff.venueSlug, tables, only);
   const tableCount = cards.filter((c) => c.kind === "table").length;
 
   // The venue's own files. A venue without them still gets a clean card: its name in type, a plain ground.
@@ -130,7 +145,7 @@ export default async function QrKitPage(props: PageProps<"/owner/qr-kit">) {
   const nicheX = 52.5 - ((niche.x + niche.w / 2) / 100) * nicheW;
 
   const ink = kitInk(brandColors().bg);
-  const face: Face = { venue: staff.venueName, mark: !!mark, crest, arabic: brandLanguages().includes("ar"), credit: poweredBy(), ink, card: cardName() };
+  const face: Face = { venue: staff.venueName, mark: !!mark, crest, arabic: brandLanguages().includes("ar"), credit: poweredBy(), ink, card: cardName(), bagOffer: bag ? await bagOfferOf(staff.venueId) : null };
   const style = {
     "--k-paper": PAPER,
     "--k-ink": ink,
@@ -141,7 +156,7 @@ export default async function QrKitPage(props: PageProps<"/owner/qr-kit">) {
   } as CSSProperties;
 
   const link = (l: KitLook, size: "a6" | "a5" = large ? "a5" : "a6") =>
-    `/owner/qr-kit?look=${l}${size === "a5" ? "&size=a5" : only ? `&table=${encodeURIComponent(only)}` : ""}`;
+    `/owner/qr-kit?look=${l}${bag ? "&kind=bag" : size === "a5" ? "&size=a5" : only ? `&table=${encodeURIComponent(only)}` : ""}`;
 
   return (
     <main className={`qk look-${look}${large ? " size-a5" : ""}${nicheArt ? " has-niche" : ""}${palmArt ? " has-palm" : ""}`} style={style}>
@@ -149,7 +164,9 @@ export default async function QrKitPage(props: PageProps<"/owner/qr-kit">) {
         <div>
           <h1 className="qk-h">QR kit</h1>
           <p className="qk-note">
-            {large
+            {bag
+              ? "Delivery-bag cards: four on each A4 sheet. Put one in every Talabat and Keeta bag. Scans and guests who join are counted."
+              : large
               ? "The till card, large (A5), alone on an A4 page. Cut along the thin lines."
               : <>{only ? "One table card." : `${tableCount} table ${tableCount === 1 ? "card" : "cards"} and one card for the till.`} Four cards on each A4 sheet, cut along the thin lines.</>}
           </p>
@@ -171,7 +188,7 @@ export default async function QrKitPage(props: PageProps<"/owner/qr-kit">) {
 
       {!base && <p className="qk-warn" role="alert">The site&apos;s public address is not set (PUBLIC_BASE_URL), so the codes cannot be made. Ask your developer to set it.</p>}
       {base && isLocalBase(base) && <p className="qk-warn" role="alert">These codes point at this computer ({shortHost(base)}). They are for looking at the design only: do not print them for guests.</p>}
-      {base && !large && tableCount === 0 && <p className="qk-warn" role="status">{only ? "That table was not found. It may have been removed." : "No tables yet. Add them under Service, Tables, then come back."}</p>}
+      {base && !large && !bag && tableCount === 0 && <p className="qk-warn" role="status">{only ? "That table was not found. It may have been removed." : "No tables yet. Add them under Service, Tables, then come back."}</p>}
 
       <div className="qk-sheets">
         {large

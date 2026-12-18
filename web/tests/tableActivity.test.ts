@@ -170,11 +170,25 @@ describe("moving a party to another table", () => {
         h.state.tables.payments = [{ id: id(71), venue_id: V, tab_id: TAB2, amount_fils: 300, status }];
         const p = await move(json({ tabId: TAB, toTableId: T2, join: true }));
         expect(p.status).toBe(409);
-        expect((await p.json()).error).toMatch(/card payment is under way/);
+        expect((await p.json()).error).toMatch(/payment is under way/);
       }
       expect(tabs().map((t) => [t.id, t.status, t.table_id])).toEqual([[TAB, "open", T5], [TAB2, "open", T2]]);
       expect(h.state.tables.orders!.filter((o) => o.tab_id === TAB)).toHaveLength(2);
       expect(log()).toEqual([]);
+    });
+
+    it("brings voids, discounts and guest cards along; refuses while the moving bill has till money on it (0055)", async () => {
+      other();
+      h.state.tables.tab_adjustments = [{ id: id(81), venue_id: V, tab_id: TAB, kind: "void", amount_fils: 300, qty: 1, reason: "Spilt", removed_at: null, created_at: AT }];
+      h.state.tables.tab_guests = [{ venue_id: V, tab_id: TAB, card_id: CARD, added_at: AT }, { venue_id: V, tab_id: TAB, card_id: CARD2, added_at: AT }, { venue_id: V, tab_id: TAB2, card_id: CARD2, added_at: AT }];
+      h.state.tables.till_payments = [{ id: id(82), venue_id: V, tab_id: TAB, method: "cash", amount_fils: 500, created_at: AT }];
+      const r = await move(json({ tabId: TAB, toTableId: T2, join: true }));
+      expect(r.status).toBe(409);
+      expect(tabs().map((t) => t.id)).toEqual([TAB, TAB2]);
+      h.state.tables.till_payments = [];
+      expect((await move(json({ tabId: TAB, toTableId: T2, join: true }))).status).toBe(200);
+      expect(h.state.tables.tab_adjustments[0].tab_id).toBe(TAB2);
+      expect(h.state.tables.tab_guests.filter((g) => g.tab_id === TAB2).map((g) => g.card_id).sort()).toEqual([CARD, CARD2].sort());
     });
 
     it("lets a failed card attempt come along: it is not money", async () => {

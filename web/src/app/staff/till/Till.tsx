@@ -1,16 +1,28 @@
 "use client";
 
+import TabGuests from "./TabGuests";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import PracticeBar from "../PracticeBar";
 import { bahrainTime, filsMoney } from "@/lib/format";
 import { minutesBetween } from "@/lib/table/rules";
 import { tx } from "@/lib/uiArabic";
 import { LangToggle, UiLangProvider, useT, type T, type UiLang } from "@/lib/uiLang";
 import OrderSheet from "./OrderSheet";
+import BillTools from "./BillTools";
+import FloorPlan from "./FloorPlan";
+import TabName from "./TabName";
+import Reservations from "./Reservations";
+import { tableHolds, type Reservation } from "@/lib/table/reservations";
+import { hasZones, openMinutes, zonesOf } from "@/lib/table/floor";
 import ScanSheet from "./ScanSheet";
-import { alertIds, filterCounts, freshIds, groupTables, matchesFilter, tileFor, type BoardData, type BoardLine, type Tile, type TillFilter } from "./tillState";
+import { useUpsell } from "./useUpsell";
+import { canQueue, enqueue, flush, newRef, readOutbox, type Queued } from "./outbox";
+import { alertIds, filterCounts, freshIds, matchesFilter, tileFor, tillGroups, type BoardData, type BoardLine, type BoardTable, type Tile, type TillFilter } from "./tillState";
 import "./till.css";
 import TablesLock, { lockTables } from "../TablesLock";
 import MoveForm, { type MoveTarget } from "../MoveForm";
+import { awayLine, awayOf, isApp, placeName, CHANNEL } from "../away";
+import { waNumber } from "@/lib/receipt/phone";
 
 const POLL_MS = 4000;
 /** In the background it still checks, less often, so the alert can reach a screen that is switched away. Same as the board. */
@@ -26,7 +38,7 @@ const LATE_MIN = 15;
 const CALL: Record<string, string> = { coal: tx("Coal"), waiter: tx("Waiter"), bill: tx("Bill"), cash: tx("Pay cash: bring the bill"), machine: tx("Pay by card: bring the card machine"), reward: tx("Reward: paid with points") };
 /** The short word on a tile's marker. */
 const MARK: Record<string, string> = { coal: tx("Coal"), waiter: tx("Waiter"), bill: tx("Bill"), cash: tx("Bill"), machine: tx("Card machine"), reward: tx("Reward") };
-const GROUP: Record<"inside" | "outside" | "all", string> = { inside: tx("Inside"), outside: tx("Outside"), all: tx("Tables") };
+const GROUP: Record<"inside" | "outside" | "all" | "away", string> = { inside: tx("Inside"), outside: tx("Outside"), all: tx("Tables"), away: tx("Pick-up and delivery") };
 const FILTERS: [TillFilter, string][] = [["all", tx("All")], ["attention", tx("Needs attention")], ["open", tx("Open bills")]];
 
 /** The board's two-note chime, made in the browser so there is no sound file to load. */
@@ -60,6 +72,11 @@ function Sure({ label, again, className, disabled, onSure }: { label: string; ag
   );
 }
 
+/** "1 h 20" or "45 min", as the old POS showed how long each table has been sitting. */
+function openText(t: T, m: number): string {
+  return m < 60 ? t("{n} min", { n: m }) : t("{h} h {m}", { h: Math.floor(m / 60), m: String(m % 60).padStart(2, "0") });
+}
+
 /** The state of a tile in words, so it never rests on colour alone. */
 function stateWord(tile: Tile, t: T): string {
   if (tile.state === "new") return t("{n} new", { n: tile.newRounds });
@@ -67,8 +84,8 @@ function stateWord(tile: Tile, t: T): string {
   return t("Free");
 }
 
-export default function Till({ lang = "en", ...props }: { venue: string; lang?: UiLang; role: string; /** The server says this browser has not unlocked the tables (lib/boardLock.ts). */ locked?: boolean }) {
-  return <UiLangProvider lang={lang}><TillScreen {...props} /></UiLangProvider>;
+export default function Till({ lang = "en", sample = null, ...props }: { venue: string; lang?: UiLang; role: string; /** The server says this browser has not unlocked the tables (lib/boardLock.ts). */ locked?: boolean; /** Practice or demo deployment (lib/practice.ts). */ sample?: "practice" | "demo" | null }) {
+  return <UiLangProvider lang={lang}>{sample && <PracticeBar kind={sample} />}<TillScreen {...props} /></UiLangProvider>;
 }
 
 function TillScreen({ venue, role, locked: startLocked = false }: { venue: string; role: string; locked?: boolean }) {
@@ -85,6 +102,8 @@ function TillScreen({ venue, role, locked: startLocked = false }: { venue: strin
   const [filter, setFilter] = useState<TillFilter>("all");
   const [selected, setSelected] = useState<string | null>(null);
   const [scan, setScan] = useState(false);
+  /** The reservations diary (0050): undefined = closed, null = open, a table id = open on a new booking for that table. */
+  const [diary, setDiary] = useState<string | null | undefined>(undefined);
   /** Taking an order: undefined = closed, null = open with no table yet, else the table it is for. */
   const [taking, setTaking] = useState<string | null | undefined>(undefined);
   // Alerts are always on at the till and cannot be switched off (Saad, 2026-12-01). A browser only lets a page play
@@ -93,10 +112,22 @@ function TillScreen({ venue, role, locked: startLocked = false }: { venue: strin
   const audio = useRef<AudioContext | null>(null);
   const seen = useRef<Set<string> | null>(null);
 
+  // The offline till (0052): rounds and "served" taps kept on this tablet while the internet is down.
+  const [outbox, setOutbox] = useState<Queued[]>([]);
+  const upsell = useUpsell(!locked);
+  const [refused, setRefused] = useState<Queued[]>([]);
+  const flushing = useRef(false);
+  const store = () => (typeof window === "undefined" ? null : window.localStorage);
+
   const load = useCallback(async () => {
     if (lockedRef.current) return;
     const res = await fetch("/api/staff/board").catch(() => null);
-    if (!res) { setOffline(true); return; }
+    if (!res) {
+      setOffline(true);
+      // A reload with no internet: the last board this tab saw, so staff can still see tables and take orders.
+      setData((d) => d ?? (() => { try { return JSON.parse(sessionStorage.getItem("till-board") ?? "null"); } catch { return null; } })());
+      return;
+    }
     if (res.status === 401) { window.location.assign("/staff"); return; }
     if (res.status === 423) { setLocked(true); setData(null); return; }
     if (!res.ok) { setOffline(true); return; }
@@ -104,7 +135,33 @@ function TillScreen({ venue, role, locked: startLocked = false }: { venue: strin
     if (!d) { setOffline(true); return; }
     setOffline(false);
     setData(d);
-  }, [setLocked]);
+    try { sessionStorage.setItem("till-board", JSON.stringify(d)); } catch { /* full or private mode: no copy */ }
+    // Back online: send what was kept on the tablet, in order, then show the board with it.
+    const st = store();
+    if (st && !flushing.current && readOutbox(st, venue).length) {
+      flushing.current = true;
+      const r = await flush(st, venue, async (q) => {
+        const sent = await fetch(`/api/staff/board/${q.path}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(q.body) }).catch(() => null);
+        if (!sent || sent.status >= 500 || sent.status === 423 || sent.status === 401) return "offline";
+        return sent.ok ? "sent" : "refused";
+      }).finally(() => { flushing.current = false; });
+      setOutbox(readOutbox(st, venue));
+      if (r.refused.length) setRefused((x) => [...x, ...r.refused]);
+      if (r.sent || r.refused.length) {
+        const again = await fetch("/api/staff/board").catch(() => null);
+        if (again?.ok) setData(await again.json());
+      }
+    }
+  }, [setLocked, venue]);
+
+  useEffect(() => {
+    const first = setTimeout(() => { const st = store(); if (st) setOutbox(readOutbox(st, venue)); }, 0);
+    const back = () => void load();
+    window.addEventListener("online", back);
+    // The page itself is kept by the staff worker, so a reload without internet still opens the till.
+    void navigator.serviceWorker?.register("/staff-sw.js").catch(() => {});
+    return () => { clearTimeout(first); window.removeEventListener("online", back); };
+  }, [load, venue]);
 
   useEffect(() => {
     const first = setTimeout(() => { setNow(new Date().toISOString()); void load(); }, 0);
@@ -157,24 +214,64 @@ function TillScreen({ venue, role, locked: startLocked = false }: { venue: strin
     pending.current = true;
     try { return await send(path, body); } finally { pending.current = false; }
   }
-  async function send(path: string, body: unknown): Promise<boolean> {
+  /** Like act, for a new pick-up or delivery order: answers the id of the order it made, so the till can open it. */
+  async function actMade(path: string, body: unknown): Promise<string | null> {
+    made.current = null;
+    const ok = await act(path, body);
+    return ok ? made.current : null;
+  }
+  const made = useRef<string | null>(null);
+  const [lastClosed, setLastClosed] = useState<{ id: string; changeFils: number } | null>(null);
+  async function send(path: string, rawBody: unknown): Promise<boolean> {
     setError(null);
+    // Every round carries the tablet's own reference, so a retry or the offline queue never places it twice (0052).
+    const body = path === "add" ? { clientRef: newRef(), ...(rawBody as Record<string, unknown>) } : rawBody;
     const res = await fetch(`/api/staff/board/${path}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
-    if (!res) { setError(t("No connection. Try again.")); return false; }
+    if (!res) {
+      const st = store();
+      if (st && canQueue(path, body)) {
+        const b = body as Record<string, unknown>;
+        const where = data?.tables.find((x) => x.id === b.tableId)?.label ?? data?.orders.find((o) => o.id === b.orderId)?.table ?? "";
+        const label = path === "add" ? t("Table {label}: {n} items", { label: where, n: ((b.items as { qty: number }[]) ?? []).reduce((n, i) => n + i.qty, 0) }) : t("Table {label}: served", { label: where });
+        setOutbox(enqueue(st, venue, { ref: path === "add" ? String(b.clientRef) : newRef(), path: path as Queued["path"], body: b, at: new Date().toISOString(), label }));
+        setOffline(true);
+        return true;
+      }
+      setError(path === "close" || path === "pay" ? t("Closing or paying a bill needs the internet. Try again when it is back.") : t("No connection. Try again."));
+      return false;
+    }
     const d = await res.json().catch(() => ({}));
     if (res.status === 401) { window.location.assign("/staff"); return false; }
     if (res.status === 423) { setLocked(true); setData(null); return false; }
     if (!res.ok) { setError(t(typeof d.error === "string" ? d.error : "Something went wrong.")); void load(); return false; }
     if (!d || !Array.isArray(d.tables)) { void load(); return true; }
+    if (typeof d.madeId === "string") made.current = d.madeId;
+    // A bill just closed: offer its receipt (printing needs a tap, so the browser lets the print window open).
+    const closedId = path === "close" ? (body as { tabId?: string }).tabId : typeof d.closed === "string" ? d.closed : null;
+    if (closedId) setLastClosed({ id: closedId, changeFils: typeof d.changeFils === "number" ? d.changeFils : 0 });
     setData(d);
     setNow(new Date().toISOString());
     return true;
   }
 
+  // The floor plan (0049): zones like the old POS (Lounge, Outdoor, Room, VIP), a plan view, and arranging it.
+  const floorOn = !!data?.till?.features.floor;
+  const zoned = floorOn && !!data && hasZones(data.tables);
+  const zones = useMemo(() => (data ? zonesOf(data.tables) : []), [data]);
+  const [zone, setZone] = useState<string | null>(null);
+  const [view, setView] = useState<"grid" | "plan">("grid");
+  const [arranging, setArranging] = useState(false);
+  const inZone = useCallback((tb: { zone?: string | null }) => !zone || (tb.zone ?? "").toLowerCase() === zone.toLowerCase(), [zone]);
   const groups = useMemo(() => {
     if (!data) return [];
-    return groupTables(data.tables).map((g) => ({ key: g.key, tiles: g.tables.map((tb) => tileFor(tb, data)) }));
-  }, [data]);
+    if (zoned) {
+      const byZone = [...zones, ""].map((z) => ({ key: z, tables: data.tables.filter((tb) => (tb.zone?.trim() ?? "") .toLowerCase() === z.toLowerCase()) }))
+        .filter((g) => g.tables.length && (!zone || g.key.toLowerCase() === zone.toLowerCase()));
+      const away = tillGroups<BoardTable & { no: number }>([], data.away ?? []);
+      return [...byZone.map((g) => ({ key: g.key || "other", label: g.key || null, tiles: g.tables.map((tb) => tileFor(tb, data)) })), ...away.map((g) => ({ key: g.key, label: null, tiles: g.tables.map((tb) => tileFor(tb, data)) }))];
+    }
+    return tillGroups(data.tables, data.away ?? []).map((g) => ({ key: g.key, label: null as string | null, tiles: g.tables.map((tb) => tileFor(tb, data)) }));
+  }, [data, zoned, zones, zone]);
   const tiles = useMemo(() => groups.flatMap((g) => g.tiles), [groups]);
   const counts = filterCounts(tiles);
   const closeScan = useCallback(() => setScan(false), []);
@@ -188,7 +285,26 @@ function TillScreen({ venue, role, locked: startLocked = false }: { venue: strin
     return () => window.removeEventListener("keydown", onKey);
   }, [selected, scan, closePanel]);
 
-  const pickedTable = data?.tables.find((x) => x.id === selected) ?? null;
+  const isManager = role === "manager" || role === "owner";
+  // Tables held for a booking now ("Reserved 20:00"), and guest requests still waiting for an answer.
+  const bookingsOn = !!data?.till?.features.reservations;
+  const holds = useMemo(() => (bookingsOn && data && now ? tableHolds(data.reservations ?? [], Date.parse(now)) : new Map<string, Reservation>()), [bookingsOn, data, now]);
+  const requests = bookingsOn ? (data?.reservations ?? []).filter((r) => r.status === "pending").length : 0;
+  const closeDiary = useCallback(() => setDiary(undefined), []);
+  const tileButton = (x: Tile, extra = "", onArrangePick?: () => void, arrangePicked = false) => {
+    const held = x.state === "free" ? holds.get(x.id) : undefined;
+    return (
+    <button key={x.id} type="button" className={`tl-tile ${x.state}${held ? " held" : ""}${selected === x.id ? " picked" : ""}${arrangePicked ? " moving" : ""} ${extra}`} aria-pressed={onArrangePick ? arrangePicked : selected === x.id}
+      onClick={() => (onArrangePick ? onArrangePick() : setSelected(selected === x.id ? null : x.id))}>
+      <span className="tl-tname">{data && awayOf(data.away, x.label) ? placeName(t, x.label, data.away) : x.label}</span>
+      {x.calls.length > 0 && <span className="tl-mark">{t(MARK[x.calls[0]] ?? tx("Call"))}{x.calls.length > 1 ? ` +${x.calls.length - 1}` : ""}</span>}
+      <span className="tl-tstate">{held ? t("Reserved") : x.name ? x.name : stateWord(x, t)}</span>
+      <span className="tl-ttotal">{held ? `${bahrainTime(held.at)} · ${held.name}` : <>{x.totalFils !== null ? money(x.totalFils) : " "}{x.openedAt && now ? ` · ${openText(t, openMinutes(x.openedAt, now))}` : ""}{x.covers ? ` · ${t("{n} guests", { n: x.covers })}` : ""}</>}</span>
+    </button>
+    );
+  };
+
+  const pickedTable = data ? [...data.tables, ...(data.away ?? [])].find((x) => x.id === selected) ?? null : null;
   const picked = pickedTable ? tiles.find((x) => x.id === pickedTable.id) ?? null : null;
 
   if (locked) return <TablesLock venue={venue} onOpen={() => { setLocked(false); void load(); }} />;
@@ -203,16 +319,46 @@ function TillScreen({ venue, role, locked: startLocked = false }: { venue: strin
         <div className="tl-tools">
           <button type="button" className="tl-btn tl-ordernew" onClick={() => setTaking(selected)}>{t("Take order")}</button>
           <button type="button" className="tl-btn tl-scanbtn" onClick={() => setScan(true)}>{t("Scan card")}</button>
+          {bookingsOn && <button type="button" className="tl-btn tl-link rv-open" onClick={() => setDiary(null)}>{t("Reservations")}{requests > 0 && <b className="rv-badge" aria-label={t("{n} requests to answer", { n: requests })}>{requests}</b>}</button>}
+          {upsell.on && upsell.wait && (upsell.wait.minutes != null || upsell.wait.queue > 0) && (
+            <span className="tl-btn tl-wait" role="status" title={t("Typical time from order to ready, last 3 hours")}>
+              {upsell.wait.minutes != null ? t("Kitchen ~{n} min", { n: upsell.wait.minutes }) : t("Kitchen")}{upsell.wait.queue > 0 ? ` · ${t("{n} waiting", { n: upsell.wait.queue })}` : ""}
+            </span>
+          )}
           <span className={`tl-btn tl-alerts${sound ? " on" : ""}`} role="status">{sound ? t("Alerts on") : t("Touch the screen once for sound")}</span>
+          {data?.till?.features.stock && <a className={`tl-btn tl-link${data.till.lowStock ? " sk-warn" : ""}`} href="/staff/stock">{data.till.lowStock ? t("Stock: {n} low", { n: data.till.lowStock }) : t("Stock")}</a>}
+          {data?.till?.features.shifts && <a className="tl-btn tl-link" href="/staff/shift">{data.till.shift ? t("Shift Z{n}", { n: data.till.shift.zNo }) : t("Open shift")}</a>}
           <a className="tl-btn tl-link" href="/staff/board">{t("Table board")}</a>
           <a className="tl-btn tl-link" href="/staff">{t("Staff app")}</a>
           <LangToggle className="tl-btn tl-link" staff />
-          <button type="button" className="tl-btn tl-link" aria-label={t("Lock the tables on this screen")} onClick={() => { setLocked(true); setData(null); void lockTables(); }}>{t("Lock")}</button>
+          <button type="button" className="tl-btn tl-link" aria-label={t("Lock the tables on this screen")} onClick={() => { setLocked(true); setData(null); try { sessionStorage.removeItem("till-board"); } catch { /* nothing kept */ } void lockTables(); }}>{t("Lock")}</button>
         </div>
       </header>
 
-      {offline && <p className="tl-banner bad" role="alert">{t("No connection. This screen may be out of date.")}</p>}
+      {!offline && data?.offline && <p className="tl-banner bad" role="alert">{t("No internet. The venue hub is keeping orders and paid bills, and prints them. Discounts, voids and part payments wait for the internet.")}</p>}
+      {offline && <p className="tl-banner bad" role="alert">{t("No internet. Keep taking orders: they are kept on this tablet and sent when it is back.")}</p>}
+      {outbox.length > 0 && (
+        <div className="tl-banner ob-wait" role="status">
+          <b>{t("Waiting to send: {n}", { n: outbox.length })}</b>
+          <ul>{outbox.map((q) => <li key={q.ref}>{bahrainTime(q.at)} · {q.label}</li>)}</ul>
+        </div>
+      )}
+      {refused.length > 0 && (
+        <div className="tl-banner bad" role="alert">
+          <b>{t("Not placed after the internet came back (sold out or changed). Tell the guests:")}</b>
+          <ul>{refused.map((q) => <li key={q.ref}>{bahrainTime(q.at)} · {q.label}</li>)}</ul>
+          <button type="button" className="tl-btn" onClick={() => setRefused([])}>{t("Dismiss")}</button>
+        </div>
+      )}
       <div role="alert">{error && <p className="tl-banner bad">{error}</p>}</div>
+      {lastClosed && (
+        <div className="tl-banner bt-closed" role="status">
+          <span>{lastClosed.changeFils > 0 ? t("Bill closed. Give change {money}.", { money: money(lastClosed.changeFils) }) : t("Bill closed.")}</span>
+          {data?.till?.features.receipts !== false && <a className="tl-btn tl-do" href={`/staff/receipt/${lastClosed.id}?print=1`} target="_blank" rel="noopener" onClick={() => setLastClosed(null)}>{t("Print receipt")}</a>}
+          <WhatsAppReceipt tabId={lastClosed.id} />
+          <button type="button" className="tl-btn" onClick={() => setLastClosed(null)}>{t("Dismiss")}</button>
+        </div>
+      )}
 
       {!data || !now ? <p className="tl-loading" role="status">{offline ? t("No connection. Trying again…") : t("Loading…")}</p> : (
         <div className={`tl-body${picked ? " has-panel" : ""}`}>
@@ -228,21 +374,47 @@ function TillScreen({ venue, role, locked: startLocked = false }: { venue: strin
             {data.tables.length > 0 && filter !== "all" && counts[filter] === 0 && (
               <p className="tl-none">{filter === "attention" ? t("Nothing needs attention right now.") : t("No open bills.")}</p>
             )}
+            {floorOn && (
+              <div className="tl-filters fp-bar" role="group" aria-label={t("Floor")}>
+                {zoned && (
+                  <>
+                    <button type="button" className={!zone ? "on" : ""} aria-pressed={!zone} onClick={() => setZone(null)}>{t("All zones")}</button>
+                    {zones.map((z) => <button key={z} type="button" className={zone === z ? "on" : ""} aria-pressed={zone === z} onClick={() => setZone(z)}>{z}</button>)}
+                  </>
+                )}
+                <span className="fp-gap" />
+                <button type="button" className={view === "grid" ? "on" : ""} aria-pressed={view === "grid"} onClick={() => { setView("grid"); setArranging(false); }}>{t("List")}</button>
+                <button type="button" className={view === "plan" ? "on" : ""} aria-pressed={view === "plan"} onClick={() => setView("plan")}>{t("Floor plan")}</button>
+                {view === "plan" && <button type="button" className={arranging ? "on" : ""} aria-pressed={arranging} onClick={() => { if (!arranging && zoned && !zone) setZone(zones[0] ?? null); setArranging(!arranging); }}>{arranging ? t("Done arranging") : t("Arrange")}</button>}
+              </div>
+            )}
+            {floorOn && view === "plan" ? (
+              // Each zone is its own room with its own plan; "All zones" shows them one under the other.
+              (zoned && !zone ? [...zones, ""] : [zone ?? ""]).map((z) => {
+                const here = zoned && !zone ? data.tables.filter((tb) => (tb.zone?.trim() ?? "").toLowerCase() === z.toLowerCase()) : data.tables.filter(inZone);
+                if (!here.length) return null;
+                return (
+                  <section key={z || "all"} className="fp-zone" aria-label={z || t("Tables")}>
+                    {zoned && !zone && <h2 className="tl-gh">{z || t("Other tables")}</h2>}
+                    <FloorPlan tables={here} zones={zones} arranging={arranging} act={act} isManager={isManager}
+                      renderTile={(tb, extra, onArrangePick, arrangePicked) => {
+                        const x = tiles.find((y) => y.id === tb.id) ?? tileFor(tb, data);
+                        return tileButton(x, `${extra}${!arranging && !matchesFilter(x, filter) ? " dim" : ""}`, onArrangePick, arrangePicked);
+                      }} />
+                  </section>
+                );
+              })
+            ) : null}
             {groups.map((g) => {
+              if (floorOn && view === "plan" && g.key !== "away") return null;
               const shown = g.tiles.filter((x) => matchesFilter(x, filter));
               if (!shown.length) return null;
+              const heading = g.label ?? (g.key === "other" ? t("Other tables") : GROUP[g.key as keyof typeof GROUP] ? t(GROUP[g.key as keyof typeof GROUP]) : null);
               return (
                 <div key={g.key} className="tl-group">
-                  {(groups.length > 1 || g.key !== "all") && <h2 className="tl-gh">{t(GROUP[g.key])}</h2>}
+                  {heading && (groups.length > 1 || g.key !== "all") && <h2 className="tl-gh">{heading}</h2>}
                   <div className="tl-tiles">
-                    {shown.map((x) => (
-                      <button key={x.id} type="button" className={`tl-tile ${x.state}${selected === x.id ? " picked" : ""}`} aria-pressed={selected === x.id} onClick={() => setSelected(selected === x.id ? null : x.id)}>
-                        <span className="tl-tname">{x.label}</span>
-                        {x.calls.length > 0 && <span className="tl-mark">{t(MARK[x.calls[0]] ?? tx("Call"))}{x.calls.length > 1 ? ` +${x.calls.length - 1}` : ""}</span>}
-                        <span className="tl-tstate">{stateWord(x, t)}</span>
-                        <span className="tl-ttotal">{x.totalFils !== null ? money(x.totalFils) : " "}</span>
-                      </button>
-                    ))}
+                    {shown.map((x) => tileButton(x))}
                   </div>
                 </div>
               );
@@ -253,8 +425,9 @@ function TillScreen({ venue, role, locked: startLocked = false }: { venue: strin
             <>
               <div className="tl-panelscrim" aria-hidden="true" onClick={closePanel} />
               <TablePanel key={pickedTable.id} label={pickedTable.label} tile={picked} data={data} now={now} act={act} onClose={closePanel}
-                targets={tiles.filter((x) => x.id !== pickedTable.id).map((x) => ({ id: x.id, label: x.label, busy: x.state !== "free" || x.calls.length > 0 }))}
-                onMoved={(toId) => setSelected(toId)} onTake={() => setTaking(pickedTable.id)} />
+                targets={tiles.filter((x) => x.id !== pickedTable.id && !awayOf(data.away, x.label)).map((x) => ({ id: x.id, label: x.label, busy: x.state !== "free" || x.calls.length > 0 }))}
+                onMoved={(toId) => setSelected(toId)} onTake={() => setTaking(pickedTable.id)} isManager={isManager}
+                hold={holds.get(pickedTable.id) ?? null} onReserve={bookingsOn && !awayOf(data.away, pickedTable.label) ? () => setDiary(pickedTable.id) : null} />
             </>
           )}
           {!picked && <aside className="tl-hint"><p>{t("Tap a table to see its rounds and bill.")}</p></aside>}
@@ -262,9 +435,11 @@ function TillScreen({ venue, role, locked: startLocked = false }: { venue: strin
       )}
 
       {scan && <ScanSheet role={role} onClose={closeScan} />}
+      {diary !== undefined && data && <Reservations tables={data.tables} forTable={diary} onClose={closeDiary} onChanged={() => void load()} onLocked={() => { setDiary(undefined); setLocked(true); setData(null); }} />}
       {taking !== undefined && data && (
-        <OrderSheet data={data} tableId={taking} error={error} onClose={() => { setTaking(undefined); setError(null); }}
-          send={async (tableId, items) => { const ok = await act("add", { tableId, items }); if (ok) setSelected(tableId); return ok; }} />
+        <OrderSheet data={data} tableId={taking} error={error} pairs={upsell.pairs} onClose={() => { setTaking(undefined); setError(null); }}
+          send={async (tableId, items) => { const ok = await act("add", { tableId, items }); if (ok) setSelected(tableId); return ok; }}
+          sendAway={async (details, items) => { const made = await actMade("away", { details, items }); if (made) setSelected(made); return Boolean(made); }} />
       )}
     </main>
   );
@@ -284,7 +459,7 @@ function Lines({ lines }: { lines: BoardLine[] }) {
 /** Why a round is cancelled: the usual reasons as one tap, or the cashier's own words. The owner reads it in the activity log. */
 const CANCEL_REASONS = [tx("Guest changed their mind"), tx("Sold out"), tx("Entered by mistake"), tx("Guest left")];
 
-function TablePanel({ label, tile, data, now, act, onClose, targets, onMoved, onTake }: { label: string; tile: Tile; data: BoardData; now: string; act: (path: string, body: unknown) => Promise<boolean>; onClose: () => void; /** The other tables, to move this bill to. `busy` = it has its own bill: moving there joins the two. */ targets: MoveTarget[]; onMoved: (toTableId: string) => void; /** Opens Take order for this table. */ onTake: () => void }) {
+function TablePanel({ label, tile, data, now, act, onClose, targets, onMoved, onTake, isManager, hold, onReserve }: { /** The booking holding this table now (0050). */ hold: Reservation | null; /** Opens the diary on a new booking for this table; null when reservations are off. */ onReserve: (() => void) | null; isManager: boolean; label: string; tile: Tile; data: BoardData; now: string; act: (path: string, body: unknown) => Promise<boolean>; onClose: () => void; /** The other tables, to move this bill to. `busy` = it has its own bill: moving there joins the two. */ targets: MoveTarget[]; onMoved: (toTableId: string) => void; /** Opens Take order for this table. */ onTake: () => void }) {
   const t = useT();
   // Cancelling asks for a reason first (Saad, 2026-12-01). `cancelling` is the round being cancelled.
   const [cancelling, setCancelling] = useState<string | null>(null);
@@ -292,6 +467,7 @@ function TablePanel({ label, tile, data, now, act, onClose, targets, onMoved, on
   const [moving, setMoving] = useState(false);
   const [moveTo, setMoveTo] = useState("");
   const [busy, setBusy] = useState(false);
+  const [showQr, setShowQr] = useState(false);
   const why = reason.trim();
   async function cancelRound(orderId: string) {
     if (why.length < 3 || busy) return;
@@ -304,6 +480,8 @@ function TablePanel({ label, tile, data, now, act, onClose, targets, onMoved, on
   const rounds = data.orders.filter((o) => o.table === label);
   const served = (data.served ?? []).filter((o) => o.table === label);
   const tab = data.tabs.find((x) => x.table === label);
+  // A pick-up or delivery-app order (0046): no table to move to, and an app's order is closed as paid through the app.
+  const away = awayOf(data.away, label);
   const paid = (data.cardPaid ?? []).filter((p) => p.table === label);
   const gone = (data.guestCancelled ?? []).filter((c) => c.table === label);
   const empty = !tab && calls.length === 0 && rounds.length === 0 && paid.length === 0 && gone.length === 0;
@@ -314,14 +492,26 @@ function TablePanel({ label, tile, data, now, act, onClose, targets, onMoved, on
     <aside className="tl-panel" aria-labelledby="tl-panel-h">
       <header className="tl-phead">
         <div>
-          <h2 id="tl-panel-h" ref={head} tabIndex={-1}>{t("Table {label}", { label })}</h2>
+          <h2 id="tl-panel-h" ref={head} tabIndex={-1}>{placeName(t, label, data.away)}</h2>
           <p className="tl-pstate">{stateWord(tile, t)}</p>
+          {away && awayLine(t, away) && <p className="tl-sub">{awayLine(t, away)}</p>}
+          {away?.phone && <p className="tl-sub"><a href={`tel:${away.phone}`} dir="ltr">{away.phone}</a></p>}
+          {away?.note && <p className="tl-sub">{away.note}</p>}
         </div>
         <button type="button" className="tl-btn" onClick={onClose}>{t("Close")}</button>
       </header>
 
       <div className="tl-pbody">
-        <button type="button" className="tl-btn tl-ordernew tl-paneltake" onClick={onTake}>{t("Take order for this table")}</button>
+        <button type="button" className="tl-btn tl-ordernew tl-paneltake" onClick={onTake}>{away ? t("Add to this order") : t("Take order for this table")}</button>
+        {hold && (
+          <article className="tl-call rv-hold">
+            <div className="tl-row"><strong>{t("Reserved {time}", { time: bahrainTime(hold.at) })}</strong><span className="tl-min">{t("{n} guests", { n: hold.party })}</span></div>
+            <p className="tl-sub" dir="auto">{hold.name} · <a href={`tel:${hold.phone}`} dir="ltr">{hold.phone}</a>{hold.status === "pending" ? ` · ${t("Request: answer it")}` : ""}</p>
+            {hold.note && <p className="tl-sub" dir="auto">{hold.note}</p>}
+            <button type="button" className="tl-btn tl-do" onClick={() => act("reservations", { action: "seat", id: hold.id })}>{t("Guests arrived: seat")}</button>
+          </article>
+        )}
+        {onReserve && !hold && <button type="button" className="tl-quiet" onClick={onReserve}>{t("Reserve this table")}</button>}
         {empty && <p className="tl-none">{t("Nothing open on this table.")}</p>}
 
         {calls.map((c) => {
@@ -354,6 +544,7 @@ function TablePanel({ label, tile, data, now, act, onClose, targets, onMoved, on
               </div>
               <Lines lines={o.lines} />
               <button type="button" className="tl-btn tl-do tl-serve" onClick={() => act("order", { orderId: o.id, action: "serve" })}>{t("Served")}</button>
+              {data.till?.features.receipts !== false && <a className="tl-quiet" href={`/staff/ticket/${o.id}?print=1`} target="_blank" rel="noopener">{t("Print kitchen ticket")}</a>}
               {o.status !== "ready" && cancelling !== o.id && <button type="button" className="tl-quiet" onClick={() => { setCancelling(o.id); setReason(""); }}>{t("Cancel this round")}</button>}
               {cancelling === o.id && (
                 <form className="tl-why" onSubmit={(e) => { e.preventDefault(); void cancelRound(o.id); }}>
@@ -395,20 +586,36 @@ function TablePanel({ label, tile, data, now, act, onClose, targets, onMoved, on
                 {tab.lines!.map((l) => <li key={`${l.name}|${l.priceFils}`}><span>{l.qty}× {dish(t, l)}</span><span>{money(l.priceFils * l.qty)}</span></li>)}
               </ul>
             )}
-            {tab.paidFils > 0 && <p className="tl-sub">{t("Paid by card {paid} · Left {left}", { paid: money(tab.paidFils), left: money(tab.balanceFils) })}</p>}
+            {data.till?.features.floor && <TabName tab={tab} act={act} />}
+            {data.till && <BillTools tab={tab} till={data.till} act={act} isManager={isManager} payDisabled={!tab.canClose} />}
+            {tab.paidFils > 0 && <p className="tl-sub">{(tab.onlineFils ?? tab.paidFils) === tab.paidFils ? t("Paid by card {paid} · Left {left}", { paid: money(tab.paidFils), left: money(tab.balanceFils) }) : t("Paid {paid} · Left {left}", { paid: money(tab.paidFils), left: money(tab.balanceFils) })}</p>}
             <p className="tl-sub">{t("Open {n} min", { n: waited(tab.openedAt, now) })}{tab.paying ? ` · ${t("The guest has the card payment page open")}` : ""}</p>
-            <p className="tl-sub">{tab.pointsTo ? t("Points go to {name}'s card when paid.", { name: tab.pointsTo }) : t("No guest card on this tab.")}</p>
+            {!away && <TabGuests tabId={tab.id} guests={tab.guests ?? []} act={act} />}
             {/* The cashier says how it was paid (Saad, 2026-12-01). Tap twice: closing a bill cannot be undone here. */}
             <p className="tl-sub tl-paylabel">{tab.paidFils > 0 ? t("The rest was paid by") : t("Paid by")}</p>
+            {away && isApp(away.channel) ? (
+            <div className="tl-pay one">
+              <Sure className="tl-btn tl-close" disabled={!tab.canClose} label={t("Paid through {app}", { app: t(CHANNEL[away.channel]) })} again={t("Tap again to close the tab")} onSure={() => act("close", { tabId: tab.id, method: away.channel })} />
+            </div>
+            ) : (
             <div className="tl-pay">
               <Sure className="tl-btn tl-close" disabled={!tab.canClose} label={t("Cash")} again={t("Tap again to close the tab")} onSure={() => act("close", { tabId: tab.id, method: "cash" })} />
               <Sure className="tl-btn tl-close" disabled={!tab.canClose} label={t("Card")} again={t("Tap again to close the tab")} onSure={() => act("close", { tabId: tab.id, method: "card" })} />
               <Sure className="tl-btn tl-close" disabled={!tab.canClose} label={t("Benefit")} again={t("Tap again to close the tab")} onSure={() => act("close", { tabId: tab.id, method: "benefit" })} />
             </div>
+            )}
+            {!away && data.till?.benefitQr && (
+              <button type="button" className="tl-quiet tl-movebtn" onClick={() => setShowQr(true)}>{t("Show BenefitPay QR")}</button>
+            )}
+            {showQr && data.till?.benefitQr && (
+              <BenefitQrSheet url={data.till.benefitQr} amountFils={tab.balanceFils} canClose={tab.canClose}
+                onClose={() => setShowQr(false)}
+                onPaid={async () => { const ok = await act("close", { tabId: tab.id, method: "benefit" }); if (ok) setShowQr(false); }} />
+            )}
             {!tab.canClose && <p className="tl-sub">{t("A round is still open on this tab.")}</p>}
 
             {/* The guests changed tables: the bill, its rounds and its calls go with them (or join the bill already there). */}
-            {!moving ? (
+            {away ? null : !moving ? (
               <button type="button" className="tl-quiet tl-movebtn" onClick={() => { setMoving(true); setMoveTo(""); }}>{t("Move to another table")}</button>
             ) : (
               <MoveForm targets={targets} value={moveTo} onChange={setMoveTo} busy={busy} formClass="tl-why" fieldClass="tl-whyfield" noteClass="tl-sub" actsClass="tl-whyacts" goClass="tl-btn tl-do" keepClass="tl-btn"
@@ -419,5 +626,60 @@ function TablePanel({ label, tile, data, now, act, onClose, targets, onMoved, on
         )}
       </div>
     </aside>
+  );
+}
+
+/** BenefitPay without an API (Saad, 18 Dec 2026): the venue's own merchant QR, shown big to the guest.
+ * The cashier checks the payment arrived in the BenefitPay merchant app, then taps Paid. */
+function BenefitQrSheet({ url, amountFils, canClose, onClose, onPaid }: { url: string; amountFils: number; canClose: boolean; onClose: () => void; onPaid: () => void }) {
+  const t = useT();
+  return (
+    <div className="tl-scrim tl-scrim-scan" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <section className="tl-scan tl-bqr" role="dialog" aria-modal="true" aria-labelledby="tl-bqr-h">
+        <header className="tl-sheethead">
+          <h2 id="tl-bqr-h">{t("Pay by BenefitPay")}</h2>
+          <button type="button" className="tl-btn" onClick={onClose}>{t("Close")}</button>
+        </header>
+        <div className="tl-bqrbody">
+          <p className="tl-bqramount">{money(amountFils)}</p>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={url} alt={t("BenefitPay QR")} className="tl-bqrimg" />
+          <p className="tl-sub">{t("The guest scans with their bank app and types the amount. Check the payment arrived in your BenefitPay merchant app, then tap Paid by BenefitPay.")}</p>
+          <Sure className="tl-btn tl-close tl-do" disabled={!canClose} label={t("Paid by BenefitPay")} again={t("Tap again to close the tab")} onSure={onPaid} />
+        </div>
+      </section>
+    </div>
+  );
+}
+
+/**
+ * The guest's receipt on WhatsApp (Saad, 18 Dec 2026). The cashier types the guest's mobile and the venue's own
+ * WhatsApp opens with the message ready: the cashier presses send. Nothing is sent by the system itself.
+ * The link opens the receipt with a 1 to 5 rating that lands in the owner's feedback.
+ */
+function WhatsAppReceipt({ tabId }: { tabId: string }) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  const [phone, setPhone] = useState("");
+  const [msg, setMsg] = useState<string | null>(null);
+  const number = waNumber(phone);
+  async function go() {
+    if (!number) return;
+    setMsg(null);
+    const res = await fetch("/api/staff/board/receipt-link", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ tabId }) }).catch(() => null);
+    const d = res ? await res.json().catch(() => ({})) : {};
+    if (!res || !res.ok || !d.url) { setMsg(res ? t(d.error ?? "Something went wrong. Please try again.") : t("No connection. Try again.")); return; }
+    // Both languages: the guest reads it, whatever language the till is in.
+    const text = `Thank you for your visit. Your receipt and a quick rating:\nشكراً لزيارتكم. إيصالك وتقييم سريع:\n${d.url}`;
+    window.open(`https://wa.me/${number}?text=${encodeURIComponent(text)}`, "_blank", "noopener");
+    setOpen(false); setPhone("");
+  }
+  if (!open) return <button type="button" className="tl-btn" onClick={() => setOpen(true)}>{t("WhatsApp receipt")}</button>;
+  return (
+    <span className="tl-wa">
+      <input className="tl-whyfield" dir="ltr" inputMode="tel" autoFocus placeholder={t("Guest mobile")} aria-label={t("Guest mobile")} value={phone} onChange={(e) => setPhone(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void go(); }} />
+      <button type="button" className="tl-btn tl-do" disabled={!number} onClick={go}>{t("Open WhatsApp")}</button>
+      {msg && <span role="alert">{msg}</span>}
+    </span>
   );
 }
