@@ -17,14 +17,14 @@ d.addEventListener("click",function(e){var a=e.target.closest("[data-track]");if
  "void main(){vec2 uv=gl_FragCoord.xy/r;vec2 p=(gl_FragCoord.xy-.5*r)/r.y;p.y+=s;"+
  "vec2 q=vec2(fb(p*1.15+vec2(0.,t*.030)),fb(p*1.15+vec2(5.2,1.3)-vec2(t*.024,0.)));"+
  "float f=fb(p*.95+1.9*q+vec2(t*.012,-t*.016));"+
- "vec3 base=vec3(.027,.043,.067),ind=vec3(0.,.227,.439),gla=vec3(.404,.525,.722);"+
- "float a=smoothstep(.24,.76,f);vec3 col=mix(base,ind*.82,a*a);"+
- "col+=gla*.15*pow(smoothstep(.52,.90,f),2.);"+
- "col+=ind*.22*pow(max(0.,1.-abs(q.x-q.y)*3.2),3.)*a;"+
+ "vec3 base=vec3(.976,.982,.992),ind=vec3(0.,.227,.439),gla=vec3(.404,.525,.722);"+
+ "float a=smoothstep(.24,.76,f);vec3 col=mix(base,mix(base,gla,.30),a*a);"+
+ "col=mix(col,ind,.05*pow(smoothstep(.52,.90,f),2.));"+
+ "col=mix(col,gla,.10*pow(max(0.,1.-abs(q.x-q.y)*3.2),3.)*a);"+
  "float k=f*13.;"+(ext?"float w=fwidth(k)*1.1;float l=1.-smoothstep(0.,w,abs(fract(k)-.5));":"float l=1.-smoothstep(0.,.035,abs(fract(k)-.5));")+
- "col+=gla*l*(.05+.10*a);"+
- "vec2 dm=(gl_FragCoord.xy-m)/r.y;col+=gla*.07*exp(-dot(dm,dm)*5.);"+
- "float v=smoothstep(1.25,.25,length((uv-.5)*vec2(1.15,1.)));col*=mix(.55,1.,v);"+
+ "col=mix(col,ind,l*(.05+.09*a));"+
+ "vec2 dm=(gl_FragCoord.xy-m)/r.y;col=mix(col,gla,.10*exp(-dot(dm,dm)*5.));"+
+ "float v=smoothstep(1.25,.25,length((uv-.5)*vec2(1.15,1.)));col=mix(col*vec3(.94,.955,.975),col,v);"+
  "gl_FragColor=vec4(col,1.);}";
  function sh(type,src){var o=gl.createShader(type);gl.shaderSource(o,src);gl.compileShader(o);return gl.getShaderParameter(o,gl.COMPILE_STATUS)?o:null}
  var v=sh(gl.VERTEX_SHADER,"attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}"),f=sh(gl.FRAGMENT_SHADER,fs);if(!v||!f)return;
@@ -45,7 +45,7 @@ d.addEventListener("click",function(e){var a=e.target.closest("[data-track]");if
  function size(){dpr=Math.min(window.devicePixelRatio||1,1.5);w=window.innerWidth;h=window.innerHeight;small=w<760;c.width=w*dpr;c.height=h*dpr;x.setTransform(dpr,0,0,dpr,0,0);draw(performance.now())}
  function draw(now){var t=(now-t0)/1000,sy=window.scrollY*0.0009,n=small?7:11,step=small?14:10;x.clearRect(0,0,w,h);x.lineWidth=1;
   for(var i=0;i<n;i++){var k=i/(n-1),base=h*(0.08+k*0.9),a=h*(0.05+0.05*Math.sin(i*1.7));
-   x.strokeStyle="rgba(125,152,200,"+(0.10+0.13*Math.abs(Math.sin(i*2.3+1))).toFixed(3)+")";x.beginPath();
+   x.strokeStyle="rgba(0,58,112,"+(0.10+0.13*Math.abs(Math.sin(i*2.3+1))).toFixed(3)+")";x.beginPath();
    for(var px=-20;px<=w+20;px+=step){var u=px/w,y=base+a*Math.sin(u*3.1+t*0.11+i*0.9+sy)+a*0.45*Math.sin(u*7.3-t*0.07+i*2.1-sy*1.6);px===-20?x.moveTo(px,y):x.lineTo(px,y)}
    x.stroke()}}
  function loop(now){if(!d.hidden&&now-last>33){last=now;draw(now)}requestAnimationFrame(loop)}
