@@ -288,7 +288,7 @@ export const AR: Record<string, string> = {
   "Say why this order is cancelled.": "اذكر سبب إلغاء هذا الطلب.",
   "That table already has an open bill. Pick a free table.": "تلك الطاولة عليها فاتورة مفتوحة. اختر طاولة فارغة.",
   "The order is already on that table.": "الطلب موجود على تلك الطاولة بالفعل.",
-  "A card payment is under way on one of these bills. Finish it first, then join them.": "يوجد دفع بالبطاقة جارٍ على إحدى الفاتورتين. أكمله أولاً ثم ادمجهما.",
+  "A payment is under way or already taken on one of these bills. Close the moving bill first, then move the party.": "يوجد دفع جارٍ أو مدفوع على إحدى الفاتورتين. أغلق الفاتورة المنقولة أولاً ثم انقل الطاولة.",
   "Both bills have a guest card. Points go to one card only: close one bill first.": "على كل فاتورة بطاقة ضيف. النقاط تذهب لبطاقة واحدة فقط: أغلق إحدى الفاتورتين أولاً.",
   "Bill or table not found.": "الفاتورة أو الطاولة غير موجودة.",
   "Pick the table to move to.": "اختر الطاولة المراد النقل إليها.",

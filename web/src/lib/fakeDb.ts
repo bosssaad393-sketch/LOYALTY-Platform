@@ -609,6 +609,19 @@ function fakeRpc(fn: string, args: Record<string, unknown>): Result {
       error: null,
     };
   }
+  if (fn === "stock_move") {
+    // Mirrors 0055's stock_move(): on_hand and the log change together; a served round comes off once.
+    const item = (store.stock_items ??= []).find((s) => s.id === args.p_stock && s.venue_id === args.p_venue);
+    if (!item) return { data: null, error: null };
+    const cur = Number(item.on_hand ?? 0), q = Number(args.p_qty);
+    const r3 = (n: number) => Math.round(n * 1000) / 1000;
+    const delta = args.p_kind === "receive" ? r3(q) : args.p_kind === "count" ? r3(q - cur) : r3(-q);
+    const moves = (store.stock_moves ??= []);
+    if (args.p_kind === "sale" && moves.some((m) => m.kind === "sale" && m.order_id === args.p_order && m.stock_id === item.id)) return { data: cur, error: null };
+    moves.push({ id: uuid(), venue_id: args.p_venue, stock_id: item.id, kind: args.p_kind, delta, order_id: args.p_order ?? null, note: args.p_note ?? null, staff_id: args.p_staff ?? null, created_at: new Date().toISOString() });
+    item.on_hand = r3(cur + delta);
+    return { data: item.on_hand, error: null };
+  }
   return { data: null, error: { code: "P0001", message: `${fn} is not part of the sample data` } };
 }
 

@@ -19,7 +19,7 @@ export async function POST(request: Request) {
     const r = await moveTab(staff.venueId, parsed.data.tabId, parsed.data.toTableId, parsed.data.join === true);
     if (!r.ok) {
       if (r.why === "busy") return fail("That table already has an open bill. Pick a free table.", 409);
-      if (r.why === "paying") return fail("A card payment is under way on one of these bills. Finish it first, then join them.", 409);
+      if (r.why === "paying") return fail("A payment is under way or already taken on one of these bills. Close the moving bill first, then move the party.", 409);
       if (r.why === "two_cards") return fail("Both bills have a guest card. Points go to one card only: close one bill first.", 409);
       if (r.why === "same") return fail("The order is already on that table.");
       return fail("Bill or table not found.", 404);

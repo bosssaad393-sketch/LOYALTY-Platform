@@ -83,6 +83,24 @@ describe("discounts and voids", () => {
     expect(tabOf(back.body).totalFils).toBe(10000);
     expect(h.state.tables.tab_adjustments[0].removed_at).toBeTruthy();
   });
+  it("pins a void to the exact dish lines (0055), and a cancelled round drops its void instead of undercharging", async () => {
+    h.staff = who(95, "manager");
+    // A second round of the same Karak at the same price.
+    h.state.tables.orders.push({ id: id(33), venue_id: VA, tab_id: TAB, table_id: T1, status: "served", source: "staff", created_at: "2026-12-13T10:05:00Z" });
+    h.state.tables.order_items.push({ id: id(44), venue_id: VA, order_id: id(33), name_en: "Karak", name_ar: null, price_fils: 500, qty: 2, note: null, created_at: "2026-12-13T10:05:00Z" });
+    h.state.tables.order_items[0].created_at = "2026-12-13T10:01:00Z";
+    await adjustPOST(post({ kind: "void", tabId: TAB, itemName: "Karak", priceFils: 500, qty: 3, reason: "Wrong order" }));
+    const r = await json(await adjustPOST(post({ kind: "void", tabId: TAB, itemName: "Karak", priceFils: 500, qty: 2, reason: "Spilt" })));
+    expect(r.status).toBe(200);
+    const voids = h.state.tables.tab_adjustments.map((a) => [a.order_item_id, a.qty]);
+    expect(voids).toEqual([[id(41), 3], [id(41), 1], [id(44), 1]]);
+    expect((await adjustPOST(post({ kind: "void", tabId: TAB, itemName: "Karak", priceFils: 500, qty: 2, reason: "Too many" }))).status).toBe(409);
+    // 4 + 2 Karak + grill = 11000; 5 voided = 8500. The second round is cancelled: its Karak and its 1 void go together.
+    h.state.tables.orders.find((o) => o.id === id(33))!.status = "cancelled";
+    const after = await json(await boardGET());
+    expect(tabOf(after.body).bill.voidFils).toBe(2000);
+    expect(tabOf(after.body).totalFils).toBe(8000);
+  });
   it("never reaches another venue's bill", async () => {
     h.staff = who(95, "manager");
     expect((await adjustPOST(post({ kind: "discount", tabId: TAB_B, amountFils: 500, reason: "Regular guest" }))).status).toBe(404);
@@ -183,5 +201,21 @@ describe("money the owner can trust (0054)", () => {
     expect(tab().shift_id).toBe(shift.id);
     const x = await json(await shiftGET(new Request("http://x/api/staff/shift")));
     expect(x.body.report.totals).toMatchObject({ expectedCashFils: 10000, bills: 1 });
+  });
+});
+
+describe("allocateVoid (0055)", () => {
+  it("fills the oldest line first and spills into the next", async () => {
+    const { allocateVoid } = await import("../src/lib/till/store");
+    const lines = [{ id: "a", qty: 2 }, { id: "b", qty: 3 }];
+    expect(allocateVoid(lines, [], 3)).toEqual([{ orderItemId: "a", qty: 2 }, { orderItemId: "b", qty: 1 }]);
+    expect(allocateVoid(lines, [{ orderItemId: "a", qty: 2 }], 3)).toEqual([{ orderItemId: "b", qty: 3 }]);
+    expect(allocateVoid(lines, [{ orderItemId: "b", qty: 3 }], 3)).toBeNull();
+  });
+  it("counts old voids with no line (before 0055) against the oldest lines", async () => {
+    const { allocateVoid } = await import("../src/lib/till/store");
+    expect(allocateVoid([{ id: "a", qty: 2 }, { id: "b", qty: 2 }], [{ orderItemId: null, qty: 3 }], 1)).toEqual([{ orderItemId: "b", qty: 1 }]);
+    expect(allocateVoid([{ id: "a", qty: 2 }], [{ orderItemId: null, qty: 2 }], 1)).toBeNull();
+    expect(allocateVoid([], [], 1)).toBeNull();
   });
 });

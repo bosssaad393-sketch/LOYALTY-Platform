@@ -45,15 +45,34 @@ export async function featureOn(venueId: string, key: keyof FeatureFlags): Promi
   return (await venueTax(venueId)).features[key];
 }
 
-type AdjRow = { id: string; tab_id: string; kind: "discount" | "void"; amount_fils: number | null; percent_bp: number | null; item_name: string | null; price_fils: number | null; qty: number | null; reason: string; removed_at: string | null; created_at: string; approved_by: string | null };
-const toAdj = (r: AdjRow): Adjustment & { tabId: string; at: string } => ({
-  id: r.id, tabId: r.tab_id, kind: r.kind, amountFils: r.amount_fils, percentBp: r.percent_bp, itemName: r.item_name, priceFils: r.price_fils, qty: r.qty, reason: r.reason, removed: !!r.removed_at, at: r.created_at,
+type AdjRow = { id: string; tab_id: string; kind: "discount" | "void"; amount_fils: number | null; percent_bp: number | null; item_name: string | null; price_fils: number | null; qty: number | null; reason: string; removed_at: string | null; created_at: string; approved_by: string | null; order_item_id?: string | null };
+const toAdj = (r: AdjRow, lapsed = false): Adjustment & { tabId: string; at: string; orderItemId: string | null } => ({
+  id: r.id, tabId: r.tab_id, kind: r.kind, amountFils: r.amount_fils, percentBp: r.percent_bp, itemName: r.item_name, priceFils: r.price_fils, qty: r.qty, reason: r.reason, removed: !!r.removed_at || lapsed, at: r.created_at,
+  orderItemId: r.order_item_id ?? null,
 });
 
+const ADJ_COLUMNS = "id, tab_id, kind, amount_fils, percent_bp, item_name, price_fils, qty, reason, removed_at, created_at, approved_by";
+
+/**
+ * The voids and discounts of some tabs. A void that names its dish line (0055) stops counting once that line's round is
+ * cancelled: the dish is no longer on the bill, so taking it off again would undercharge.
+ */
 export async function adjustmentsOf(venueId: string, tabIds: string[]) {
   if (!tabIds.length) return [];
-  const r = await rows<AdjRow>(db().from("tab_adjustments").select("id, tab_id, kind, amount_fils, percent_bp, item_name, price_fils, qty, reason, removed_at, created_at, approved_by").eq("venue_id", venueId).in("tab_id", tabIds).order("created_at"));
-  return r.map(toAdj);
+  const q = (cols: string) => db().from("tab_adjustments").select(cols).eq("venue_id", venueId).in("tab_id", tabIds).order("created_at");
+  let r = await q(`${ADJ_COLUMNS}, order_item_id`);
+  if (r.error && missing(r.error)) r = await q(ADJ_COLUMNS);
+  if (r.error && !missing(r.error)) throw new Error(r.error.message ?? "database error");
+  const list = r.error ? [] : ((r.data ?? []) as unknown as AdjRow[]);
+  const linked = [...new Set(list.map((a) => a.order_item_id).filter((x): x is string => !!x))];
+  const gone = new Set<string>();
+  if (linked.length) {
+    const items = must(await db().from("order_items").select("id, order_id").eq("venue_id", venueId).in("id", linked)) as { id: string; order_id: string }[];
+    const orders = items.length ? (must(await db().from("orders").select("id, status").eq("venue_id", venueId).in("id", [...new Set(items.map((i) => i.order_id))])) as { id: string; status: string }[]) : [];
+    const cancelled = new Set(orders.filter((o) => o.status === "cancelled").map((o) => o.id));
+    for (const i of items) if (cancelled.has(i.order_id)) gone.add(i.id);
+  }
+  return list.map((a) => toAdj(a, a.kind === "void" && !!a.order_item_id && gone.has(a.order_item_id)));
 }
 
 export type TillPayment = { id: string; tabId: string; method: string; amountFils: number; tenderedFils: number | null; at: string; shiftId: string | null };
@@ -171,15 +190,53 @@ export async function addAdjustment(venueId: string, tabId: string, a: NewAdjust
       ? { kind: "discount", amount_fils: a.amountFils ?? null, percent_bp: a.percentBp ?? null, item_name: null, price_fils: null, qty: null }
       : { kind: "void", amount_fils: a.priceFils * a.qty, percent_bp: null, item_name: a.itemName, price_fils: a.priceFils, qty: a.qty };
   if (a.kind === "void") {
-    // A dish can only be voided as many times as it is on the bill.
-    const onBill = await dishesOnTab(venueId, tabId);
-    const have = onBill.filter((l) => l.name === a.itemName && l.priceFils === a.priceFils).reduce((s, l) => s + l.qty, 0);
-    const voided = (await adjustmentsOf(venueId, [tabId])).filter((x) => x.kind === "void" && !x.removed && x.itemName === a.itemName && x.priceFils === a.priceFils).reduce((s, x) => s + (x.qty ?? 0), 0);
-    if (voided + a.qty > have) return "too_many";
+    // A dish can only be voided as many times as it is on the bill. The void is pinned to the exact dish lines it takes
+    // off (0055), so two lines with the same name and price are never mixed up and a cancelled round drops its voids.
+    const lines = (await dishesOnTab(venueId, tabId)).filter((l) => l.name === a.itemName && l.priceFils === a.priceFils);
+    const earlier = (await adjustmentsOf(venueId, [tabId])).filter((x) => x.kind === "void" && !x.removed && x.itemName === a.itemName && x.priceFils === a.priceFils);
+    const parts = allocateVoid(lines, earlier, a.qty);
+    if (!parts) return "too_many";
+    const base = { venue_id: venueId, tab_id: tabId, reason: a.reason, staff_id: staffId, approved_by: approvedBy, created_at: new Date().toISOString() };
+    const pinned = parts.map((p) => ({ ...base, ...row, amount_fils: a.priceFils * p.qty, qty: p.qty, order_item_id: p.orderItemId }));
+    const ins = await db().from("tab_adjustments").insert(pinned).select("id");
+    // A database without 0055: one void row, matched by name and price as before.
+    if (ins.error && missing(ins.error)) must(await db().from("tab_adjustments").insert({ ...base, ...row }).select("id"));
+    else if (ins.error) throw new Error(ins.error.message);
+  } else {
+    must(await db().from("tab_adjustments").insert({ venue_id: venueId, tab_id: tabId, ...row, reason: a.reason, staff_id: staffId, approved_by: approvedBy, created_at: new Date().toISOString() }).select("id"));
   }
-  must(await db().from("tab_adjustments").insert({ venue_id: venueId, tab_id: tabId, ...row, reason: a.reason, staff_id: staffId, approved_by: approvedBy, created_at: new Date().toISOString() }).select("id"));
   await db().from("audit_log").insert({ venue_id: venueId, actor: approvedBy, action: a.kind === "void" ? "bill_void" : "bill_discount", detail: { tab: tabId, ...row, reason: a.reason, by: staffId } });
   return "ok";
+}
+
+/**
+ * Splits a void of `qty` over the dish lines it can come off: lines with room left first, oldest first. Earlier voids
+ * pinned to a line use up that line; older voids with no line (before 0055) use up room from the oldest lines.
+ * null = not enough of the dish left on the bill.
+ */
+export function allocateVoid(
+  lines: readonly { id: string; qty: number }[],
+  earlier: readonly { orderItemId: string | null; qty: number | null }[],
+  qty: number,
+): { orderItemId: string; qty: number }[] | null {
+  const room = new Map(lines.map((l) => [l.id, l.qty]));
+  for (const v of earlier) if (v.orderItemId && room.has(v.orderItemId)) room.set(v.orderItemId, room.get(v.orderItemId)! - (v.qty ?? 0));
+  let loose = earlier.filter((v) => !v.orderItemId || !room.has(v.orderItemId)).reduce((s, v) => s + (v.qty ?? 0), 0);
+  for (const l of lines) {
+    const take = Math.min(loose, Math.max(0, room.get(l.id)!));
+    room.set(l.id, room.get(l.id)! - take);
+    loose -= take;
+  }
+  if (loose > 0) return null;
+  const out: { orderItemId: string; qty: number }[] = [];
+  let left = qty;
+  for (const l of lines) {
+    if (!left) break;
+    const take = Math.min(left, Math.max(0, room.get(l.id)!));
+    if (take > 0) out.push({ orderItemId: l.id, qty: take });
+    left -= take;
+  }
+  return left > 0 ? null : out;
 }
 
 export async function removeAdjustment(venueId: string, adjustmentId: string, staffId: string): Promise<boolean> {
@@ -200,8 +257,8 @@ async function dishesOnTab(venueId: string, tabId: string) {
   const orders = must(await db().from("orders").select("id, status").eq("tab_id", tabId).eq("venue_id", venueId)) as { id: string; status: string }[];
   const live = orders.filter((o) => o.status !== "cancelled").map((o) => o.id);
   if (!live.length) return [];
-  const lines = must(await db().from("order_items").select("name_en, price_fils, qty").eq("venue_id", venueId).in("order_id", live)) as { name_en: string; price_fils: number; qty: number }[];
-  return lines.map((l) => ({ name: l.name_en, priceFils: l.price_fils, qty: l.qty }));
+  const lines = must(await db().from("order_items").select("id, name_en, price_fils, qty, created_at").eq("venue_id", venueId).in("order_id", live).order("created_at")) as { id: string; name_en: string; price_fils: number; qty: number }[];
+  return lines.map((l) => ({ id: l.id, name: l.name_en, priceFils: l.price_fils, qty: l.qty }));
 }
 
 // ---- payments and closing -------------------------------------------------------------------------------------------

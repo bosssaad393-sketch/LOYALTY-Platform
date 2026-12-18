@@ -154,3 +154,19 @@ From the 14 Dec audit. A till owners pay for must never get the money wrong:
   them, not today's settings.
 - **Every payment lands in a Z.** Money taken while no shift was open (for example a guest paying on their phone after
   closing) goes into the next shift that is opened.
+
+### Money hardening (migration 0055, 2026-12-18)
+
+The rest of the 14 Dec audit:
+- **A void names its dish line.** The till still shows merged lines ("Karak x6"), but the server splits a void over the
+  exact order lines it comes off (`tab_adjustments.order_item_id`), oldest round first. Two rounds of the same dish at the
+  same price can no longer be mixed up, and if a round is cancelled after a void, that void stops counting (the guest is
+  not undercharged). Voids made before 0055 are still matched by name and price.
+- **Money is never deleted with its bill.** A bill, shift or stock item that has till payments, voids/discounts, cash moves
+  or stock moves can no longer be deleted (it used to take them along silently). Joining two bills now brings the moving
+  bill's voids, discounts and guest cards along, and is refused while the moving bill already has till money on it.
+- **Stock in one step.** `stock_move()` changes on hand and writes the log in one transaction with the item locked, so two
+  tills can never leave the shelf count and the log apart. A served round still comes off once. Without 0055 the old
+  path runs.
+- **RLS written down.** Every table with row level security and no policy gets a restrictive "no client access" policy for
+  anon/authenticated. Nothing changes for the app (service role); the Supabase linter warning goes away.

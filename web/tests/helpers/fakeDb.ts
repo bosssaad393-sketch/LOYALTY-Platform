@@ -37,7 +37,21 @@ export function makeDb(state: FakeState) {
         hits.push({ bucket: args.p_bucket, at: Date.now() });
         return { data: true, error: null };
       }
-      return { data: null, error: { message: `${fn} is not in the test stand-in` } };
+      // stock_move (0055): on_hand and the log in one step. "missing:stock_move" in failing = a database without 0055.
+      if (fn === "stock_move" && !state.failing.has("missing:stock_move")) {
+        const item = (state.tables.stock_items ??= []).find((s) => s.id === args.p_stock && s.venue_id === args.p_venue);
+        if (!item) return { data: null, error: null };
+        const cur = Number(item.on_hand ?? 0), q = Number(args.p_qty);
+        const r3 = (n: number) => Math.round(n * 1000) / 1000;
+        const delta = args.p_kind === "receive" ? r3(q) : args.p_kind === "count" ? r3(q - cur) : r3(-q);
+        const moves = (state.tables.stock_moves ??= []);
+        if (args.p_kind === "sale" && moves.some((m) => m.kind === "sale" && m.order_id === args.p_order && m.stock_id === item.id)) return { data: cur, error: null };
+        moves.push({ id: `mv-${moves.length + 1}`, venue_id: args.p_venue, stock_id: item.id, kind: args.p_kind, delta, order_id: args.p_order ?? null, note: args.p_note ?? null, staff_id: args.p_staff ?? null, created_at: new Date().toISOString() });
+        item.on_hand = r3(cur + delta);
+        return { data: item.on_hand, error: null };
+      }
+      // Like PostgREST for a function the database does not have.
+      return { data: null, error: { code: "PGRST202", message: `Could not find the function public.${fn} (${fn} is not in the test stand-in)` } };
     },
     from(table: string) {
       const filters: ((r: Row) => boolean)[] = [];

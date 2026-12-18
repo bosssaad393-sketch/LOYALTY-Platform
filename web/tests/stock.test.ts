@@ -91,6 +91,15 @@ describe("stock on the till", () => {
     expect(h.state.tables.menu_items.filter((m) => m.available === false).map((m) => m.id).sort()).toEqual([SHAK, OMEL].sort());
     expect(h.state.tables.menu_items.find((m) => m.id === DISH_B)!.available).toBe(true);
   });
+  it("works the same on a database without 0055's stock_move (the old two-step path)", async () => {
+    h.state.failing.add("missing:stock_move");
+    expect(await actOnOrder(VA, ORD, "serve", undefined, id(90))).toBe("ok");
+    expect(egg().on_hand).toBe(1);
+    expect(h.state.tables.stock_moves).toHaveLength(1);
+    expect((await POST(post({ action: "receive", stockId: EGG, qty: 5 }))).status).toBe(200);
+    expect(egg().on_hand).toBe(6);
+    expect(h.state.tables.stock_moves).toHaveLength(2);
+  });
   it("lets any staff receive, but counts, items and recipes need a manager", async () => {
     const r = await POST(post({ action: "receive", stockId: EGG, qty: 30, note: "Morning delivery" }));
     expect(r.status).toBe(200);

@@ -99,8 +99,28 @@ async function applyDelta(venueId: string, stockId: string, delta: number): Prom
   throw new Error("stock is busy, try again");
 }
 
+/**
+ * One stock move through the database function (0055): on_hand and the log change together with the row locked, so two
+ * tills at once cannot leave them apart. "old" = a database without 0055 (the caller then does it the old way).
+ */
+async function stockMoveRpc(venueId: string, stockId: string, kind: MoveKind, qty: number, orderId: string | null, note: string | null, staffId: string | null): Promise<number | null | "old"> {
+  const r = await db().rpc("stock_move", { p_venue: venueId, p_stock: stockId, p_kind: kind, p_qty: qty, p_order: orderId, p_note: note, p_staff: staffId });
+  if (r.error) {
+    if (r.error.code === "42883" || r.error.code === "PGRST202" || /could not find the function/i.test(r.error.message ?? "")) return "old";
+    if (missing(r.error)) return "old";
+    throw new Error(r.error.message);
+  }
+  return r.data === null || r.data === undefined ? null : num(r.data);
+}
+
 /** A delivery received, waste written off, or a shelf count. Logged with who did it. */
 export async function moveStock(venueId: string, staffId: string, stockId: string, kind: Exclude<MoveKind, "sale">, qty: number, note: string | null): Promise<{ ok: true; onHand: number } | { ok: false; reason: "not_found" | "not_ready" }> {
+  const fast = await stockMoveRpc(venueId, stockId, kind, qty, null, note || null, staffId);
+  if (fast === null) return { ok: false, reason: "not_found" };
+  if (fast !== "old") {
+    if (fast <= 0) await autoSoldOut(venueId);
+    return { ok: true, onHand: fast };
+  }
   const cur = await db().from("stock_items").select("on_hand").eq("id", stockId).eq("venue_id", venueId).maybeSingle();
   if (cur.error) return { ok: false, reason: missing(cur.error) ? "not_ready" : "not_found" };
   if (!cur.data) return { ok: false, reason: "not_found" };
@@ -136,6 +156,11 @@ export async function serveStock(venueId: string, orderId: string, staffId: stri
     let ranOut = false;
     for (const [stockId, qty] of use) {
       if (done.has(stockId)) continue;
+      const fast = await stockMoveRpc(venueId, stockId, "sale", qty, orderId, null, staffId);
+      if (fast !== "old") {
+        if (fast !== null && fast <= 0) ranOut = true;
+        continue;
+      }
       // The move first: the unique index lets only one screen take this round off this item.
       const mv = await db().from("stock_moves").insert({ venue_id: venueId, stock_id: stockId, kind: "sale", delta: -qty, order_id: orderId, staff_id: staffId });
       if (mv.error) continue;
