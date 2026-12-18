@@ -163,7 +163,7 @@ function WaiterScreen({ venue, locked: startLocked = false }: { venue: string; l
         !offline && !outbox.length && <span className="wt-venue">{venue}</span>
       )}
       <h1 className="wt-title">{table ? t("Table {label}", { label: table.label }) : t("Tables")}</h1>
-      {offline && <span className="wt-off" role="status">{t("Offline")}</span>}
+      {(offline || data?.offline) && <span className="wt-off" role="status">{data?.offline && !offline ? t("Hub only") : t("Offline")}</span>}
       {outbox.length > 0 && <span className="wt-kept" title={outbox.map((q) => q.label).join("\n")}>{t("{n} kept", { n: outbox.length })}</span>}
       {!table && <LangToggle className="wt-tool" staff />}
       {!table && <button type="button" className="wt-tool" onClick={async () => { await lockTables(); setLocked(true); setData(null); }}>{t("Lock")}</button>}

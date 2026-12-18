@@ -59,3 +59,11 @@ Server side only. The code is made per card, valid about 2 minutes, usable once.
 Never show another guest's phone or email to staff. Money is in BHD with 3 decimals. Points are whole numbers.
 
 
+
+## Venue hub (0056, 2026-12-18)
+- `GET /api/hub/board` (hub key as `Authorization: Bearer hub_…`): the board, the rounds being made (with each round's
+  `ref`) and the receipt settings, for the hub's offline copy and its kitchen printing.
+- `POST /api/hub/sync` (hub key) `{ entries: [{ kind: "round" | "serve" | "close", ref, at, ... }] }`: what the hub did
+  while the internet was down, applied once per `ref`, in order. Answers `{ results: [{ ref, result, done }] }`.
+- `GET /api/owner/hub` (owner): the hubs and the last steps they sent. `POST /api/owner/hub` `{ action: "add", name }`
+  answers the key once; `{ action: "off", id }` switches a hub off.

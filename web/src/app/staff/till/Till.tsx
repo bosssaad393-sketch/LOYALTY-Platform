@@ -326,6 +326,7 @@ function TillScreen({ venue, role, locked: startLocked = false }: { venue: strin
         </div>
       </header>
 
+      {!offline && data?.offline && <p className="tl-banner bad" role="alert">{t("No internet. The venue hub is keeping orders and paid bills, and prints them. Discounts, voids and part payments wait for the internet.")}</p>}
       {offline && <p className="tl-banner bad" role="alert">{t("No internet. Keep taking orders: they are kept on this tablet and sent when it is back.")}</p>}
       {outbox.length > 0 && (
         <div className="tl-banner ob-wait" role="status">

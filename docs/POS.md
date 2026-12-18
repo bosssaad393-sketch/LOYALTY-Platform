@@ -170,3 +170,12 @@ The rest of the 14 Dec audit:
   path runs.
 - **RLS written down.** Every table with row level security and no policy gets a restrictive "no client access" policy for
   anon/authenticated. Nothing changes for the app (service role); the Supabase linter warning goes away.
+
+### Waiter mode and the venue hub (2026-12-18)
+- **Waiter mode** `/staff/waiter`: for small handhelds, laid out like INVO's: areas, big table buttons, "Needs me"
+  (guest calls and food ready, most urgent first), section buttons, dish grid, Send at the bottom. Rounds go to the
+  kitchen like any till order; ready food and calls are answered from the table screen; the bill can be viewed,
+  paying stays at the till. No internet: rounds are kept on the device and sent when it is back.
+- **Venue hub** (`hub/`, migration 0056): a Node program on the venue PC that the tills go through. It prints each
+  round on its kitchen's network printer (food / drinks by menu section, ESC/POS) and, with no internet, takes rounds,
+  Served and full payments itself (receipt printed) and syncs them later. Setup: `hub/README.md`.

@@ -1786,4 +1786,6 @@ export const AR: Record<string, string> = {
   "Tap dishes to add": "اضغط على الأصناف لإضافتها",
   "Add": "أضف",
   "All tables": "كل الطاولات",
+  "No internet. The venue hub is keeping orders and paid bills, and prints them. Discounts, voids and part payments wait for the internet.": "لا يوجد إنترنت. جهاز المطعم يحفظ الطلبات والفواتير المدفوعة ويطبعها. الخصومات والإلغاءات والدفع الجزئي تنتظر عودة الإنترنت.",
+  "Hub only": "عبر جهاز المطعم",
 };

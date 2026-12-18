@@ -23,6 +23,8 @@ export type BoardTable = { id: string; label: string; zone?: string | null; seat
 export type { AwayRow };
 export type BoardData = {
   now: string;
+  /** Set by the venue hub (hub/) when it answers with no internet: the board is its copy plus what it took since. */
+  offline?: boolean;
   tables: BoardTable[];
   /** Pick-up and delivery-app orders with an open bill (0046), each on its own hidden table. Older servers leave it out. */
   away?: AwayRow[];
