@@ -1228,3 +1228,57 @@ a,button,summary,label,input,select,textarea{-webkit-tap-highlight-color:rgba(0,
 .ecard>h3,.ccard>.t{margin-top:18px}
 .ecard.more{padding:28px}
 .ftr .base,.ftr small,.ftr .em{color:#B7C6DB}
+/* v10.1: no animated background, no film grain. Plain white with pale-blue alternate sections. */
+.bgl{display:none!important}
+html{background:#fff}
+body::after{display:none}
+.kb::after,.ed-img::after,.fed figure::after,.ccard .cimg::after,.visit .img::after,.pimg::after,.dcard .img::after,.sp-stage::after{display:none}
+.sec:nth-of-type(even):not(.dark):not(.cta):not(.zoom):not(.state){background:#F5F8FB}
+/* v10.2: symmetrical, even grids. No staggered columns, no offset photos; every card in a row is the same size. */
+.cgrid>li,.cgrid>li:nth-child(n){margin:0!important;transform:none!important}
+.cgrid{gap:24px;align-items:stretch}
+.cgrid>li{display:flex}
+.ccard{display:flex;flex-direction:column;width:100%}
+.ccard .cimg{aspect-ratio:4/3!important;height:auto!important;flex:none}
+.ccard .cimg img{width:100%;height:100%;object-fit:cover}
+.ccard .t{min-height:2.4em;display:flex;align-items:flex-start}
+.ed-docs>li,.ed-docs>li:nth-child(n){margin-top:0!important}
+.ed-docs{align-items:stretch}
+.dcard .img{aspect-ratio:4/5!important}
+.fed .f2,.fed .f3,.fed.two-up .f2,.fed.two-up .f3{margin-top:0!important;aspect-ratio:3/2!important}
+.fed.two-up .f2{grid-column:1/7}.fed.two-up .f3{grid-column:7/13}
+@media (max-width:760px){.cgrid{gap:14px}.fed.two-up .f2,.fed.two-up .f3{grid-column:1/-1}}
+/* section intros centred, like the reference */
+.sec .head{text-align:center;justify-items:center;margin-inline:auto;max-width:860px;display:grid;grid-template-columns:minmax(0,1fr)!important;gap:14px}
+.sec .head .eyebrow{justify-content:center}
+.sec .head .eyebrow::before{display:none}
+.sec .head .lead,.sec .head p{margin-inline:auto;max-width:62ch}
+.sec .head .link{justify-self:center}
+.cond-sec .finder .head>*{grid-column:1!important;grid-row:auto!important}
+.cond-sec .finder .head p.note{text-align:start;justify-self:center}
+/* v10.3: luxurious still white. A pearl ground with soft, fixed light pools in the brand blues and silver;
+   sections and cards are frosted glass over it. Nothing moves. */
+html{background:#FAFBFD}
+body::before{content:"";position:fixed;inset:0;z-index:-2;pointer-events:none;
+ background:
+  radial-gradient(52vw 44vw at 88% 6%,rgba(103,134,184,.16),transparent 70%),
+  radial-gradient(46vw 40vw at 4% 46%,rgba(0,58,112,.07),transparent 72%),
+  radial-gradient(44vw 38vw at 70% 96%,rgba(162,169,173,.20),transparent 70%),
+  radial-gradient(30vw 26vw at 30% 8%,rgba(255,255,255,.9),transparent 70%),
+  linear-gradient(180deg,#FFFFFF 0%,#F6F8FB 55%,#F1F4F8 100%)}
+.sec:nth-of-type(even):not(.dark):not(.cta):not(.zoom):not(.state),.stone,.white,.dark,.bm-sec,.ed,.facts,.band,.phead{
+ background:rgba(255,255,255,.42);-webkit-backdrop-filter:blur(22px) saturate(1.25);backdrop-filter:blur(22px) saturate(1.25);
+ border-block:1px solid rgba(255,255,255,.85);box-shadow:inset 0 -1px 0 rgba(0,58,112,.06)}
+.sec,.state{background:transparent}
+.ccard,.dcard,.ecard,.rcard,.box,.panel,.tab,.faq details,input,select,textarea,.radios label{
+ background:rgba(255,255,255,.66);-webkit-backdrop-filter:blur(16px) saturate(1.3);backdrop-filter:blur(16px) saturate(1.3);
+ border:1px solid rgba(255,255,255,.95);
+ box-shadow:0 0 0 1px rgba(0,58,112,.08),inset 0 1px 0 rgba(255,255,255,1),0 18px 40px -26px rgba(0,58,112,.35)}
+.ccard:hover{box-shadow:0 0 0 1px rgba(0,58,112,.22),inset 0 1px 0 #fff,0 24px 50px -24px rgba(0,58,112,.45)}
+.tab[aria-selected=true]{background:var(--indigo);color:#fff}
+.hdr{background:rgba(255,255,255,.62);-webkit-backdrop-filter:blur(22px) saturate(1.4);backdrop-filter:blur(22px) saturate(1.4);border-bottom:1px solid rgba(255,255,255,.9);box-shadow:0 1px 0 rgba(0,58,112,.07),0 10px 30px -24px rgba(0,58,112,.3)}
+.demo{background:rgba(255,255,255,.5)}
+.mbar{background:rgba(255,255,255,.72)!important;-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px)}
+.ecard.more{background:var(--indigo)}
+.ed .head,.ed-txt .head{text-align:start;justify-items:start;margin-inline:0;max-width:none}
+.ed .head .eyebrow{justify-content:flex-start}

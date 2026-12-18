@@ -82,7 +82,7 @@ function hsSize(){if(!hs)return;hsOn=W.innerWidth>1000;hs.classList.toggle("on",
  hsDist=Math.max(0,hsTrack.scrollWidth-hsTrack.parentNode.clientWidth);hs.style.height=(W.innerHeight+hsDist)+"px"}
 hsSize();W.addEventListener("resize",function(){hsSize();onScroll()});W.addEventListener("load",hsSize);
 var ST=W.gsap&&W.ScrollTrigger?W.ScrollTrigger:null;
-var prog=d.querySelector(".prog i"),edImg=d.querySelector(".ed-img"),edPic=edImg&&edImg.querySelector("img"),cols=[].slice.call(d.querySelectorAll(".cgrid>li")),colSp=[26,-54,40,-78];
+var prog=d.querySelector(".prog i"),edImg=d.querySelector(".ed-img"),edPic=edImg&&edImg.querySelector("img"),cols=[].slice.call(d.querySelectorAll(".cgrid>li")),colSp=[0,0,0,0];
 var scrubs=[].slice.call(d.querySelectorAll("[data-scrub]")).map(function(el){var words=el.textContent.trim().split(/\s+/);el.setAttribute("aria-label",el.textContent.trim());el.textContent="";
  var w=words.map(function(t,i){var sp=d.createElement("span");sp.textContent=t;sp.setAttribute("aria-hidden","true");sp.style.opacity=".14";el.appendChild(sp);if(i<words.length-1)el.appendChild(d.createTextNode(" "));return sp});return{el:el,w:w,o:[]}});
 /* anatomy figure draws itself */
