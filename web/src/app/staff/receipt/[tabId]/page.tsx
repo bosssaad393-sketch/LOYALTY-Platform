@@ -7,6 +7,7 @@ import { currentStaff } from "@/lib/staffAuth";
 import { staffDoorOpen } from "@/lib/staffDoor";
 import { boardIsUnlocked } from "@/lib/boardLock";
 import { receiptData } from "@/lib/till/store";
+import { benefitQrOf } from "@/lib/till/benefitQr";
 import { bhd } from "@/lib/till/money";
 import PrintNow from "./PrintNow";
 import "./receipt.css";
@@ -38,6 +39,8 @@ export default async function ReceiptPage({ params, searchParams }: PageProps<"/
   const r = await receiptData(staff.venueId, tabId);
   if (!r) notFound();
   const auto = (await searchParams).print === "1";
+  // An open bill carries the venue's BenefitPay QR (0057) so the guest can pay from the table.
+  const qr = !r.closed && r.bill.totalFils > 0 ? await benefitQrOf(staff.venueId) : null;
   const b = r.bill;
   const taxInvoice = r.closed && b.rateBp != null && !!r.vatNumber;
   const pct = b.rateBp != null ? `${b.rateBp / 100}%` : "";
@@ -88,6 +91,14 @@ export default async function ReceiptPage({ params, searchParams }: PageProps<"/
           {r.payments.map((p, i) => { const [en, ar] = methodName(p.method); return <Fragment key={i}><dt>{en} / {ar}</dt><dd>{bhd(p.tenderedFils ?? p.amountFils)}</dd></Fragment>; })}
           {change > 0 && <><dt>Change / الباقي</dt><dd>{bhd(change)}</dd></>}
         </dl>
+      )}
+      {qr && (
+        <section className="rc-qr">
+          <p>Pay by BenefitPay / ادفع عبر بنفت</p>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={qr} alt="BenefitPay QR" />
+          <p>Show the cashier when paid / أظهر الدفع للكاشير</p>
+        </section>
       )}
       <footer className="rc-foot">
         {r.footer ? <p className="rc-pre">{r.footer}</p> : <p>Thank you / شكراً لزيارتكم</p>}

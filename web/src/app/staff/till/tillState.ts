@@ -38,7 +38,7 @@ export type BoardData = {
   /** The menu, for taking an order at the till. Sold-out dishes come with available: false. */
   menu?: BoardMenuSection[];
   /** The till's money settings and the open shift (0048). Older servers leave it out: the bill tools then stay hidden. */
-  till?: { shift: { id: string; zNo: number; openedAt: string } | null; vatRateBp: number | null; pricesIncludeVat: boolean; features: Record<"vat" | "receipts" | "discounts" | "voids" | "split" | "shifts" | "floor" | "reservations" | "stock", boolean>; /** Stock items at or under their low level (0051). */ lowStock?: number };
+  till?: { shift: { id: string; zNo: number; openedAt: string } | null; vatRateBp: number | null; pricesIncludeVat: boolean; features: Record<"vat" | "receipts" | "discounts" | "voids" | "split" | "shifts" | "floor" | "reservations" | "stock", boolean>; /** Stock items at or under their low level (0051). */ lowStock?: number; /** The venue's own BenefitPay QR picture (0057). */ benefitQr?: string | null };
   /** Bookings that hold a table now and guest requests still waiting (0050). Older servers leave it out. */
   reservations?: Reservation[];
 };

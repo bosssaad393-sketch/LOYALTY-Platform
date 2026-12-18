@@ -5,6 +5,7 @@ import { Msg, useGet } from "./ui";
 import type { Call, Note } from "./types";
 import { useT } from "@/lib/uiLang";
 import { tx } from "@/lib/uiArabic";
+import { shrinkPhoto } from "./shrinkPhoto";
 
 type Settings = { ready: boolean; vatRateBp: number | null; pricesIncludeVat: boolean; vatNumber: string | null; header: string | null; footer: string | null; features: Record<string, boolean> };
 
@@ -48,6 +49,7 @@ export default function TillSettings({ call, isOwner }: { call: Call; isOwner: b
   }
 
   return (
+    <>
     <form className="ow-panel" style={{ marginTop: 16 }} onSubmit={save} aria-labelledby="ow-h-till">
       <h2 className="ow-h" id="ow-h-till">{t("Till: VAT, receipts and tools")}</h2>
       {s.data && !s.data.ready && <p className="ow-note">{t("The till update is not on the database yet (migration 0048).")}</p>}
@@ -91,5 +93,56 @@ export default function TillSettings({ call, isOwner }: { call: Call; isOwner: b
       )}
       <Msg note={note} />
     </form>
+    <BenefitQr call={call} isOwner={isOwner} />
+    </>
+  );
+}
+
+/** The venue's own BenefitPay merchant QR (0057): shown on the till and the printed bill. No API key, no bank link. */
+function BenefitQr({ call, isOwner }: { call: Call; isOwner: boolean }) {
+  const q = useGet<{ url: string | null }>(call, "/api/owner/till/benefit-qr");
+  const t = useT();
+  const [note, setNote] = useState<Note | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function upload(file: File | undefined) {
+    if (!file) return;
+    setNote(null);
+    const image = await shrinkPhoto(file, "fit").catch(() => null);
+    if (!image) { setNote({ kind: "bad", text: t("That file could not be read. Please choose a JPEG, PNG or WebP photo.") }); return; }
+    setBusy(true);
+    const r = await call<{ url: string | null }>("/api/owner/till/benefit-qr", "POST", { image });
+    setBusy(false);
+    if (r.ok) { q.setData(r.data); setNote({ kind: "ok", text: t("Saved. The till uses it from its next refresh.") }); }
+    else if (r.status !== 401) setNote({ kind: "bad", text: t(r.error) });
+  }
+
+  async function remove() {
+    setNote(null); setBusy(true);
+    const r = await call<{ url: string | null }>("/api/owner/till/benefit-qr", "DELETE");
+    setBusy(false);
+    if (r.ok) { q.setData(r.data); setNote({ kind: "ok", text: t("Removed.") }); }
+    else if (r.status !== 401) setNote({ kind: "bad", text: t(r.error) });
+  }
+
+  return (
+    <section className="ow-panel" style={{ marginTop: 16 }} aria-labelledby="ow-h-bqr">
+      <h2 className="ow-h" id="ow-h-bqr">{t("BenefitPay QR")}</h2>
+      <p className="ow-note">{t("Upload the QR from your BenefitPay merchant app or the sticker your bank gave you. The till shows it big for the guest and prints it on the bill. The cashier taps Paid by BenefitPay once the payment shows in your merchant app.")}</p>
+      {q.data?.url ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={q.data.url} alt={t("BenefitPay QR")} style={{ width: 180, height: "auto", background: "#fff", padding: 8, borderRadius: 8 }} />
+      ) : q.data ? <p className="ow-note">{t("No QR yet.")}</p> : null}
+      {isOwner && (
+        <div className="ow-actions">
+          <label className="ow-btn">
+            {busy ? t("Saving…") : q.data?.url ? t("Change QR") : t("Upload QR")}
+            <input type="file" accept="image/jpeg,image/png,image/webp" hidden disabled={busy} onChange={(e) => { void upload(e.currentTarget.files?.[0]); e.currentTarget.value = ""; }} />
+          </label>
+          {q.data?.url && <button type="button" className="ow-btn" disabled={busy} onClick={remove}>{t("Remove QR")}</button>}
+        </div>
+      )}
+      <Msg note={note} />
+    </section>
   );
 }

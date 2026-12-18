@@ -299,3 +299,9 @@
 .tl-guestlist li { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; color: var(--muted); font-size: var(--fs-base); }
 .tl-guestlist b { color: var(--text); }
 .tl-tag { padding: 0 8px; border: 1px solid var(--line, currentColor); border-radius: 999px; font-size: var(--fs-sm); }
+
+/* BenefitPay QR (0057): the venue's own merchant QR, shown big to the guest. */
+.tl-bqrbody { display: grid; gap: 14px; justify-items: center; padding: 16px; text-align: center; }
+.tl-bqramount { font: 600 34px/1.1 var(--serif); margin: 0; }
+.tl-bqrimg { width: min(340px, 80vw); height: auto; background: #fff; border-radius: var(--r-md, 8px); padding: 10px; }
+.tl-bqr .tl-close { width: 100%; }

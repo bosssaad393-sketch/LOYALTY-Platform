@@ -1,5 +1,5 @@
 -- Al Roshinah: the whole database in one file.
--- Made by web/scripts/make-roshinah-setup.py, run from the repository root (do not edit by hand): migrations 0001 to 0056 in order, then the two seeds.
+-- Made by web/scripts/make-roshinah-setup.py, run from the repository root (do not edit by hand): migrations 0001 to 0057 in order, then the two seeds.
 -- Run ONCE on Al Roshinah's OWN new, EMPTY Supabase project (SQL editor, or as one migration). Not a second time:
 -- the earliest parts stop with "already exists" on a database that has them.
 -- Checked by web/tests/roshinahSetup.test.ts, which runs this exact file on a real Postgres engine and walks a guest
@@ -2640,6 +2640,23 @@ begin
       execute format('create policy no_client_access on public.%I as restrictive for all to anon, authenticated using (false) with check (false)', t);
     end if;
   end loop;
+end $$;
+
+-- ===================================================================================================
+-- 0057_benefit_qr.sql
+-- ===================================================================================================
+-- 0057: the venue's own BenefitPay QR on the till and the printed bill (Saad, 2026-12-18: "can we make a BenefitPay
+-- button or do we need an API key from Benefit?"). No API and no key: the venue uploads the merchant QR it already has
+-- (the sticker by the counter, or the image in its BenefitPay merchant app). The guest scans it with their bank app, the
+-- cashier checks the money arrived in the merchant app and closes the bill as BenefitPay, which the shift's X and Z
+-- reports count. An automatic BenefitPay or Tap link that confirms the payment by itself comes later (merchant terms).
+-- Additive only. Safe to run twice. Run after 0056, on the client's OWN database, after a backup.
+
+alter table venues add column if not exists benefit_qr_url text;
+do $$
+begin
+  alter table venues add constraint venues_benefit_qr_check check (benefit_qr_url is null or length(benefit_qr_url) <= 900000);
+exception when duplicate_object then null;
 end $$;
 
 -- ===================================================================================================

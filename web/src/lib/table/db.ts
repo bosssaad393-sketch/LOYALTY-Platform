@@ -1,6 +1,7 @@
 import "server-only";
 import { liveReservations } from "./reservationsDb";
 import { lowStockCount, serveStock } from "../till/stockDb";
+import { benefitQrOf } from "../till/benefitQr";
 import { must } from "../must";
 import { randomBytes } from "node:crypto";
 import { db } from "../supabase";
@@ -323,7 +324,7 @@ export async function readBoard(venueId: string) {
     now: new Date().toISOString(),
     tables,
     away,
-    till: { shift: shift ? { id: shift.id, zNo: shift.z_no, openedAt: shift.opened_at } : null, vatRateBp: tax.rateBp, pricesIncludeVat: tax.inclusive, features: tax.features, lowStock: tax.features.stock ? await lowStockCount(venueId) : 0 },
+    till: { shift: shift ? { id: shift.id, zNo: shift.z_no, openedAt: shift.opened_at } : null, vatRateBp: tax.rateBp, pricesIncludeVat: tax.inclusive, features: tax.features, lowStock: tax.features.stock ? await lowStockCount(venueId) : 0, benefitQr: await benefitQrOf(venueId) },
     reservations,
     calls: calls.map((c) => ({
       id: c.id, table: label(c.table_id), kind: c.kind, at: c.created_at,

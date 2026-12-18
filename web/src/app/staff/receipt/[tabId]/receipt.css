@@ -27,3 +27,6 @@ body:has(.rc)::before, body:has(.rc)::after { display: none !important; }
 .rc-noprint { display: flex; gap: 8px; justify-content: center; margin-top: 16px; }
 .rc-noprint button { font: inherit; font-size: 15px; padding: 10px 18px; border: 1px solid #000; background: #fff; border-radius: 8px; }
 @media print { .rc-noprint { display: none; } .rc { padding: 0; } }
+.rc-qr { text-align: center; border-top: 1px dashed #000; padding-top: 6px; margin-top: 6px; }
+.rc-qr img { width: 46mm; height: auto; display: block; margin: 4px auto; }
+.rc-qr p { margin: 2px 0; }

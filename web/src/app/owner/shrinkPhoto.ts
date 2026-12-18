@@ -3,8 +3,21 @@
  * 600 x 800 (upright) for a gift, which is shown behind the arch of the guest's card. WebP where the browser can make
  * it, JPEG otherwise. Keeps uploads small on venue wifi.
  */
-export async function shrinkPhoto(file: File, shape: "square" | "tall" = "square"): Promise<string> {
+export async function shrinkPhoto(file: File, shape: "square" | "tall" | "fit" = "square"): Promise<string> {
   const bitmap = await createImageBitmap(file);
+  if (shape === "fit") {
+    // The whole picture, longest side 900 px, nothing cut off (a QR code must stay whole and sharp).
+    const scale = Math.min(1, 900 / Math.max(bitmap.width, bitmap.height));
+    const c = document.createElement("canvas");
+    c.width = Math.round(bitmap.width * scale);
+    c.height = Math.round(bitmap.height * scale);
+    const g = c.getContext("2d")!;
+    g.fillStyle = "#fff";
+    g.fillRect(0, 0, c.width, c.height);
+    g.drawImage(bitmap, 0, 0, c.width, c.height);
+    bitmap.close();
+    return c.toDataURL("image/jpeg", 0.92);
+  }
   const ratio = shape === "tall" ? 3 / 4 : 1; // width / height
   const cutH = Math.min(bitmap.height, bitmap.width / ratio);
   const cutW = cutH * ratio;

@@ -457,6 +457,7 @@ function TablePanel({ label, tile, data, now, act, onClose, targets, onMoved, on
   const [moving, setMoving] = useState(false);
   const [moveTo, setMoveTo] = useState("");
   const [busy, setBusy] = useState(false);
+  const [showQr, setShowQr] = useState(false);
   const why = reason.trim();
   async function cancelRound(orderId: string) {
     if (why.length < 3 || busy) return;
@@ -593,6 +594,14 @@ function TablePanel({ label, tile, data, now, act, onClose, targets, onMoved, on
               <Sure className="tl-btn tl-close" disabled={!tab.canClose} label={t("Benefit")} again={t("Tap again to close the tab")} onSure={() => act("close", { tabId: tab.id, method: "benefit" })} />
             </div>
             )}
+            {!away && data.till?.benefitQr && (
+              <button type="button" className="tl-quiet tl-movebtn" onClick={() => setShowQr(true)}>{t("Show BenefitPay QR")}</button>
+            )}
+            {showQr && data.till?.benefitQr && (
+              <BenefitQrSheet url={data.till.benefitQr} amountFils={tab.balanceFils} canClose={tab.canClose}
+                onClose={() => setShowQr(false)}
+                onPaid={async () => { const ok = await act("close", { tabId: tab.id, method: "benefit" }); if (ok) setShowQr(false); }} />
+            )}
             {!tab.canClose && <p className="tl-sub">{t("A round is still open on this tab.")}</p>}
 
             {/* The guests changed tables: the bill, its rounds and its calls go with them (or join the bill already there). */}
@@ -607,5 +616,28 @@ function TablePanel({ label, tile, data, now, act, onClose, targets, onMoved, on
         )}
       </div>
     </aside>
+  );
+}
+
+/** BenefitPay without an API (Saad, 18 Dec 2026): the venue's own merchant QR, shown big to the guest.
+ * The cashier checks the payment arrived in the BenefitPay merchant app, then taps Paid. */
+function BenefitQrSheet({ url, amountFils, canClose, onClose, onPaid }: { url: string; amountFils: number; canClose: boolean; onClose: () => void; onPaid: () => void }) {
+  const t = useT();
+  return (
+    <div className="tl-scrim tl-scrim-scan" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <section className="tl-scan tl-bqr" role="dialog" aria-modal="true" aria-labelledby="tl-bqr-h">
+        <header className="tl-sheethead">
+          <h2 id="tl-bqr-h">{t("Pay by BenefitPay")}</h2>
+          <button type="button" className="tl-btn" onClick={onClose}>{t("Close")}</button>
+        </header>
+        <div className="tl-bqrbody">
+          <p className="tl-bqramount">{money(amountFils)}</p>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={url} alt={t("BenefitPay QR")} className="tl-bqrimg" />
+          <p className="tl-sub">{t("The guest scans with their bank app and types the amount. Check the payment arrived in your BenefitPay merchant app, then tap Paid by BenefitPay.")}</p>
+          <Sure className="tl-btn tl-close tl-do" disabled={!canClose} label={t("Paid by BenefitPay")} again={t("Tap again to close the tab")} onSure={onPaid} />
+        </div>
+      </section>
+    </div>
   );
 }
