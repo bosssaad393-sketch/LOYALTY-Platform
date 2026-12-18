@@ -1818,4 +1818,12 @@ export const AR: Record<string, string> = {
   "Typical time from order to ready, last 3 hours": "الوقت المعتاد من الطلب حتى الجاهزية، آخر 3 ساعات",
   "Kitchen ~{n} min": "المطبخ ~{n} د",
   "{n} waiting": "{n} بالانتظار",
+  "Practice": "تدريب",
+  "Demo": "عرض تجريبي",
+  "Nothing here is real: orders, payments and prints are not kept.": "لا شيء هنا حقيقي: الطلبات والمدفوعات والطباعة لا تُحفظ.",
+  "Tap again to start over": "اضغط مرة أخرى للبدء من جديد",
+  "Start again": "ابدأ من جديد",
+  "New staff can practise on the training till first: same menu, nothing kept.": "يمكن للموظفين الجدد التدرب على كاشير التدريب أولاً: نفس القائمة، ولا شيء يُحفظ.",
+  "Open the training till": "افتح كاشير التدريب",
+  "Not found.": "غير موجود.",
 };

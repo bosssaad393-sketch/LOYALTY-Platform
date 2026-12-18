@@ -7,7 +7,7 @@ import { useT } from "@/lib/uiLang";
 import { tx } from "@/lib/uiArabic";
 import { shrinkPhoto } from "./shrinkPhoto";
 
-type Settings = { ready: boolean; vatRateBp: number | null; pricesIncludeVat: boolean; vatNumber: string | null; header: string | null; footer: string | null; features: Record<string, boolean> };
+type Settings = { ready: boolean; vatRateBp: number | null; pricesIncludeVat: boolean; vatNumber: string | null; header: string | null; footer: string | null; features: Record<string, boolean>; /** The training till (PRACTICE_URL), if set. */ practiceUrl?: string | null };
 
 // Keep in step with lib/till/features.ts (a test checks the keys match).
 export const FEATURE_LABELS: [string, string][] = [
@@ -89,6 +89,7 @@ export default function TillSettings({ call, isOwner }: { call: Call; isOwner: b
             ))}
           </fieldset>
           <p className="ow-note">{t("With a VAT rate and number, closed bills print as simplified tax invoices.")}</p>
+          {s.data.practiceUrl && <p className="ow-note">{t("New staff can practise on the training till first: same menu, nothing kept.")} <a href={`${s.data.practiceUrl}/staff`} target="_blank" rel="noreferrer">{t("Open the training till")}</a></p>}
           {isOwner && <div className="ow-actions"><button className="ow-btn primary" type="submit" disabled={busy}>{busy ? t("Saving…") : t("Save till settings")}</button></div>}
         </>
       )}

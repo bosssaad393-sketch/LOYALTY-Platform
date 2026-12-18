@@ -179,3 +179,22 @@ The rest of the 14 Dec audit:
 - **Venue hub** (`hub/`, migration 0056): a Node program on the venue PC that the tills go through. It prints each
   round on its kitchen's network printer (food / drinks by menu section, ESC/POS) and, with no internet, takes rounds,
   Served and full payments itself (receipt printed) and syncs them later. Setup: `hub/README.md`.
+
+## Added 18 Dec 2026 (all on PR 27's branch, not live)
+
+- **BenefitPay QR (0057).** Owner > Rules > Till settings: upload the venue's own BenefitPay merchant QR (shrunk in the
+  browser, JPEG). The till's bill panel gets "Show BenefitPay QR" (big, with the amount); the open bill prints it. The
+  cashier checks the merchant app, then taps "Paid by BenefitPay" (closes as `benefit`, counted in X/Z). No API.
+- **WhatsApp receipt + rating (no migration).** After closing a bill: "WhatsApp receipt", type the guest's mobile,
+  the venue's own WhatsApp opens with a signed link `/r/<bill>.<proof>` (HMAC with the server secret). The guest sees
+  the receipt and rates 1 to 5 once; it lands in Feedback with the table and the bill. Nothing is sent automatically.
+- **Delivery-bag card (0058).** QR kit `?kind=bag` prints four per A4 sheet. `/bag/<venue>` counts the scan
+  (`bag_scan()`, one row a day) and opens `/join/<venue>?src=bag`; the new card gets `came_from = 'bag'`. Owner >
+  Rules shows scans (30 days), joined from a bag, came back, and an optional line in the owner's own words.
+- **Upsell + kitchen wait (till switch `upsell`).** `/api/staff/board/upsell`: dishes ordered together 3+ times in
+  60 days are suggested under the ticket (till and waiter); the till header shows the median order-to-ready time of
+  the last 3 hours and rounds waiting. Nothing shown on thin data.
+- **Practice mode.** A sample deployment (`ORBYN_DEMO=1`, `SAMPLE_MENU=<venue>`, optional `PRACTICE_MODE=1`) shows a
+  yellow "Practice"/"Demo" strip on the till, waiter and kitchen screens with "Start again" (resets the sample). On the
+  real deployment set `PRACTICE_URL` and Till settings links the training till. The owner demo is
+  https://roshinah-demo.orbyn.co (Vercel project `roshinah-demo`, sample data only).

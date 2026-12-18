@@ -172,7 +172,10 @@ function sampleRounds(): { orders: Row[]; order_items: Row[] } {
   return { orders, order_items };
 }
 
-const store: Record<string, Row[]> = (globalThis as { __fakeDb?: Record<string, Row[]> }).__fakeDb ??= {
+/** The sample data as it starts. Practice mode's "Start again" puts it back (resetSampleData). */
+function seedStore(): Record<string, Row[]> {
+  // A deep copy: the guests' rows are built once, and a reset must not get back rows the demo already changed.
+  return structuredClone({
   venues: [
     {
       id: VENUE,
@@ -254,7 +257,17 @@ const store: Record<string, Row[]> = (globalThis as { __fakeDb?: Record<string, 
     [4, "Sample: the card is easy, I showed it to my brother.", 75],
     [3, "Sample: music was loud after ten, otherwise good.", 120],
   ] as [number, string, number][]).map(([rating, message, hoursAgo], i) => ({ id: fakeId(700 + i), venue_id: VENUE, card_id: guests.cards[i % guests.cards.length]?.id, rating, message: message || null, created_at: new Date(Date.now() - hoursAgo * 3600_000).toISOString() })),
-};
+  });
+}
+
+const store: Record<string, Row[]> = (globalThis as { __fakeDb?: Record<string, Row[]> }).__fakeDb ??= seedStore();
+
+/** Sample mode only: every change made since the server started is thrown away, and the sample starts over. */
+export function resetSampleData(): void {
+  const fresh = seedStore();
+  for (const k of Object.keys(store)) delete store[k];
+  Object.assign(store, fresh);
+}
 
 const DEFAULTS: Record<string, () => Row> = {
   tabs: () => ({ status: "open", opened_at: new Date().toISOString() }),

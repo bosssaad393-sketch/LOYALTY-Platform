@@ -5,6 +5,7 @@ import { staffDoorOpen } from "@/lib/staffDoor";
 import { connection } from "next/server";
 import { brandName } from "@/lib/brand";
 import { currentStaff } from "@/lib/staffAuth";
+import { sampleKind } from "@/lib/practice";
 import { boardIsUnlocked } from "@/lib/boardLock";
 import Waiter from "./Waiter";
 
@@ -21,5 +22,5 @@ export default async function WaiterPage() {
   const staff = await currentStaff("staff");
   if (!staff) { if (await staffDoorOpen()) redirect("/staff"); notFound(); }
   const lang = await staffLang();
-  return <Waiter venue={staff.venueName} lang={lang} locked={!(await boardIsUnlocked(staff))} />;
+  return <Waiter sample={sampleKind()} venue={staff.venueName} lang={lang} locked={!(await boardIsUnlocked(staff))} />;
 }

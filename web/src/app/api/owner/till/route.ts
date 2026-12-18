@@ -1,10 +1,12 @@
 import { fail } from "@/lib/staffApi";
 import { withOwner } from "@/lib/ownerApi";
 import { readTillSettings, saveTillSettings, TillSettingsInput } from "@/lib/till/settings";
+import { practiceUrl } from "@/lib/practice";
 
 /** The till's VAT, receipt text and modules. */
 export async function GET() {
-  return withOwner(async (staff) => Response.json(await readTillSettings(staff.venueId)));
+  // practiceUrl: the training till (PRACTICE_URL), so the owner can send staff to practise on it.
+  return withOwner(async (staff) => Response.json({ ...(await readTillSettings(staff.venueId)), practiceUrl: practiceUrl() }));
 }
 
 /** Owner only. */

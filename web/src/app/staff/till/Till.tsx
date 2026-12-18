@@ -2,6 +2,7 @@
 
 import TabGuests from "./TabGuests";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import PracticeBar from "../PracticeBar";
 import { bahrainTime, filsMoney } from "@/lib/format";
 import { minutesBetween } from "@/lib/table/rules";
 import { tx } from "@/lib/uiArabic";
@@ -83,8 +84,8 @@ function stateWord(tile: Tile, t: T): string {
   return t("Free");
 }
 
-export default function Till({ lang = "en", ...props }: { venue: string; lang?: UiLang; role: string; /** The server says this browser has not unlocked the tables (lib/boardLock.ts). */ locked?: boolean }) {
-  return <UiLangProvider lang={lang}><TillScreen {...props} /></UiLangProvider>;
+export default function Till({ lang = "en", sample = null, ...props }: { venue: string; lang?: UiLang; role: string; /** The server says this browser has not unlocked the tables (lib/boardLock.ts). */ locked?: boolean; /** Practice or demo deployment (lib/practice.ts). */ sample?: "practice" | "demo" | null }) {
+  return <UiLangProvider lang={lang}>{sample && <PracticeBar kind={sample} />}<TillScreen {...props} /></UiLangProvider>;
 }
 
 function TillScreen({ venue, role, locked: startLocked = false }: { venue: string; role: string; locked?: boolean }) {

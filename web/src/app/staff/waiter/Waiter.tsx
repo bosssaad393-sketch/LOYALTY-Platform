@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import PracticeBar from "../PracticeBar";
 import { suggestFor } from "@/lib/till/upsell";
 import { useUpsell } from "../till/useUpsell";
 import { filsMoney } from "@/lib/format";
@@ -24,8 +25,8 @@ type Named = { name: string; nameAr?: string | null };
  * round is kept on the device and sent when the connection is back (the same outbox as the till, 0052). Paying and
  * closing stay at the till.
  */
-export default function Waiter({ lang = "en", ...props }: { venue: string; lang?: UiLang; locked?: boolean }) {
-  return <UiLangProvider lang={lang}><WaiterScreen {...props} /></UiLangProvider>;
+export default function Waiter({ lang = "en", sample = null, ...props }: { venue: string; lang?: UiLang; locked?: boolean; /** Practice or demo deployment (lib/practice.ts). */ sample?: "practice" | "demo" | null }) {
+  return <UiLangProvider lang={lang}>{sample && <PracticeBar kind={sample} />}<WaiterScreen {...props} /></UiLangProvider>;
 }
 
 function WaiterScreen({ venue, locked: startLocked = false }: { venue: string; locked?: boolean }) {

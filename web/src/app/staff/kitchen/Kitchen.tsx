@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import PracticeBar from "../PracticeBar";
 import "./kitchen.css";
 import { LangToggle, UiLangProvider, useT, type T, type UiLang } from "@/lib/uiLang";
 import { cleanStation, clockText, freshRounds, kitchenView, minutesSince, waitTone, type KitchenOrder, type KitchenTicket } from "@/lib/table/kitchen";
@@ -14,8 +15,8 @@ const POLL_MS = 4000;
 const STATION_KEY = "orbyn-kitchen-station";
 const named = (t: T, x: { name: string; nameAr?: string | null }) => (t.lang === "ar" && x.nameAr) || x.name;
 
-export default function Kitchen({ lang = "en", venue, locked = false }: { venue: string; lang?: UiLang; locked?: boolean }) {
-  return <UiLangProvider lang={lang}><KitchenScreen venue={venue} startLocked={locked} /></UiLangProvider>;
+export default function Kitchen({ lang = "en", venue, locked = false, sample = null }: { venue: string; lang?: UiLang; locked?: boolean; /** Practice or demo deployment (lib/practice.ts). */ sample?: "practice" | "demo" | null }) {
+  return <UiLangProvider lang={lang}>{sample && <PracticeBar kind={sample} />}<KitchenScreen venue={venue} startLocked={locked} /></UiLangProvider>;
 }
 
 const PRINT_KEY = "kitchen-autoprint";
