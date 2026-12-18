@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "..");
-const V = "20261214d";
+const V = "20261218a";
 const part = (n) => readFileSync(join(here, "partials", n), "utf8").trim();
 
 const ICON = {
@@ -37,9 +37,10 @@ function letters(t, start) {
 
 const ORG = {
   "@type": "Organization", "@id": "https://orbyn.co/#org", "name": "Orbyn", "url": "https://orbyn.co/",
-  "logo": "https://orbyn.co/assets/og.png",
+  "logo": {"@type": "ImageObject", "url": "https://orbyn.co/assets/orbyn-logo-512.png", "width": 512, "height": 512},
+  "image": "https://orbyn.co/assets/og.png",
   "description": "Technology company in the Kingdom of Bahrain: Orbyn Loyalty POS, the CALABOS AI agent, websites and e-commerce, and custom software in Arabic and English.",
-  "alternateName": ["Orbyn Bahrain", "orbyn.co", "Orbyn Technology Company"],
+  "alternateName": ["ORBYN", "Orbyn Bahrain", "orbyn.co", "Orbyn Technology Company", "أوربن"],
   "slogan": "You dream it. We build it.",
   "founder": { "@type": "Person", "@id": "https://orbyn.co/about#founder", "name": "Saad Dridri", "jobTitle": "Founder", "worksFor": { "@id": "https://orbyn.co/#org" } },
   "address": { "@type": "PostalAddress", "addressLocality": "Manama", "addressCountry": "BH" },
@@ -47,13 +48,13 @@ const ORG = {
   "areaServed": [{ "@type": "Country", "name": "Bahrain" }, { "@type": "Country", "name": "Saudi Arabia" }, { "@type": "Country", "name": "United Arab Emirates" }],
   "telephone": "+973 3395 6787",
   "knowsAbout": ["Loyalty programmes", "Point of sale software", "AI agents", "Web design", "E-commerce", "Custom software", "Arabic and English software"],
-  "sameAs": ["https://www.instagram.com/orbyn.bh"],
+  "sameAs": ["https://www.instagram.com/orbyn.bh", "https://wa.me/97333956787"],
   "disambiguatingDescription": "Orbyn (orbyn.co) is an independent technology company in Manama, Bahrain. It is not connected to the Madrid fintech group or the ERP vendor that share the name.",
   "contactPoint": [{ "@type": "ContactPoint", "contactType": "sales", "url": "https://orbyn.co/contact", "availableLanguage": ["en", "ar"] }],
 };
 function stripTags(h) { return h.replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim(); }
 function ld(page, meta, content) {
-  const graph = [ORG, { "@type": "WebSite", "@id": "https://orbyn.co/#site", "url": "https://orbyn.co/", "name": "Orbyn", "publisher": { "@id": "https://orbyn.co/#org" }, "inLanguage": "en" }];
+  const graph = [ORG, { "@type": "WebSite", "@id": "https://orbyn.co/#site", "url": "https://orbyn.co/", "name": "Orbyn", "alternateName": ["ORBYN", "orbyn.co"], "publisher": { "@id": "https://orbyn.co/#org" }, "inLanguage": "en" }];
   const webPage = { "@type": "WebPage", "@id": `https://orbyn.co${meta.path}#page`, "url": `https://orbyn.co${meta.path}`, "name": meta.title, "description": meta.desc, "isPartOf": { "@id": "https://orbyn.co/#site" }, "about": { "@id": "https://orbyn.co/#org" }, "inLanguage": "en" };
   if (page !== "index") webPage.breadcrumb = { "@type": "BreadcrumbList", "itemListElement": [
     { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://orbyn.co/" },
@@ -101,6 +102,8 @@ function layout(page, meta, content) {
 <meta name="google-site-verification" content="h4P6ObMR5ghjBtHT9WTnpRmtac7aJVyHSokbnzMh2UQ">
 <script type="application/ld+json">${JSON.stringify(ld(page, meta, content))}</script>
 <link rel="icon" href="/assets/orbyn-icon.svg" type="image/svg+xml">
+<link rel="icon" href="/assets/orbyn-logo-512.png" type="image/png" sizes="512x512">
+<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
 <script src="/assets/head.js?v=${V}"></script>
 <link rel="preload" href="/assets/fonts/outfit.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/assets/fonts/dm-sans.woff2" as="font" type="font/woff2" crossorigin>
