@@ -151,7 +151,7 @@ const store: Record<string, Row[]> = (globalThis as { __fakeDb?: Record<string, 
     {
       id: VENUE,
       slug: SAMPLE_SLUG,
-      name: VISITS ? (process.env.BRAND_NAME ?? "Sample venue") : "Orbyn",
+      name: process.env.BRAND_NAME?.trim() || (VISITS ? "Sample venue" : "Orbyn"),
       points_per_bhd: 2,
       reward_goal: 500,
       reward_text: "A dessert on the house",
