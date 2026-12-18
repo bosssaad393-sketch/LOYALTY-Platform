@@ -1799,4 +1799,9 @@ export const AR: Record<string, string> = {
   "Pay by BenefitPay": "الدفع عبر بنفت باي",
   "The guest scans with their bank app and types the amount. Check the payment arrived in your BenefitPay merchant app, then tap Paid by BenefitPay.": "يمسح الضيف الرمز بتطبيق البنك ويكتب المبلغ. تأكد من وصول الدفعة في تطبيق بنفت باي للتاجر، ثم اضغط «دُفع عبر بنفت باي».",
   "Paid by BenefitPay": "دُفع عبر بنفت باي",
+  "WhatsApp receipt": "الإيصال على واتساب",
+  "Guest mobile": "جوال الضيف",
+  "Open WhatsApp": "افتح واتساب",
+  "Close the bill first.": "أغلق الفاتورة أولاً.",
+  "Receipt links need the site address (PUBLIC_BASE_URL) set up first.": "روابط الإيصال تحتاج إعداد عنوان الموقع (PUBLIC_BASE_URL) أولاً.",
 };

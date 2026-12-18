@@ -305,3 +305,4 @@
 .tl-bqramount { font: 600 34px/1.1 var(--serif); margin: 0; }
 .tl-bqrimg { width: min(340px, 80vw); height: auto; background: #fff; border-radius: var(--r-md, 8px); padding: 10px; }
 .tl-bqr .tl-close { width: 100%; }
+.tl-wa { display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap; } .tl-wa input { width: 11em; }

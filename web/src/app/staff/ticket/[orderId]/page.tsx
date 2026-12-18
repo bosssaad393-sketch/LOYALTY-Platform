@@ -7,7 +7,7 @@ import { staffDoorOpen } from "@/lib/staffDoor";
 import { boardIsUnlocked } from "@/lib/boardLock";
 import { kitchenTicket } from "@/lib/table/ticketDb";
 import PrintNow from "../../receipt/[tabId]/PrintNow";
-import "../../receipt/[tabId]/receipt.css";
+import "../../receipt/receipt.css";
 import "./ticket.css";
 
 export function generateMetadata(): Metadata {

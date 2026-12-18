@@ -20,6 +20,7 @@ import "./till.css";
 import TablesLock, { lockTables } from "../TablesLock";
 import MoveForm, { type MoveTarget } from "../MoveForm";
 import { awayLine, awayOf, isApp, placeName, CHANNEL } from "../away";
+import { waNumber } from "@/lib/receipt/phone";
 
 const POLL_MS = 4000;
 /** In the background it still checks, less often, so the alert can reach a screen that is switched away. Same as the board. */
@@ -346,6 +347,7 @@ function TillScreen({ venue, role, locked: startLocked = false }: { venue: strin
         <div className="tl-banner bt-closed" role="status">
           <span>{lastClosed.changeFils > 0 ? t("Bill closed. Give change {money}.", { money: money(lastClosed.changeFils) }) : t("Bill closed.")}</span>
           {data?.till?.features.receipts !== false && <a className="tl-btn tl-do" href={`/staff/receipt/${lastClosed.id}?print=1`} target="_blank" rel="noopener" onClick={() => setLastClosed(null)}>{t("Print receipt")}</a>}
+          <WhatsAppReceipt tabId={lastClosed.id} />
           <button type="button" className="tl-btn" onClick={() => setLastClosed(null)}>{t("Dismiss")}</button>
         </div>
       )}
@@ -639,5 +641,37 @@ function BenefitQrSheet({ url, amountFils, canClose, onClose, onPaid }: { url: s
         </div>
       </section>
     </div>
+  );
+}
+
+/**
+ * The guest's receipt on WhatsApp (Saad, 18 Dec 2026). The cashier types the guest's mobile and the venue's own
+ * WhatsApp opens with the message ready: the cashier presses send. Nothing is sent by the system itself.
+ * The link opens the receipt with a 1 to 5 rating that lands in the owner's feedback.
+ */
+function WhatsAppReceipt({ tabId }: { tabId: string }) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  const [phone, setPhone] = useState("");
+  const [msg, setMsg] = useState<string | null>(null);
+  const number = waNumber(phone);
+  async function go() {
+    if (!number) return;
+    setMsg(null);
+    const res = await fetch("/api/staff/board/receipt-link", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ tabId }) }).catch(() => null);
+    const d = res ? await res.json().catch(() => ({})) : {};
+    if (!res || !res.ok || !d.url) { setMsg(res ? t(d.error ?? "Something went wrong. Please try again.") : t("No connection. Try again.")); return; }
+    // Both languages: the guest reads it, whatever language the till is in.
+    const text = `Thank you for your visit. Your receipt and a quick rating:\nشكراً لزيارتكم. إيصالك وتقييم سريع:\n${d.url}`;
+    window.open(`https://wa.me/${number}?text=${encodeURIComponent(text)}`, "_blank", "noopener");
+    setOpen(false); setPhone("");
+  }
+  if (!open) return <button type="button" className="tl-btn" onClick={() => setOpen(true)}>{t("WhatsApp receipt")}</button>;
+  return (
+    <span className="tl-wa">
+      <input className="tl-whyfield" dir="ltr" inputMode="tel" autoFocus placeholder={t("Guest mobile")} aria-label={t("Guest mobile")} value={phone} onChange={(e) => setPhone(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void go(); }} />
+      <button type="button" className="tl-btn tl-do" disabled={!number} onClick={go}>{t("Open WhatsApp")}</button>
+      {msg && <span role="alert">{msg}</span>}
+    </span>
   );
 }
