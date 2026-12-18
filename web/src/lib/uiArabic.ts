@@ -1804,4 +1804,13 @@ export const AR: Record<string, string> = {
   "Open WhatsApp": "افتح واتساب",
   "Close the bill first.": "أغلق الفاتورة أولاً.",
   "Receipt links need the site address (PUBLIC_BASE_URL) set up first.": "روابط الإيصال تحتاج إعداد عنوان الموقع (PUBLIC_BASE_URL) أولاً.",
+  "Delivery bag card": "بطاقة كيس التوصيل",
+  "Put one card in every Talabat and Keeta bag. Its QR opens your own card page, so delivery guests become your own guests.": "ضع بطاقة في كل كيس طلبات وكيتا. رمزها يفتح صفحة بطاقتكم، فيصبح ضيوف التوصيل ضيوفكم أنتم.",
+  "The bag card needs the database update first (migration 0058).": "بطاقة الكيس تحتاج تحديث قاعدة البيانات أولاً (التحديث 0058).",
+  "Scans, last 30 days": "المسح، آخر 30 يوماً",
+  "Joined from a bag": "انضموا من الكيس",
+  "Came back to visit": "عادوا للزيارة",
+  "Your line on the card (optional, your own offer in your words)": "سطرك على البطاقة (اختياري، عرضك بكلماتك)",
+  "Print bag cards": "اطبع بطاقات الكيس",
+  "Keep the line under 120 letters.": "اجعل السطر أقل من 120 حرفاً.",
 };

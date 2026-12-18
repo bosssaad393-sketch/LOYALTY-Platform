@@ -400,3 +400,19 @@ describe("money hardening (0055)", () => {
     expect((await rows("select 1 from pg_policy where polname = 'no_client_access'")).length).toBeGreaterThan(10);
   });
 });
+
+describe("delivery-bag card (0058)", () => {
+  it("bag_scan keeps one row a day per venue and counts up", async () => {
+    await db.query("select bag_scan($1)", [VA]);
+    await db.query("select bag_scan($1)", [VA]);
+    await db.query("select bag_scan($1)", [VB]);
+    const got = await rows<{ venue_id: string; scans: number }>("select venue_id, scans from bag_scans order by scans desc");
+    expect(got).toEqual([{ venue_id: VA, scans: 2 }, { venue_id: VB, scans: 1 }]);
+  });
+
+  it("a card can only come from 'bag', and the owner's line stays short", async () => {
+    await db.query("update cards set came_from = 'bag' where id = $1", [CARD_A]);
+    await expect(db.query("update cards set came_from = 'talabat' where id = $1", [CARD_A])).rejects.toThrow(/check/);
+    await expect(db.query("update venues set bag_offer = $1 where id = $2", ["x".repeat(121), VA])).rejects.toThrow(/check/);
+  });
+});

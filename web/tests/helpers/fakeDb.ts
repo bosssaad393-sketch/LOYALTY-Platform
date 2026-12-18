@@ -50,6 +50,14 @@ export function makeDb(state: FakeState) {
         item.on_hand = r3(cur + delta);
         return { data: item.on_hand, error: null };
       }
+      // bag_scan (0058): one row per venue per day, the count goes up.
+      if (fn === "bag_scan") {
+        const day = new Date(Date.now() + 3 * 3600_000).toISOString().slice(0, 10);
+        const rows = (state.tables.bag_scans ??= []);
+        const row = rows.find((r) => r.venue_id === args.p_venue && r.day === day);
+        if (row) row.scans = Number(row.scans) + 1; else rows.push({ venue_id: args.p_venue, day, scans: 1 });
+        return { data: null, error: null };
+      }
       // Like PostgREST for a function the database does not have.
       return { data: null, error: { code: "PGRST202", message: `Could not find the function public.${fn} (${fn} is not in the test stand-in)` } };
     },
