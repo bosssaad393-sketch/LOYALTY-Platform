@@ -26,8 +26,35 @@ const fakeId = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, 
 type OwnMenu = { categories: { en: string; ar: string | null; items: { en: string; ar: string | null; noteEn: string | null; noteAr: string | null; fils: number; photo: string | null }[] }[] };
 const OWN_MENUS: Record<string, OwnMenu> = { roshinah: roshinahMenu };
 const OWN_MENU_NAME = (process.env.SAMPLE_MENU ?? "").trim().toLowerCase();
+/**
+ * Example dish options and combo picks for the till demo (0043), on a few of the venue's own dishes. They are SAMPLE
+ * data only, never written to a real menu, and cost nothing extra: the venue sets its own options and prices.
+ */
+const SAMPLE_CHOICES: Record<string, { en: string; ar: string | null; g?: number; extra?: boolean }[]> = {
+  "Sunny Side Up": [{ en: "Runny", ar: "سائل" }, { en: "Well done", ar: "مستوي" }],
+  "Karak Tea Cup": [{ en: "Normal sugar", ar: "سكر عادي" }, { en: "Less sugar", ar: "سكر قليل" }, { en: "No sugar", ar: "بدون سكر" }],
+  "Plain Omelete": [{ en: "No onion", ar: "بدون بصل", extra: true }, { en: "Extra spicy", ar: "حار زيادة", extra: true }],
+  "Turkish Platter": [
+    { en: "Karak tea", ar: "شاي كرك", g: 0 }, { en: "Tea", ar: "شاي", g: 0 }, { en: "Rose milk", ar: "حليب ورد", g: 0 },
+    { en: "Sunny side up", ar: "بيض عيون", g: 1 }, { en: "Omelette", ar: "أومليت", g: 1 },
+  ],
+};
 const OWN_MENU: OwnMenu | null = OWN_MENUS[OWN_MENU_NAME] ?? null;
 
+/** The sample id of one of the venue's own dishes, by its English name (null when the menu has no such dish). */
+const ownItemId = (en: string): string | null => {
+  if (!OWN_MENU) return null;
+  for (const [ci, c] of OWN_MENU.categories.entries()) { const i = c.items.findIndex((it) => it.en === en); if (i >= 0) return fakeId(41_000 + ci * 100 + i); }
+  return null;
+};
+/** Sample stock and recipes for the till demo (0051). Amounts are examples only; the venue enters its own. */
+const SAMPLE_STOCK: [number, string, string, number, number | null][] = [
+  [45_001, "Eggs", "pcs", 30, 24], [45_002, "Tomatoes", "g", 4000, 1000], [45_003, "Milk", "ml", 6000, 2000], [45_004, "Karak tea leaves", "g", 180, 200], [45_005, "Halloumi", "g", 900, 500],
+];
+const SAMPLE_RECIPES: [string, number, number][] = [
+  ["Sunny Side Up", 45_001, 2], ["Shakshooka", 45_001, 3], ["Shakshooka", 45_002, 150], ["Plain Omelete", 45_001, 3], ["Cheese Omelette", 45_001, 3],
+  ["Karak Tea Cup", 45_003, 80], ["Karak Tea Cup", 45_004, 5], ["Fried Halloumi", 45_005, 120],
+];
 // Sample photos are open-licence pictures, for the sample only: public/menu-photos/CREDITS.txt
 const sampleCategories = [
   { n: 101, en: "Coffee and tea", ar: "قهوة وشاي" },
@@ -119,12 +146,41 @@ function sampleReceipts(): { receipts: Row[]; receipt_items: Row[] } {
   return { receipts, receipt_items };
 }
 
-const store: Record<string, Row[]> = (globalThis as { __fakeDb?: Record<string, Row[]> }).__fakeDb ??= {
+/**
+ * A venue's own menu (SAMPLE_MENU) gets a few weeks of past rounds with no bill attached, so the till's "often ordered
+ * with this" and kitchen-wait chips have something to learn from in the demo. Invented, and never on the board.
+ */
+function sampleRounds(): { orders: Row[]; order_items: Row[] } {
+  if (!OWN_MENU) return { orders: [], order_items: [] };
+  const items = OWN_MENU.categories.flatMap((c, ci) => c.items.map((it, i) => ({ id: fakeId(41_000 + ci * 100 + i), en: it.en, ar: it.ar, fils: it.fils, cat: ci })));
+  const drinks = items.filter((i) => /drink|tea|coffee|juice|beverage/i.test(OWN_MENU.categories[i.cat].en));
+  const food = items.filter((i) => !drinks.includes(i));
+  if (food.length < 3 || drinks.length < 2) return { orders: [], order_items: [] };
+  const combos = [[food[0], drinks[0]], [food[0], drinks[0], food[1]], [food[1], drinks[1]], [food[2], drinks[0]], [food[1], drinks[1], food[0]]];
+  const orders: Row[] = [], order_items: Row[] = [];
+  const now = Date.now();
+  let n = 0;
+  const add = (at: number, took: number, combo: typeof items) => {
+    const id = fakeId(60_000 + n++);
+    const created = new Date(at).toISOString();
+    orders.push({ id, venue_id: VENUE, tab_id: null, table_id: fakeId(11 + (n % 6)), status: "served", source: "staff", ready_minutes: null, created_at: created, accepted_at: created, ready_at: new Date(at + took * 60_000).toISOString(), served_at: new Date(at + (took + 2) * 60_000).toISOString() });
+    for (const d of combo) order_items.push({ id: fakeId(70_000 + order_items.length), venue_id: VENUE, order_id: id, item_id: d.id, name_en: d.en, name_ar: d.ar, price_fils: d.fils, qty: 1, note: null, created_at: created });
+  };
+  for (let day = 1; day <= 20; day++) for (let k = 0; k < combos.length; k++) add(now - day * 86_400_000 - k * 3_600_000, 10 + ((day + k) % 6), combos[k]);
+  // Today: rounds made ready in the last two hours, for the kitchen wait.
+  for (let k = 0; k < 5; k++) add(now - (110 - k * 20) * 60_000, [12, 9, 15, 11, 13][k], combos[k]);
+  return { orders, order_items };
+}
+
+/** The sample data as it starts. Practice mode's "Start again" puts it back (resetSampleData). */
+function seedStore(): Record<string, Row[]> {
+  // A deep copy: the guests' rows are built once, and a reset must not get back rows the demo already changed.
+  return structuredClone({
   venues: [
     {
       id: VENUE,
       slug: SAMPLE_SLUG,
-      name: VISITS ? (process.env.BRAND_NAME ?? "Sample venue") : "Orbyn",
+      name: process.env.BRAND_NAME?.trim() || (VISITS ? "Sample venue" : "Orbyn"),
       points_per_bhd: 2,
       reward_goal: 500,
       reward_text: "A dessert on the house",
@@ -163,7 +219,19 @@ const store: Record<string, Row[]> = (globalThis as { __fakeDb?: Record<string, 
   auto_messages: [],
   offer_schedules: [],
   message_log: [],
-  bookings: [],
+  // Sample reservations for the till's diary (0050), relative to now so the demo always has today's bookings.
+  stock_items: OWN_MENU ? SAMPLE_STOCK.map(([n, name, unit, onHand, lowAt]) => ({ id: fakeId(n), venue_id: VENUE, name, unit, on_hand: onHand, low_at: lowAt, auto_sold_out: true, active: true, created_at: new Date().toISOString() })) : [],
+  recipe_lines: OWN_MENU ? SAMPLE_RECIPES.flatMap(([dish, stock, qty], i) => { const item = ownItemId(dish); return item ? [{ id: fakeId(46_000 + i), venue_id: VENUE, item_id: item, stock_id: fakeId(stock), qty }] : []; }) : [],
+  stock_moves: [],
+  bookings: [
+    { mins: 45, name: "Hashem Al-Sayed", phone: "+97333000101", party: 4, status: "confirmed", source: "staff", table: 13, note: "Birthday: cake at 21:00" },
+    { mins: 120, name: "Maryam", phone: "+97333000102", party: 2, status: "pending", source: "guest", table: null, note: null },
+    { mins: 200, name: "Ahmed's party", phone: "+97333000103", party: 8, status: "confirmed", source: "staff", table: null, note: "Outdoor, smoking area" },
+  ].map((b, i) => ({
+    id: fakeId(40_000 + i), venue_id: VENUE, branch_id: null, card_id: null, token: `sample-booking-token-${i}`, name: b.name, phone: b.phone, party: b.party,
+    at: new Date(Math.round((Date.now() + b.mins * 60_000) / 900_000) * 900_000).toISOString(), note: b.note, status: b.status, reply: null,
+    created_at: new Date().toISOString(), decided_at: null, decided_by: null, source: b.source, table_id: b.table ? fakeId(b.table) : null, seated_at: null,
+  })),
   trusted_devices: [],
   push_keys: [],
   push_subscriptions: [],
@@ -173,14 +241,25 @@ const store: Record<string, Row[]> = (globalThis as { __fakeDb?: Record<string, 
     ? OWN_MENU.categories.map((c, i) => ({ id: fakeId(40_000 + i), venue_id: VENUE, name_en: c.en, name_ar: c.ar, sort: i, active: true }))
     : sampleCategories.map((c, i) => ({ id: fakeId(c.n), venue_id: VENUE, name_en: c.en, name_ar: c.ar, sort: i, active: true })),
   menu_items: OWN_MENU
-    ? OWN_MENU.categories.flatMap((c, ci) => c.items.map((it, i) => ({ id: fakeId(41_000 + ci * 100 + i), venue_id: VENUE, category_id: fakeId(40_000 + ci), name_en: it.en, name_ar: it.ar, note_en: it.noteEn, note_ar: it.noteAr, image_url: it.photo ? `/venues/${OWN_MENU_NAME}/menu/${it.photo}.webp` : null, price_fils: it.fils, available: true, active: true, sort: i })))
+    ? OWN_MENU.categories.flatMap((c, ci) => c.items.map((it, i) => ({ id: fakeId(41_000 + ci * 100 + i), venue_id: VENUE, category_id: fakeId(40_000 + ci), name_en: it.en, name_ar: it.ar, note_en: it.noteEn, note_ar: it.noteAr, image_url: it.photo ? `/venues/${OWN_MENU_NAME}/menu/${it.photo}.webp` : null, price_fils: it.fils, available: true, active: true, sort: i, choices: SAMPLE_CHOICES[it.en] ?? null })))
     : sampleItems.map(([n, cat, en, ar, fils, photo], i) => ({ id: fakeId(n), venue_id: VENUE, category_id: fakeId(cat), name_en: en, name_ar: ar, note_en: null, note_ar: null, image_url: `/menu-photos/${photo}.webp`, price_fils: fils, available: true, active: true, sort: i })),
   tabs: [],
-  orders: [],
-  order_items: [],
+  ...sampleRounds(),
   table_requests: [],
   payments: [],
   audit_log: [],
+  // Sample table-game plays so the owner's Games screen shows something in the demo: invented numbers, not real guests.
+  game_events: (() => {
+    const out: Row[] = [];
+    const games = ["xo", "dom", "bal", "bj", "xo", "dom", "xo", "bj"];
+    for (let i = 0; i < 40; i++) {
+      const hoursAgo = 2 + ((i * 7) % 150);
+      const kind = i % 4 === 3 ? "open" : "play";
+      const game = kind === "open" ? "lobby" : games[i % games.length];
+      out.push({ id: fakeId(900 + i), venue_id: VENUE, table_id: null, kind, game, seconds: kind === "open" ? 0 : 40 + ((i * 53) % 420), outcome: kind === "open" ? "open" : i % 5 === 0 ? "left" : "finished", lang: i % 3 === 0 ? "ar" : "en", created_at: new Date(Date.now() - hoursAgo * 3600_000).toISOString() });
+    }
+    return out;
+  })(),
   // Sample feedback so the owner's Feedback screen is not empty in the demo. The words are examples, not real guests'.
   feedback: ([
     [5, "Sample: lovely evening, the staff remembered our usual order.", 2],
@@ -190,7 +269,17 @@ const store: Record<string, Row[]> = (globalThis as { __fakeDb?: Record<string, 
     [4, "Sample: the card is easy, I showed it to my brother.", 75],
     [3, "Sample: music was loud after ten, otherwise good.", 120],
   ] as [number, string, number][]).map(([rating, message, hoursAgo], i) => ({ id: fakeId(700 + i), venue_id: VENUE, card_id: guests.cards[i % guests.cards.length]?.id, rating, message: message || null, created_at: new Date(Date.now() - hoursAgo * 3600_000).toISOString() })),
-};
+  });
+}
+
+const store: Record<string, Row[]> = (globalThis as { __fakeDb?: Record<string, Row[]> }).__fakeDb ??= seedStore();
+
+/** Sample mode only: every change made since the server started is thrown away, and the sample starts over. */
+export function resetSampleData(): void {
+  const fresh = seedStore();
+  for (const k of Object.keys(store)) delete store[k];
+  Object.assign(store, fresh);
+}
 
 const DEFAULTS: Record<string, () => Row> = {
   tabs: () => ({ status: "open", opened_at: new Date().toISOString() }),
@@ -242,6 +331,11 @@ class Query implements PromiseLike<Result> {
     this.filters.push((r) => (r[column] ?? null) === value);
     return this;
   }
+  /** Only `.not(column, "is", null)` (rows where the column has a value), the one shape the app uses. */
+  not(column: string, op: "is", value: null) {
+    this.filters.push((r) => (r[column] ?? null) !== value);
+    return this;
+  }
   in(column: string, values: unknown[]) {
     this.filters.push((r) => values.includes(r[column]));
     return this;
@@ -256,6 +350,22 @@ class Query implements PromiseLike<Result> {
   }
   gte(column: string, value: string) {
     this.filters.push((r) => String(r[column]) >= value);
+    return this;
+  }
+  /** PostgREST's or=(a.gte.x,b.eq.y): any one of the simple comparisons (eq, neq, gte, gt, lte, lt, is.null). */
+  or(expr: string) {
+    const parts = expr.split(",").map((p) => {
+      const [col, op, ...rest] = p.split(".");
+      const v = rest.join(".");
+      return (r: Row) => {
+        const x = r[col];
+        if (op === "is") return v === "null" ? x == null : String(x) === v;
+        if (x == null) return false;
+        const a = String(x);
+        return op === "eq" ? a === v : op === "neq" ? a !== v : op === "gte" ? a >= v : op === "gt" ? a > v : op === "lte" ? a <= v : op === "lt" ? a < v : false;
+      };
+    });
+    this.filters.push((r) => parts.some((f) => f(r)));
     return this;
   }
   order(col: string, o?: { ascending?: boolean }) {
@@ -564,6 +674,27 @@ function fakeRpc(fn: string, args: Record<string, unknown>): Result {
       },
       error: null,
     };
+  }
+  // bag_scan (0058): one row per venue per day, the count goes up.
+  if (fn === "bag_scan") {
+    const day = new Date(Date.now() + 3 * 3600_000).toISOString().slice(0, 10);
+    const rows = (store.bag_scans ??= []);
+    const row = rows.find((r) => r.venue_id === args.p_venue && r.day === day);
+    if (row) row.scans = Number(row.scans) + 1; else rows.push({ venue_id: args.p_venue, day, scans: 1 });
+    return { data: null, error: null };
+  }
+  if (fn === "stock_move") {
+    // Mirrors 0055's stock_move(): on_hand and the log change together; a served round comes off once.
+    const item = (store.stock_items ??= []).find((s) => s.id === args.p_stock && s.venue_id === args.p_venue);
+    if (!item) return { data: null, error: null };
+    const cur = Number(item.on_hand ?? 0), q = Number(args.p_qty);
+    const r3 = (n: number) => Math.round(n * 1000) / 1000;
+    const delta = args.p_kind === "receive" ? r3(q) : args.p_kind === "count" ? r3(q - cur) : r3(-q);
+    const moves = (store.stock_moves ??= []);
+    if (args.p_kind === "sale" && moves.some((m) => m.kind === "sale" && m.order_id === args.p_order && m.stock_id === item.id)) return { data: cur, error: null };
+    moves.push({ id: uuid(), venue_id: args.p_venue, stock_id: item.id, kind: args.p_kind, delta, order_id: args.p_order ?? null, note: args.p_note ?? null, staff_id: args.p_staff ?? null, created_at: new Date().toISOString() });
+    item.on_hand = r3(cur + delta);
+    return { data: item.on_hand, error: null };
   }
   return { data: null, error: { code: "P0001", message: `${fn} is not part of the sample data` } };
 }

@@ -9,7 +9,7 @@ import { COOKIE_NAMES, readSession } from "./staffAuth";
 /**
  * The staff door (Saad, 2026-12-12: "I don't want anyone to access it with just writing roshinah.orbyn.co/staff").
  *
- * The staff screens (/staff, /staff/board, /staff/till) answer "not found" to a browser that has never been let in.
+ * The staff screens (/staff, /staff/board, /staff/till, /staff/kitchen) answer "not found" to a browser that has never been let in.
  * A browser is let in by opening the venue's secret staff link once (/staff/open/<key>, shown to the owner under Team),
  * by the team join link, or by being signed in already. It then keeps a door cookie for 400 days, renewed on each sign-in,
  * so the staff phones and tablets never have to open the link again. The PIN is still asked as before; the door only

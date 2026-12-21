@@ -33,7 +33,8 @@ export default function Bookings({ call, isOwner }: { call: Call; isOwner: boole
   const data = list.data;
   const waiting = data?.bookings.filter((b) => b.status === "pending") ?? [];
   const confirmed = data?.bookings.filter((b) => b.status === "confirmed") ?? [];
-  const closed = data?.bookings.filter((b) => b.status === "declined" || b.status === "cancelled") ?? [];
+  // Seated and no-show come from the till's reservations (0050); cancelled may be the guest or staff taking a call.
+  const closed = data?.bookings.filter((b) => b.status !== "pending" && b.status !== "confirmed") ?? [];
 
   const row = (b: BookingView, actions: boolean) => (
     <li key={b.id} className="ow-item bo-item">
@@ -44,6 +45,8 @@ export default function Bookings({ call, isOwner }: { call: Call; isOwner: boole
         {b.reply && <small dir="auto">{t("Your reply: {text}", { text: b.reply })}</small>}
         {b.status === "cancelled" && <small>{t("Cancelled by the guest")}</small>}
         {b.status === "declined" && <small>{t("Declined")}</small>}
+        {(b.status as string) === "seated" && <small>{t("Seated")}</small>}
+        {(b.status as string) === "no_show" && <small>{t("No-show")}</small>}
       </div>
       {actions && (
         <div className="bo-act">

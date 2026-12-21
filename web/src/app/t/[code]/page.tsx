@@ -15,6 +15,7 @@ import { GUEST_CARD_COOKIE, guestCardFrom, venueCard } from "@/lib/table/points"
 import { SENT_COOKIE, sentOrdersFrom } from "@/lib/table/sentOrders";
 import TableApp from "./TableApp";
 import VisitHub from "@/components/VisitHub";
+import { gamesOn } from "@/lib/gamesRules";
 import { getVenue } from "@/lib/supabase";
 import { tableCallsOn, tableOrdersOn } from "@/lib/tableOrders";
 import PoweredBy from "@/components/PoweredBy";
@@ -77,6 +78,7 @@ export default async function TablePage({ params, searchParams }: PageProps<"/t/
             <DoorButtons>
               <a className="btn primary" href={`/t/${encodeURIComponent(token)}?view=menu`}>{t("menu")}<Go /></a>
               <a className="btn" href={card ? `/card/${card.id}` : `/join/${slug}`}>{t("card")}<Go /></a>
+              {gamesOn(table.venueSlug) ? <a className="btn" href={`/games?v=${slug}&t=${encodeURIComponent(token)}&l=${locale === "ar" ? "ar" : "en"}`}>{t("games")}<Go /></a> : null}
               <a className="btn quiet" href={`/api/contact/${slug}`} download={`${table.venueSlug}.vcf`}>{t("save")}<Save /></a>
             </DoorButtons>
           </GuestDoor>

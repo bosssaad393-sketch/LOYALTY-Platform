@@ -6,6 +6,8 @@ import { RewardFields, RewardState, useRewardEditor } from "./RewardForm";
 import { Msg, PageHead, useGet } from "./ui";
 import type { Call, Note } from "./types";
 import { useT } from "@/lib/uiLang";
+import TillSettings from "./TillSettings";
+import BagCard from "./BagCard";
 
 export default function Rules({ call, isOwner, visitVenue = false }: { call: Call; isOwner: boolean; visitVenue?: boolean }) {
   const t = useT();
@@ -16,6 +18,7 @@ export default function Rules({ call, isOwner, visitVenue = false }: { call: Cal
         <PageHead eyebrow={t("Programme")} title={t("Rules")}>{t("Your card counts visits, and gifts unlock on it (see Gifts). Here: the links and Wi-Fi on your guest page.")}</PageHead>
         <Links call={call} isOwner={isOwner} />
         <Wifi call={call} isOwner={isOwner} />
+        <TillSettings call={call} isOwner={isOwner} />
       </>
     );
   }
@@ -57,6 +60,8 @@ function PointsRules({ call, isOwner }: { call: Call; isOwner: boolean }) {
       </RewardState>
       <Links call={call} isOwner={isOwner} />
       <Wifi call={call} isOwner={isOwner} />
+      <TillSettings call={call} isOwner={isOwner} />
+      <BagCard call={call} isOwner={isOwner} />
     </>
   );
 }

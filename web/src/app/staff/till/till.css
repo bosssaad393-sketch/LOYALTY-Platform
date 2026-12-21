@@ -92,6 +92,7 @@
 .tl-close { width: 100%; margin-block-start: 4px; }
 .tl-pay { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .tl-pay .tl-close { margin: 0; padding-inline: 8px; }
+.tl-pay.one { grid-template-columns: 1fr; }
 .tl-paylabel { margin-block: 8px 6px; }
 .tl-close.armed { border-color: var(--bad); color: var(--bad); }
 .tl-hint { display: none; }
@@ -211,3 +212,102 @@
   .tl-order .tl-sheethead { flex-wrap: wrap; }
 }
 .tl-lines small.pos { opacity: .8; direction: ltr; unicode-bidi: isolate; display: block; }
+
+/* ---- the bill's tools (BillTools.tsx, 0048) */
+.bt { display: grid; gap: 10px; margin-block: 8px; }
+.bt-sum { display: grid; grid-template-columns: 1fr auto; gap: 3px 12px; margin: 0; font-size: var(--fs-base); color: var(--muted); }
+.bt-sum dt, .bt-sum dd { margin: 0; }
+.bt-sum dd { text-align: end; font-variant-numeric: tabular-nums; }
+.bt-adj { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: var(--fs-base); }
+.bt-adj li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 10px; border: 1px dashed var(--line); border-radius: var(--r-sm); }
+.bt-adj small { display: block; color: var(--dim); font-size: 12.5px; }
+.bt-tools { display: flex; flex-wrap: wrap; gap: 8px; }
+.bt-chip { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--text); font: inherit; font-size: var(--fs-base); font-weight: 600; text-decoration: none; cursor: pointer; }
+.bt-chip.on { background: var(--text); border-color: var(--text); color: var(--bg); }
+.bt-chip:disabled { opacity: 0.45; cursor: default; }
+.bt-change { margin: 0; font: 700 22px/1.2 var(--sans); font-variant-numeric: tabular-nums; color: var(--ok); }
+.bt-change.bad { color: var(--bad); font-size: var(--fs-base); }
+.bt-pin { display: inline-flex; gap: 6px; align-items: center; }
+.bt-pin input { width: 6.5em; min-height: 40px; padding: 0 8px; border: 1px solid var(--line); border-radius: var(--r-sm); background: transparent; color: inherit; font: inherit; }
+.bt-closed { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; border-color: var(--ok); }
+.bt-closed span { flex: 1; color: var(--ok); }
+
+/* ---- floor plan (FloorPlan.tsx, 0049) */
+.fp-bar { align-items: center; }
+.fp-gap { flex: 1; }
+.fp { display: grid; gap: 12px; }
+.fp-grid { display: grid; gap: 8px; padding-block-end: 16px; }
+.fp-spot { display: grid; min-width: 0; }
+.fp-spot .tl-tile { min-height: 0; min-width: 0; height: 100%; overflow: hidden; }
+.fp-spot .tl-ttotal, .fp-spot .tl-tstate { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fp-zone { margin-block: 4px 0; }
+.fp-round { border-radius: 999px !important; text-align: center; justify-items: center; }
+.fp-long { }
+.fp-cell { border: 1px dashed var(--line); border-radius: var(--r-sm); background: transparent; cursor: pointer; }
+.fp-cell:disabled { cursor: default; opacity: 0.35; }
+.fp-cell:not(:disabled):hover { border-color: var(--text); }
+.tl-tile.moving { outline: 3px solid var(--ok); outline-offset: 2px; }
+.tl-tile.dim { opacity: 0.35; }
+.fp-edit { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; align-items: end; }
+.tn-show { justify-self: start; text-align: start; }
+
+/* ---- Reservations (0050): the diary sheet, held tables ---- */
+.tl-tile.held { border-style: dashed; border-color: var(--gold2); }
+.tl-tile.held .tl-tstate { color: var(--gold2); font-weight: 700; }
+.rv-open { position: relative; }
+.rv-badge { display: inline-grid; place-items: center; min-width: 22px; height: 22px; margin-inline-start: 6px; padding: 0 6px; border-radius: 999px; background: var(--bad); color: #fff; font-size: 13px; }
+.tl-scan.rv { width: min(720px, 100%); }
+.rv-days { display: flex; align-items: center; gap: 8px; margin-block: 8px; }
+.rv-day { position: relative; flex: 1; display: grid; place-items: center; min-height: 48px; border: 1px solid var(--line); border-radius: var(--r-sm); cursor: pointer; }
+.rv-day input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.rv-new { width: 100%; margin-block: 10px; }
+.rv-h3 { margin: 0; font-size: 18px; }
+.rv-when { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.rv-party { width: 72px; min-height: 44px; padding: 0 8px; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: inherit; font: inherit; text-align: center; }
+.rv-list { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 10px; }
+.rv-row { padding: 12px; border: 1px solid var(--line); border-radius: var(--r-sm); }
+.rv-row.pending { border-color: var(--gold2); }
+.rv-row.late { border-color: var(--bad); }
+.rv-row.seated, .rv-row.no_show, .rv-row.cancelled, .rv-row.declined { opacity: 0.55; }
+.rv-top { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: start; }
+.rv-time { font: 700 22px/1 var(--sans); font-variant-numeric: tabular-nums; }
+.rv-who { display: grid; gap: 2px; min-width: 0; }
+.rv-who small { color: var(--muted); }
+.rv-state { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
+.rv-row.late .rv-state { color: var(--bad); }
+.rv-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-block-start: 10px; align-items: center; }
+.rv-table { flex: 1 1 180px; }
+.rv-hold { border-style: dashed; }
+.tl-tile.held .tl-ttotal, .tl-tile.held .tl-tstate { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tl-tile.held { min-width: 0; overflow: hidden; }
+.rv-acts .rv-table { flex: 1 1 100%; }
+.rv-acts .tl-btn { flex: 1 1 0; width: auto; min-width: 120px; }
+
+/* ---- Dish options and combo picks in Take order (0043 at the till) ---- */
+.op-scrim { z-index: 40; }
+.op-group { margin: 12px 0 0; padding: 0; border: 0; }
+.op-group legend { margin-block-end: 8px; font-weight: 700; color: var(--muted); }
+.op-group.open legend { color: var(--gold2); }
+.op-qty { margin-block: 16px 12px; align-items: center; }
+.op-add { width: 100%; }
+.tl-topts { display: block; color: var(--muted); font-size: 13px; font-weight: 400; }
+.tl-btn.sk-warn { border-color: var(--bad); color: var(--bad); }
+.ob-wait { border-color: var(--gold2); } .ob-wait ul, .tl-banner ul { margin: 6px 0 0; padding-inline-start: 18px; }
+
+/* Who is on the bill (2026-12-15): name, visit number, usual dish, labels; add a member by mobile. */
+.tl-guestlist { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
+.tl-guestlist li { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; color: var(--muted); font-size: var(--fs-base); }
+.tl-guestlist b { color: var(--text); }
+.tl-tag { padding: 0 8px; border: 1px solid var(--line, currentColor); border-radius: 999px; font-size: var(--fs-sm); }
+
+/* BenefitPay QR (0057): the venue's own merchant QR, shown big to the guest. */
+.tl-bqrbody { display: grid; gap: 14px; justify-items: center; padding: 16px; text-align: center; }
+.tl-bqramount { font: 600 34px/1.1 var(--serif); margin: 0; }
+.tl-bqrimg { width: min(340px, 80vw); height: auto; background: #fff; border-radius: var(--r-md, 8px); padding: 10px; }
+.tl-bqr .tl-close { width: 100%; }
+.tl-wa { display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap; } .tl-wa input { width: 11em; }
+/* Upsell at order + kitchen wait (upsell switch). */
+.tl-upsell { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px 0; border-block-start: 1px dashed var(--line); }
+.tl-upsell small { width: 100%; color: var(--dim); }
+.tl-upsell .tl-chip { min-height: 40px; padding: 6px 12px; border: 1px solid var(--gold); border-radius: 999px; background: transparent; color: var(--text); font: inherit; }
+.tl-wait { cursor: default; }

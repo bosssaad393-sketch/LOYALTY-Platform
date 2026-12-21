@@ -4,7 +4,9 @@ import { QR_QUIET, qrShape as shapeOf } from "../qr";
 
 export type KitCard =
   | { kind: "table"; id: string; label: string; url: string }
-  | { kind: "join"; id: "join"; url: string };
+  | { kind: "join"; id: "join"; url: string }
+  /** The delivery-bag card (0058): into Talabat and Keeta bags, opens the join page through /bag so scans are counted. */
+  | { kind: "bag"; id: string; url: string };
 
 /**
  * Three looks. `niche`: the venue's plaster wall, the code on a plate in its arch. `ivory`: paper, dark ink, one thin
@@ -61,6 +63,10 @@ export function kitCards(base: string, venueSlug: string, tables: { id: string; 
 
 /** The counter card on its own (for the large print). */
 export const counterCard = (base: string, venueSlug: string): KitCard => ({ kind: "join", id: "join", url: `${base}/counter/${encodeURIComponent(venueSlug)}` });
+
+/** One A4 sheet of four identical delivery-bag cards. */
+export const bagCards = (base: string, venueSlug: string): KitCard[] =>
+  [1, 2, 3, 4].map((n) => ({ kind: "bag", id: `bag-${n}`, url: `${base}/bag/${encodeURIComponent(venueSlug)}` }));
 
 /** A4 sheets of four A6 cards. */
 export function sheets<T>(cards: T[], perSheet = 4): T[][] {

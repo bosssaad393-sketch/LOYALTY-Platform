@@ -1,5 +1,5 @@
 -- Al Roshinah: the whole database in one file.
--- Made by web/scripts/make-roshinah-setup.py, run from the repository root (do not edit by hand): migrations 0001 to 0041 in order, then the two seeds.
+-- Made by web/scripts/make-roshinah-setup.py, run from the repository root (do not edit by hand): migrations 0001 to 0060 in order, then the two seeds.
 -- Run ONCE on Al Roshinah's OWN new, EMPTY Supabase project (SQL editor, or as one migration). Not a second time:
 -- the earliest parts stop with "already exists" on a database that has them.
 -- Checked by web/tests/roshinahSetup.test.ts, which runs this exact file on a real Postgres engine and walks a guest
@@ -2163,6 +2163,569 @@ alter table menu_items add column if not exists pos_group text;
 alter table feedback add column if not exists tab_id uuid references tabs(id) on delete set null;
 alter table feedback add column if not exists contact_name text;
 alter table feedback add column if not exists contact_phone text;
+
+-- ===================================================================================================
+-- 0046_pickup_delivery.sql
+-- ===================================================================================================
+-- 0046: pick-up and delivery-app orders taken at the till.
+--
+-- Staff take an order that is not for a table: a guest collecting at the counter (pick-up), or an order that came in on
+-- Talabat's or Keeta's own device and is keyed in here. Each gets its own hidden "table": a venue_tables row with
+-- kind 'away' and active = false, so it never shows in the table lists, the QR kit or the move targets. Its rounds, the
+-- board, the till and the reports then work exactly as for a table.
+--
+-- * venue_tables.kind: 'table' (every existing row) or 'away'.
+-- * away_orders: where the order came from (pickup, talabat, keeta), our running number, the app's own order number,
+--   and the guest's name, phone and a note when staff type them. Only the server (service role) reads it.
+-- * tabs.paid_method also takes 'talabat' and 'keeta': the app collects the money, so the report keeps it apart.
+-- The app works without this migration: the till then offers no pick-up or delivery order.
+-- Safe to run twice. Run after 0045, on the client's OWN database, after a backup.
+
+alter table venue_tables add column if not exists kind text not null default 'table';
+do $$ begin
+  alter table venue_tables add constraint venue_tables_kind_check check (kind in ('table', 'away'));
+exception when duplicate_object then null; end $$;
+
+create table if not exists away_orders (
+  id         uuid primary key default gen_random_uuid(),
+  venue_id   uuid not null references venues(id) on delete cascade,
+  table_id   uuid not null unique references venue_tables(id) on delete cascade,
+  channel    text not null check (channel in ('pickup', 'talabat', 'keeta')),
+  no         integer not null check (no > 0),
+  ref        text check (ref is null or length(ref) between 1 and 30),
+  name       text check (name is null or length(name) between 1 and 60),
+  phone      text check (phone is null or length(phone) between 6 and 20),
+  note       text check (note is null or length(note) <= 200),
+  created_by uuid references staff_users(id) on delete set null,
+  created_at timestamptz not null default now(),
+  unique (venue_id, channel, no)
+);
+create index if not exists away_orders_venue_idx on away_orders (venue_id, created_at desc);
+alter table away_orders enable row level security;
+
+alter table tabs drop constraint if exists tabs_paid_method_check;
+alter table tabs add constraint tabs_paid_method_check check (paid_method in ('cash', 'card', 'benefit', 'tap', 'mixed', 'talabat', 'keeta'));
+
+-- ===================================================================================================
+-- 0047_kitchen_marks.sql
+-- ===================================================================================================
+-- The kitchen screen (/staff/kitchen, 2026-12-12): the cook ticks each dish when it is made. A round turns "ready" for the
+-- waiters once every dish on it is ticked, so the bar and the kitchen can each finish their own part of the same round.
+-- Additive only; a database without it still runs the kitchen screen, with "Ready" per round instead of per dish.
+alter table order_items add column if not exists done_at timestamptz;
+alter table order_items add column if not exists done_by uuid references staff_users(id) on delete set null;
+
+-- ===================================================================================================
+-- 0048_till_money.sql
+-- ===================================================================================================
+-- 0048: the till's money, so the venue can run without its old POS (Al Roshinah replacing INVO, 2026-12-13).
+--
+-- * venues: VAT and the receipt. vat_rate_bp is the VAT rate in hundredths of a percent (Bahrain 10% = 1000); null =
+--   bills show no VAT line. prices_include_vat: menu prices already include VAT (true) or VAT is added on top (false).
+--   vat_number, receipt_header (legal name, address) and receipt_footer are printed on the receipt. till_features
+--   switches the till's modules off one by one (lib/till/features.ts).
+-- * tab_adjustments: a discount (an amount or a percent of the bill) or a voided dish, always with a reason and the
+--   manager or owner who allowed it. Taking one back sets removed_at; nothing is deleted, so the owner sees every one.
+-- * shifts: the cashier's shift (the "Z"). Opened with the cash float, closed with the counted cash; z_no runs per venue.
+--   One open shift per venue at a time.
+-- * till_payments: money taken at the till for a tab: cash, card machine, BenefitPay, or the delivery app. Several per
+--   tab, so a bill can be split or part paid. tendered_fils = the cash the guest handed over (the change is worked out).
+-- * cash_moves: cash put in or taken out of the drawer during a shift (a supplier paid in cash, change brought in).
+-- * tabs: receipt_no (running per venue, given when the bill is closed), and the bill as it was when closed
+--   (total_fils, discount_fils, vat_fils), and the shift it was closed in.
+-- Money is integer fils (BHD 1.500 = 1500). The app works without this migration: the till then has no VAT, discounts,
+-- split payments or shifts, exactly as before.
+-- Safe to run twice. Run after 0047, on the client's OWN database, after a backup.
+
+alter table venues add column if not exists vat_rate_bp integer;
+alter table venues add column if not exists prices_include_vat boolean not null default true;
+alter table venues add column if not exists vat_number text;
+alter table venues add column if not exists receipt_header text;
+alter table venues add column if not exists receipt_footer text;
+-- Which till modules are on (lib/till/features.ts), e.g. {"discounts": false}. Null or a missing key = on.
+alter table venues add column if not exists till_features jsonb;
+do $$ begin
+  alter table venues add constraint venues_vat_rate_check check (vat_rate_bp is null or vat_rate_bp between 0 and 5000);
+exception when duplicate_object then null; end $$;
+do $$ begin
+  alter table venues add constraint venues_receipt_text_check check (
+    (vat_number is null or length(vat_number) between 1 and 30)
+    and (receipt_header is null or length(receipt_header) <= 300)
+    and (receipt_footer is null or length(receipt_footer) <= 300));
+exception when duplicate_object then null; end $$;
+
+create table if not exists shifts (
+  id               uuid primary key default gen_random_uuid(),
+  venue_id         uuid not null references venues(id) on delete cascade,
+  z_no             integer not null check (z_no > 0),
+  opened_at        timestamptz not null default now(),
+  opened_by        uuid references staff_users(id) on delete set null,
+  float_fils       integer not null default 0 check (float_fils between 0 and 10000000),
+  closed_at        timestamptz,
+  closed_by        uuid references staff_users(id) on delete set null,
+  counted_cash_fils integer check (counted_cash_fils is null or counted_cash_fils between 0 and 100000000),
+  note             text check (note is null or length(note) <= 300),
+  unique (venue_id, z_no)
+);
+create unique index if not exists shifts_one_open on shifts (venue_id) where closed_at is null;
+alter table shifts enable row level security;
+
+create table if not exists tab_adjustments (
+  id          uuid primary key default gen_random_uuid(),
+  venue_id    uuid not null references venues(id) on delete cascade,
+  tab_id      uuid not null references tabs(id) on delete cascade,
+  kind        text not null check (kind in ('discount', 'void')),
+  amount_fils integer check (amount_fils is null or amount_fils between 1 and 10000000),
+  percent_bp  integer check (percent_bp is null or percent_bp between 1 and 10000),
+  item_name   text check (item_name is null or length(item_name) between 1 and 120),
+  price_fils  integer check (price_fils is null or price_fils >= 0),
+  qty         integer check (qty is null or qty between 1 and 99),
+  reason      text not null check (length(reason) between 3 and 200),
+  staff_id    uuid references staff_users(id) on delete set null,
+  approved_by uuid references staff_users(id) on delete set null,
+  removed_at  timestamptz,
+  removed_by  uuid references staff_users(id) on delete set null,
+  created_at  timestamptz not null default now(),
+  -- A discount is an amount or a percent, never both. A void names the dish, its price and how many.
+  check ((kind = 'discount' and ((amount_fils is null) <> (percent_bp is null)) and item_name is null)
+      or (kind = 'void' and percent_bp is null and amount_fils is not null and item_name is not null and price_fils is not null and qty is not null))
+);
+create index if not exists tab_adjustments_tab_idx on tab_adjustments (tab_id);
+create index if not exists tab_adjustments_venue_idx on tab_adjustments (venue_id, created_at desc);
+alter table tab_adjustments enable row level security;
+
+create table if not exists till_payments (
+  id            uuid primary key default gen_random_uuid(),
+  venue_id      uuid not null references venues(id) on delete cascade,
+  tab_id        uuid not null references tabs(id) on delete cascade,
+  shift_id      uuid references shifts(id) on delete set null,
+  method        text not null check (method in ('cash', 'card', 'benefit', 'talabat', 'keeta')),
+  amount_fils   integer not null check (amount_fils between 1 and 10000000),
+  tendered_fils integer check (tendered_fils is null or tendered_fils between 1 and 10000000),
+  staff_id      uuid references staff_users(id) on delete set null,
+  created_at    timestamptz not null default now()
+);
+create index if not exists till_payments_tab_idx on till_payments (tab_id);
+create index if not exists till_payments_venue_idx on till_payments (venue_id, created_at desc);
+alter table till_payments enable row level security;
+
+create table if not exists cash_moves (
+  id          uuid primary key default gen_random_uuid(),
+  venue_id    uuid not null references venues(id) on delete cascade,
+  shift_id    uuid not null references shifts(id) on delete cascade,
+  kind        text not null check (kind in ('in', 'out')),
+  amount_fils integer not null check (amount_fils between 1 and 10000000),
+  reason      text not null check (length(reason) between 3 and 200),
+  staff_id    uuid references staff_users(id) on delete set null,
+  created_at  timestamptz not null default now()
+);
+create index if not exists cash_moves_shift_idx on cash_moves (shift_id);
+alter table cash_moves enable row level security;
+
+alter table tabs add column if not exists receipt_no integer;
+alter table tabs add column if not exists total_fils integer;
+alter table tabs add column if not exists discount_fils integer;
+alter table tabs add column if not exists vat_fils integer;
+alter table tabs add column if not exists shift_id uuid references shifts(id) on delete set null;
+create unique index if not exists tabs_receipt_no on tabs (venue_id, receipt_no) where receipt_no is not null;
+
+-- ===================================================================================================
+-- 0049_floor_zones.sql
+-- ===================================================================================================
+-- 0049: the floor plan, as the venue's old POS had it (Al Roshinah replacing INVO, 2026-12-13).
+--
+-- * venue_tables: the zone a table is in (Lounge, Outdoor, Room, VIP...), how many seats, its shape, and where it
+--   stands on the floor plan (a grid cell, column pos_x and row pos_y). All optional: without them the till shows the
+--   tables as before (inside first, then the "O-" outside tables).
+-- * tabs: the bill's name (the guest's name or a number staff call it by) and how many guests sit at it.
+-- Additive only. Safe to run twice. Run after 0048, on the client's OWN database, after a backup.
+
+alter table venue_tables add column if not exists zone text;
+alter table venue_tables add column if not exists seats smallint;
+alter table venue_tables add column if not exists shape text;
+alter table venue_tables add column if not exists pos_x smallint;
+alter table venue_tables add column if not exists pos_y smallint;
+do $$ begin
+  alter table venue_tables add constraint venue_tables_floor_check check (
+    (zone is null or length(zone) between 1 and 30)
+    and (seats is null or seats between 1 and 99)
+    and (shape is null or shape in ('square', 'round', 'long'))
+    and (pos_x is null or pos_x between 0 and 39)
+    and (pos_y is null or pos_y between 0 and 39));
+exception when duplicate_object then null; end $$;
+
+alter table tabs add column if not exists guest_name text;
+alter table tabs add column if not exists covers smallint;
+do $$ begin
+  alter table tabs add constraint tabs_name_covers_check check (
+    (guest_name is null or length(guest_name) between 1 and 40)
+    and (covers is null or covers between 1 and 99));
+exception when duplicate_object then null; end $$;
+
+-- ===================================================================================================
+-- 0050_till_reservations.sql
+-- ===================================================================================================
+-- 0050: reservations on the till (Al Roshinah replacing INVO, 2026-12-13).
+--
+-- The old POS had "Reserve" on a table and a reservations calendar. This builds on the booking requests of 0028
+-- instead of a second list, so a guest's request from the guest page and a phone booking staff take at the till are
+-- one diary:
+-- * bookings.source: 'guest' (asked on the guest page, as before) or 'staff' (taken at the till, confirmed at once).
+-- * bookings.table_id: the table held for it (optional). The till shows "Reserved 20:00" on that table.
+-- * bookings.seated_at and two new states: 'seated' (the guests arrived and sat) and 'no_show' (they never came).
+-- Additive only. Safe to run twice. Run after 0049, on the client's OWN database, after a backup.
+
+alter table bookings add column if not exists source text not null default 'guest';
+alter table bookings add column if not exists table_id uuid references venue_tables(id) on delete set null;
+alter table bookings add column if not exists seated_at timestamptz;
+do $$ begin
+  alter table bookings add constraint bookings_source_check check (source in ('guest', 'staff'));
+exception when duplicate_object then null; end $$;
+
+-- The states 0028 allowed, plus seated and no_show.
+alter table bookings drop constraint if exists bookings_status_check;
+alter table bookings add constraint bookings_status_check
+  check (status in ('pending', 'confirmed', 'declined', 'cancelled', 'seated', 'no_show'));
+
+create index if not exists bookings_table_idx on bookings (venue_id, table_id, at) where table_id is not null;
+
+-- ===================================================================================================
+-- 0051_stock_recipes.sql
+-- ===================================================================================================
+-- 0051: stock and recipes on the till (Al Roshinah replacing INVO, 2026-12-13).
+--
+-- * stock_items: what the venue keeps (eggs, milk, tea, coal...), its unit, how much is on hand, and the level at which
+--   the till warns "low". auto_sold_out: when it runs out, the dishes that use it are marked sold out on every menu.
+-- * recipe_lines: how much of each stock item one portion of a dish uses (Shakshooka = 3 eggs + 100 g tomato).
+-- * stock_moves: every change, for the owner to check: a sale (a served round), a delivery received, waste, a count.
+--   A served round is taken off stock once (the unique index), however many times serve is pressed.
+-- Additive only. Safe to run twice. Run after 0050, on the client's OWN database, after a backup.
+
+create table if not exists stock_items (
+  id            uuid primary key default gen_random_uuid(),
+  venue_id      uuid not null references venues(id) on delete cascade,
+  name          text not null check (length(name) between 1 and 60),
+  unit          text not null default 'pcs' check (unit in ('pcs', 'g', 'kg', 'ml', 'l', 'pack')),
+  on_hand       numeric(12, 3) not null default 0,
+  low_at        numeric(12, 3) check (low_at is null or low_at >= 0),
+  auto_sold_out boolean not null default true,
+  active        boolean not null default true,
+  created_at    timestamptz not null default now(),
+  unique (venue_id, name)
+);
+
+create table if not exists recipe_lines (
+  id       uuid primary key default gen_random_uuid(),
+  venue_id uuid not null references venues(id) on delete cascade,
+  item_id  uuid not null references menu_items(id) on delete cascade,
+  stock_id uuid not null references stock_items(id) on delete cascade,
+  qty      numeric(12, 3) not null check (qty > 0 and qty <= 100000),
+  unique (item_id, stock_id)
+);
+create index if not exists recipe_lines_venue_idx on recipe_lines (venue_id, item_id);
+
+create table if not exists stock_moves (
+  id         uuid primary key default gen_random_uuid(),
+  venue_id   uuid not null references venues(id) on delete cascade,
+  stock_id   uuid not null references stock_items(id) on delete cascade,
+  kind       text not null check (kind in ('sale', 'receive', 'waste', 'count')),
+  delta      numeric(12, 3) not null,
+  order_id   uuid references orders(id) on delete set null,
+  note       text check (note is null or length(note) <= 120),
+  staff_id   uuid references staff_users(id),
+  created_at timestamptz not null default now()
+);
+create unique index if not exists stock_moves_sale_once on stock_moves (order_id, stock_id) where kind = 'sale';
+create index if not exists stock_moves_venue_idx on stock_moves (venue_id, created_at);
+
+alter table stock_items enable row level security;
+alter table recipe_lines enable row level security;
+alter table stock_moves enable row level security;
+
+-- ===================================================================================================
+-- 0052_offline_orders.sql
+-- ===================================================================================================
+-- 0052: the offline till (Al Roshinah replacing INVO, 2026-12-13).
+--
+-- When the internet drops, the till keeps taking orders on the tablet and sends them when it is back. Each round carries
+-- the tablet's own reference for it (client_ref), so a round sent twice (a retry after a timeout, or the queue sent
+-- again) is placed once. Additive only. Safe to run twice. Run after 0051, on the client's OWN database, after a backup.
+
+alter table orders add column if not exists client_ref text;
+do $$ begin
+  alter table orders add constraint orders_client_ref_check check (client_ref is null or length(client_ref) between 8 and 64);
+exception when duplicate_object then null; end $$;
+create unique index if not exists orders_client_ref_once on orders (venue_id, client_ref) where client_ref is not null;
+
+-- ===================================================================================================
+-- 0053_tab_guests.sql
+-- ===================================================================================================
+-- 0053: more than one guest card on one bill ("It's on me", 2026-12-15).
+--
+-- A table's bill was linked to the first guest card seen on it (0013), so friends at the same table lost their visit or
+-- points when one of them paid for everyone. Each further guest card seen on the open bill (the guest scanned the table's
+-- QR on their own phone, or the cashier added them by mobile number) is now listed here. When the bill is paid, every
+-- card on it is counted: a visit each at a visit-card venue, an equal share of the bill's points at a points venue.
+-- tabs.card_id stays the first card, so everything that reads it keeps working.
+-- Additive only. Safe to run twice. Run after 0052, on the client's OWN database, after a backup.
+
+create table if not exists tab_guests (
+  venue_id uuid not null references venues(id) on delete cascade,
+  tab_id uuid not null references tabs(id) on delete cascade,
+  card_id uuid not null references cards(id) on delete cascade,
+  added_at timestamptz not null default now(),
+  primary key (tab_id, card_id)
+);
+create index if not exists tab_guests_venue_idx on tab_guests (venue_id, tab_id);
+
+alter table tab_guests enable row level security;
+
+-- ===================================================================================================
+-- 0054_till_trust.sql
+-- ===================================================================================================
+-- 0054: a till the owner can trust with the money (2026-12-15, from the 14 Dec audit).
+--
+-- * tabs.money_lock_at: a short lock on one bill while money is taken on it (Paid, part payment). A double tap, or two
+--   tablets at once, can no longer record the same cash twice or take more than the bill. A lock older than 30 seconds
+--   (a till that lost its connection mid-payment) is taken over.
+-- * tabs.vat_rate_bp, tabs.prices_include_vat: the VAT rule the bill was closed with, so a reprinted receipt always shows
+--   the VAT that was charged, even after the venue changes its VAT settings.
+-- Additive only. Safe to run twice. Run after 0053, on the client's OWN database, after a backup.
+
+alter table tabs add column if not exists money_lock_at timestamptz;
+alter table tabs add column if not exists vat_rate_bp integer check (vat_rate_bp is null or vat_rate_bp between 0 and 10000);
+alter table tabs add column if not exists prices_include_vat boolean;
+
+-- ===================================================================================================
+-- 0055_money_hardening.sql
+-- ===================================================================================================
+-- 0055: money hardening from the 14 Dec 2026 audit (Al Roshinah replacing INVO).
+--
+-- * A void names the exact dish line it takes off (tab_adjustments.order_item_id), not just "a dish with this name and
+--   price": two lines with the same name and price can no longer be mixed up, and a void whose round was cancelled
+--   stops counting (the app checks that).
+-- * Money rows are never deleted together with their bill or shift: a bill, shift or stock item that still has till
+--   payments, voids/discounts, cash moves or stock moves cannot be deleted (it used to take them with it, silently).
+--   NO ACTION, not RESTRICT, so deleting a whole venue (which removes both sides in one statement) still works.
+-- * stock_move(): one Postgres function changes on_hand and writes the move in the same transaction, with the stock row
+--   locked, so two tills at once can never leave the log and the shelf count apart. A served round is still taken off once.
+-- * Every table that has row level security switched on but no policy gets one explicit "no client access" policy for
+--   anon and authenticated. Nothing changes for the app (it uses the service role, which bypasses RLS); the intent is now
+--   written down and Supabase's linter stops flagging 39 tables.
+-- Additive only. Safe to run twice. Run after 0054, on the client's OWN database, after a backup.
+
+-- 1. Voids name their dish line ----------------------------------------------------------------------------------------
+alter table tab_adjustments add column if not exists order_item_id uuid references order_items(id) on delete set null;
+create index if not exists tab_adjustments_item_idx on tab_adjustments (order_item_id) where order_item_id is not null;
+
+-- 2. No silent cascade on money ---------------------------------------------------------------------------------------
+do $$
+declare r record;
+begin
+  for r in
+    select c.conname, c.conrelid::regclass as tbl, a.attname as col, c.confrelid::regclass as ref
+    from pg_constraint c
+    join pg_attribute a on a.attrelid = c.conrelid and a.attnum = c.conkey[1]
+    where c.contype = 'f' and c.confdeltype = 'c' and array_length(c.conkey, 1) = 1
+      and (
+        (c.conrelid = to_regclass('public.tab_adjustments') and a.attname = 'tab_id') or
+        (c.conrelid = to_regclass('public.till_payments')   and a.attname = 'tab_id') or
+        (c.conrelid = to_regclass('public.cash_moves')      and a.attname = 'shift_id') or
+        (c.conrelid = to_regclass('public.stock_moves')     and a.attname = 'stock_id')
+      )
+  loop
+    execute format('alter table %s drop constraint %I', r.tbl, r.conname);
+    execute format('alter table %s add constraint %I foreign key (%I) references %s(id)', r.tbl, r.conname, r.col, r.ref);
+  end loop;
+end $$;
+
+-- 3. Stock moves and on_hand in one step ------------------------------------------------------------------------------
+-- Answers the new amount on hand, or null when the item is not this venue's. kind: receive / waste (p_qty > 0),
+-- count (p_qty = what was counted), sale (p_qty > 0, needs p_order; a second call for the same round changes nothing).
+create or replace function stock_move(p_venue uuid, p_stock uuid, p_kind text, p_qty numeric, p_order uuid, p_note text, p_staff uuid)
+returns numeric
+language plpgsql security definer set search_path = public as $$
+declare
+  cur numeric;
+  d   numeric;
+  n   int;
+begin
+  if p_qty is null or p_qty < 0 or p_qty > 1000000 then raise exception 'stock quantity out of range'; end if;
+  select on_hand into cur from stock_items where id = p_stock and venue_id = p_venue for update;
+  if not found then return null; end if;
+  d := case p_kind
+         when 'receive' then round(p_qty, 3)
+         when 'waste'   then -round(p_qty, 3)
+         when 'count'   then round(p_qty - cur, 3)
+         when 'sale'    then -round(p_qty, 3)
+       end;
+  if d is null then raise exception 'unknown stock move kind'; end if;
+  if p_kind = 'sale' then
+    if p_order is null then raise exception 'a sale needs its round'; end if;
+    insert into stock_moves (venue_id, stock_id, kind, delta, order_id, staff_id)
+    values (p_venue, p_stock, 'sale', d, p_order, p_staff)
+    on conflict (order_id, stock_id) where kind = 'sale' do nothing;
+    get diagnostics n = row_count;
+    if n = 0 then return cur; end if; -- this round was already taken off this item
+  else
+    insert into stock_moves (venue_id, stock_id, kind, delta, note, staff_id)
+    values (p_venue, p_stock, p_kind, d, nullif(left(coalesce(p_note, ''), 120), ''), p_staff);
+  end if;
+  update stock_items set on_hand = round(cur + d, 3) where id = p_stock and venue_id = p_venue;
+  return round(cur + d, 3);
+end $$;
+
+revoke all on function stock_move(uuid, uuid, text, numeric, uuid, text, uuid) from public, anon, authenticated;
+grant execute on function stock_move(uuid, uuid, text, numeric, uuid, text, uuid) to service_role;
+
+-- 4. RLS: say "no client access" out loud ------------------------------------------------------------------------------
+do $$
+declare t record;
+begin
+  for t in
+    select c.relname
+    from pg_class c join pg_namespace n on n.oid = c.relnamespace
+    where n.nspname = 'public' and c.relkind = 'r' and c.relrowsecurity
+      and not exists (select 1 from pg_policy p where p.polrelid = c.oid)
+  loop
+    execute format('create policy no_client_access on public.%I as restrictive for all to anon, authenticated using (false) with check (false)', t.relname);
+  end loop;
+end $$;
+
+-- ===================================================================================================
+-- 0056_venue_hub.sql
+-- ===================================================================================================
+-- 0056: the venue hub (Al Roshinah, 2026-12-18: "can we genuinely make our POS offline as most businesses do?").
+--
+-- A small program on the venue's own PC (hub/ in this repository). The tills and waiter handhelds on the venue's Wi-Fi
+-- talk to it; it talks to the cloud. When the internet is down it takes rounds, served taps and paid bills itself,
+-- prints them on the kitchen, bar and receipt printers, and sends everything up when the internet is back.
+-- * venue_hubs: one row per hub. The hub signs in with a long random key; only its SHA-256 is kept here. The owner can
+--   switch a hub off (revoked_at).
+-- * hub_applied: every step the hub sent, by the hub's own reference, so a step sent twice is applied once, and what
+--   became of it (applied, or refused and why) for the owner to check.
+-- Additive only. Safe to run twice. Run after 0055, on the client's OWN database, after a backup.
+
+create table if not exists venue_hubs (
+  id           uuid primary key default gen_random_uuid(),
+  venue_id     uuid not null references venues(id) on delete cascade,
+  name         text not null check (length(trim(name)) between 1 and 40),
+  token_hash   text not null unique check (length(token_hash) = 64),
+  created_by   uuid references staff_users(id) on delete set null,
+  created_at   timestamptz not null default now(),
+  last_seen_at timestamptz,
+  revoked_at   timestamptz
+);
+create index if not exists venue_hubs_venue_idx on venue_hubs (venue_id);
+
+create table if not exists hub_applied (
+  venue_id   uuid not null references venues(id) on delete cascade,
+  ref        text not null check (length(ref) between 8 and 64),
+  hub_id     uuid references venue_hubs(id) on delete set null,
+  kind       text not null check (kind in ('round', 'serve', 'close')),
+  result     text not null check (length(result) between 1 and 200),
+  happened_at timestamptz not null,
+  applied_at timestamptz not null default now(),
+  primary key (venue_id, ref)
+);
+create index if not exists hub_applied_venue_idx on hub_applied (venue_id, applied_at desc);
+
+alter table venue_hubs enable row level security;
+alter table hub_applied enable row level security;
+do $$
+declare t text;
+begin
+  foreach t in array array['venue_hubs', 'hub_applied'] loop
+    if not exists (select 1 from pg_policy where polrelid = ('public.' || t)::regclass) then
+      execute format('create policy no_client_access on public.%I as restrictive for all to anon, authenticated using (false) with check (false)', t);
+    end if;
+  end loop;
+end $$;
+
+-- ===================================================================================================
+-- 0057_benefit_qr.sql
+-- ===================================================================================================
+-- 0057: the venue's own BenefitPay QR on the till and the printed bill (Saad, 2026-12-18: "can we make a BenefitPay
+-- button or do we need an API key from Benefit?"). No API and no key: the venue uploads the merchant QR it already has
+-- (the sticker by the counter, or the image in its BenefitPay merchant app). The guest scans it with their bank app, the
+-- cashier checks the money arrived in the merchant app and closes the bill as BenefitPay, which the shift's X and Z
+-- reports count. An automatic BenefitPay or Tap link that confirms the payment by itself comes later (merchant terms).
+-- Additive only. Safe to run twice. Run after 0056, on the client's OWN database, after a backup.
+
+alter table venues add column if not exists benefit_qr_url text;
+do $$
+begin
+  alter table venues add constraint venues_benefit_qr_check check (benefit_qr_url is null or length(benefit_qr_url) <= 900000);
+exception when duplicate_object then null;
+end $$;
+
+-- ===================================================================================================
+-- 0058_bag_card.sql
+-- ===================================================================================================
+-- 0058: the delivery-bag card (Saad, 18 Dec 2026). A small card in every Talabat or Keeta bag with a QR to the venue's
+-- own join page, so delivery guests become the venue's own guests. Counts: scans per day, guests who joined from a bag,
+-- and how many of them came back (their card's visits). Additive only.
+
+-- Scans per venue per day: one row a day at most, however many scans (no guest data, nothing per phone).
+create table if not exists bag_scans (
+  venue_id uuid not null references venues(id) on delete cascade,
+  day      date not null,
+  scans    integer not null default 0 check (scans >= 0),
+  primary key (venue_id, day)
+);
+
+-- Where a card came from. Only 'bag' for now; null = everything else (the till, a table, the counter QR).
+alter table cards add column if not exists came_from text check (came_from is null or came_from in ('bag'));
+create index if not exists cards_came_from_idx on cards (venue_id, came_from) where came_from is not null;
+
+-- The owner's own line printed on the card (an offer in their words, or empty). Never made up by the app.
+alter table venues add column if not exists bag_offer text check (bag_offer is null or length(bag_offer) <= 120);
+
+-- One scan, in one step (no read-then-write race). Server only.
+create or replace function bag_scan(p_venue uuid) returns void
+language sql security definer set search_path = public as $$
+  insert into bag_scans (venue_id, day, scans) values (p_venue, (now() at time zone 'Asia/Bahrain')::date, 1)
+  on conflict (venue_id, day) do update set scans = bag_scans.scans + 1;
+$$;
+revoke all on function bag_scan(uuid) from public, anon, authenticated;
+grant execute on function bag_scan(uuid) to service_role;
+
+alter table bag_scans enable row level security;
+do $$
+begin
+  if not exists (select 1 from pg_policy where polrelid = 'public.bag_scans'::regclass) then
+    create policy no_client_access on public.bag_scans as restrictive for all to anon, authenticated using (false) with check (false);
+  end if;
+end $$;
+
+-- ===================================================================================================
+-- 0060_game_events.sql
+-- ===================================================================================================
+-- 0060: how often guests use the table games (/games, opened from the guest page), so the owner can decide whether to keep them.
+--   * One row per game played or abandoned (kind 'play'), plus one per time the games menu is opened (kind 'open').
+--   * Nothing about the guest: no name, phone, card or address. The table is kept only to say which table played.
+--   * Written by the server only (/api/games/log, rate limited); read by the owner dashboard (Games screen).
+-- Independent of the till migrations: safe to apply on its own, in any order. Apply BEFORE the code goes live.
+
+create table if not exists game_events (
+  id uuid primary key default gen_random_uuid(),
+  venue_id uuid not null references venues(id) on delete cascade,
+  table_id uuid references venue_tables(id) on delete set null,
+  kind text not null check (kind in ('open', 'play')),
+  game text not null check (game in ('lobby', 'xo', 'dom', 'bal', 'bj')),
+  seconds integer not null default 0 check (seconds between 0 and 7200),
+  outcome text not null check (outcome in ('open', 'finished', 'left')),
+  lang text not null default 'en' check (lang in ('en', 'ar')),
+  created_at timestamptz not null default now()
+);
+
+create index if not exists game_events_venue_created on game_events (venue_id, created_at desc);
+
+alter table game_events enable row level security;
+
+-- Same rule as every other table (0055): the server writes it, browsers get nothing.
+drop policy if exists no_client_access on public.game_events;
+create policy no_client_access on public.game_events as restrictive for all to anon, authenticated using (false) with check (false);
 
 -- ===================================================================================================
 -- roshinah.sql

@@ -1,0 +1,12 @@
+/* The kitchen ticket: big and plain so it reads from across the pass. On top of the receipt's 80 mm page. */
+.kt .kt-table { margin: 0; font-size: 34px; font-weight: 800; text-align: center; line-height: 1.1; }
+.kt .kt-meta { margin: 2px 0 6px; text-align: center; font-size: 13px; }
+.kt .kt-end { margin-top: 6px; border-top: 1px dashed #000; padding-top: 4px; }
+.kt-lines { list-style: none; margin: 0; padding: 6px 0 0; border-top: 1px dashed #000; display: grid; gap: 6px; }
+.kt-lines li { display: grid; grid-template-columns: 2.6em 1fr; gap: 4px; font-size: 17px; font-weight: 700; line-height: 1.2; }
+.kt-ar { display: block; font-weight: 600; font-size: 16px; text-align: start; }
+.kt-note { display: block; font-weight: 700; font-size: 15px; font-style: italic; }
+.kt-none { text-align: center; }
+
+/* Marks the slip as Orbyn's so the chefs can match it with INVO's and not cook an order twice. */
+.kt .kt-brand { margin: 0 0 4px; background: #000; color: #fff; text-align: center; font-size: 18px; font-weight: 800; letter-spacing: 3px; padding: 3px 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }

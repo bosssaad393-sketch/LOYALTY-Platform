@@ -5,6 +5,7 @@ import { staffDoorOpen } from "@/lib/staffDoor";
 import { connection } from "next/server";
 import { brandName } from "@/lib/brand";
 import { currentStaff } from "@/lib/staffAuth";
+import { sampleKind } from "@/lib/practice";
 import { boardIsUnlocked } from "@/lib/boardLock";
 import Till from "./Till";
 
@@ -23,5 +24,5 @@ export default async function TillPage() {
   if (!staff) { if (await staffDoorOpen()) redirect("/staff"); notFound(); }
   const lang = await staffLang();
   // The tables need a PIN of their own on top of the sign-in (lib/boardLock.ts): no unlock = the PIN screen, no data.
-  return <Till venue={staff.venueName} lang={lang} role={staff.role} locked={!(await boardIsUnlocked(staff))} />;
+  return <Till sample={sampleKind()} venue={staff.venueName} lang={lang} role={staff.role} locked={!(await boardIsUnlocked(staff))} />;
 }

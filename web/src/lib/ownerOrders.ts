@@ -41,7 +41,7 @@ export type LiveTable = {
   longestWait: number;
 };
 
-export type PayMethod = "cash" | "card" | "benefit" | "tap" | "mixed" | "unknown";
+export type PayMethod = "cash" | "card" | "benefit" | "tap" | "mixed" | "talabat" | "keeta" | "unknown";
 export type OrdersSummary = {
   /** Rounds sent in the period and not cancelled. */
   orders: number;
@@ -127,7 +127,7 @@ export function liveTables(openTabs: TabRow[], orders: OrderRow[], items: ItemRo
   return out.sort((a, b) => b.waiting.length - a.waiting.length || b.longestWait - a.longestWait || a.table.localeCompare(b.table, "en", { numeric: true }));
 }
 
-const METHODS: PayMethod[] = ["cash", "card", "benefit", "tap", "mixed"];
+const METHODS: PayMethod[] = ["cash", "card", "benefit", "tap", "mixed", "talabat", "keeta"];
 const methodOf = (m: string | null | undefined): PayMethod => (METHODS as string[]).includes(m ?? "") ? (m as PayMethod) : "unknown";
 
 /**

@@ -30,7 +30,7 @@ beforeAll(async () => {
 describe("the setup file", () => {
   it("is built from every migration and both seeds, in order", () => {
     const names = readdirSync(join(root, "migrations")).filter((f) => f.endsWith(".sql")).sort();
-    expect(names).toHaveLength(45);
+    expect(names).toHaveLength(59);
     let at = 0;
     for (const n of [...names, "roshinah.sql", "roshinah-menu.sql"]) {
       const found = setup.indexOf(`-- ${n}\n`, at);
@@ -59,8 +59,11 @@ describe("the setup file", () => {
   it("locks every table: nothing in it can be read with the public key", async () => {
     const open = await rows<{ relname: string }>("select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity order by 1");
     expect(open.map((t) => t.relname)).toEqual([]);
-    const policies = await rows<{ tablename: string; roles: string }>("select tablename, roles::text from pg_policies where schemaname = 'public'");
-    expect(policies.filter((p) => /anon|public|authenticated/.test(p.roles))).toEqual([]);
+    // The only policies naming the public roles are 0055's "no client access" ones: restrictive, and always false.
+    const policies = await rows<{ tablename: string; roles: string; permissive: string; qual: string | null; with_check: string | null }>("select tablename, roles::text, permissive, qual, with_check from pg_policies where schemaname = 'public'");
+    const forClients = policies.filter((p) => /anon|public|authenticated/.test(p.roles));
+    expect(forClients.length).toBeGreaterThan(10);
+    expect(forClients.filter((p) => p.permissive !== "RESTRICTIVE" || p.qual !== "false" || p.with_check !== "false")).toEqual([]);
   });
 });
 
