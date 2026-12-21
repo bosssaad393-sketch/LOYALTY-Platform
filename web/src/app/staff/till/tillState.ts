@@ -7,7 +7,7 @@ import type { Choice } from "@/lib/table/rules";
  * Pure functions only (no fetch, no React), so tests/tillScreen.test.ts can check them.
  */
 
-export type BoardLine = { name: string; nameAr?: string | null; qty: number; note: string | null; pos?: string; posGroup?: string | null };
+export type BoardLine = { id?: string; name: string; nameAr?: string | null; qty: number; note: string | null; pos?: string; posGroup?: string | null };
 export type BoardOrder = { id: string; table: string; status: "new" | "accepted" | "ready"; source: string; at: string; acceptedAt: string | null; readyMinutes: number | null; lines: BoardLine[] };
 export type BoardCall = { id: string; table: string; kind: string; at: string; reward?: string; guest?: string | null };
 export type BoardTab = { id: string; table: string; openedAt: string; name?: string | null; covers?: number | null; totalFils: number; paidFils: number; balanceFils: number; paying: boolean; pointsTo: string | null; /** Every guest card on the bill (0053): first name, visits, usual dish, labels. */ guests?: { name: string; visits: number; favourite: string | null; tags: string[] }[]; canClose: boolean; lines?: { name: string; nameAr?: string | null; qty: number; priceFils: number }[];

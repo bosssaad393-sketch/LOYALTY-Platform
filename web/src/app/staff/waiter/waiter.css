@@ -103,3 +103,5 @@
 /* Often ordered with this (upsell switch): just above the Send bar. */
 .wt-upsell { position: fixed; inset-inline: 0; inset-block-end: calc(64px + env(safe-area-inset-bottom)); z-index: 5; display: flex; gap: 6px; overflow-x: auto; padding: 8px 10px; background: var(--bg); border-block-start: 1px dashed var(--line); }
 .wt-upsell button { flex: none; min-height: 40px; padding: 6px 14px; border: 1px solid var(--gold); border-radius: 999px; background: transparent; color: var(--text); font: inherit; }
+
+.wt-print { width: 100%; min-height: 52px; margin-top: 12px; border: 0; border-radius: var(--r-sm); background: var(--text); color: var(--bg); font-size: 17px; font-weight: 700; cursor: pointer; }

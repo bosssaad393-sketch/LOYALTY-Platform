@@ -109,6 +109,10 @@
 @media (min-width: 1200px) {
   .tl-body { grid-template-columns: minmax(0, 1fr) 400px; }
   .tl-tiles { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); }
+  .tl-id { flex: none; }
+  .tl-venue { font-size: 17px; overflow: visible; }
+  .tl-wait { display: none; }
+  .tl-ordernew { padding-inline: 20px; }
 }
 
 /* Portrait and phone: the table is a sheet from the bottom. */
@@ -311,3 +315,22 @@
 .tl-upsell small { width: 100%; color: var(--dim); }
 .tl-upsell .tl-chip { min-height: 40px; padding: 6px 12px; border: 1px solid var(--gold); border-radius: 999px; background: transparent; color: var(--text); font: inherit; }
 .tl-wait { cursor: default; }
+
+/* Tablet header (Galaxy Tab A9, landscape): one row, the everyday buttons big, the rest under More. */
+.tl-more { position: relative; }
+.tl-more summary { list-style: none; }
+.tl-more summary::-webkit-details-marker { display: none; }
+.tl-morelist { position: absolute; inset-inline-end: 0; inset-block-start: calc(100% + 6px); z-index: 20; display: grid; gap: 8px; min-width: 220px; padding: 10px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); box-shadow: 0 12px 32px rgb(0 0 0 / 0.4); }
+.tl-ordernew { min-height: 56px; padding-inline: 26px; font-size: 18px; }
+.tl-scanbtn, .rv-open { min-height: 56px; }
+@media (max-width: 960px) and (orientation: landscape) {
+  .tl-top { flex-wrap: nowrap; padding-block: 8px; }
+  .tl-tools { flex-wrap: nowrap; }
+  .tl-btn { padding-inline: 14px; }
+  .tl-tiles { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); }
+}
+
+.tl-change .tl-lines li { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.tl-stepper { display: inline-flex; align-items: center; gap: 8px; }
+.tl-stepper b { min-width: 1.6em; text-align: center; font-size: 20px; }
+.tl-gone span:first-child { text-decoration: line-through; opacity: 0.55; }

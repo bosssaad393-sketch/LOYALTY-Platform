@@ -21,7 +21,7 @@ export default async function TillPage() {
   await connection();
   const staff = await currentStaff("staff");
   // Not signed in: a browser that was let in goes to sign in, any other sees "not found" (lib/staffDoor.ts).
-  if (!staff) { if (await staffDoorOpen()) redirect("/staff"); notFound(); }
+  if (!staff) { if (await staffDoorOpen()) redirect("/staff?go=till"); notFound(); }
   const lang = await staffLang();
   // The tables need a PIN of their own on top of the sign-in (lib/boardLock.ts): no unlock = the PIN screen, no data.
   return <Till sample={sampleKind()} venue={staff.venueName} lang={lang} role={staff.role} locked={!(await boardIsUnlocked(staff))} />;

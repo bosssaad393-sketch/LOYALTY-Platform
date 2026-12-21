@@ -81,7 +81,7 @@ export async function readMenu(venueId: string, opts: { all?: boolean; meal?: "b
 
 type TabRow = { id: string; table_id: string; opened_at: string; card_id?: string | null };
 type OrderRow = { id: string; tab_id: string; table_id: string; status: OrderStatus; source: string; ready_minutes: number | null; created_at: string; accepted_at: string | null; ready_at: string | null };
-type LineRow = { order_id: string; item_id?: string | null; name_en: string; name_ar: string | null; price_fils: number; qty: number; note: string | null };
+type LineRow = { id?: string; order_id: string; item_id?: string | null; name_en: string; name_ar: string | null; price_fils: number; qty: number; note: string | null };
 
 const ORDER_COLUMNS = "id, tab_id, table_id, status, source, ready_minutes, created_at, accepted_at, ready_at";
 
@@ -101,7 +101,7 @@ async function ensureTab(tableId: string, venueId: string): Promise<TabRow> {
 
 async function linesFor(orderIds: string[], venueId: string): Promise<LineRow[]> {
   if (!orderIds.length) return [];
-  return must(await db().from("order_items").select("order_id, item_id, name_en, name_ar, price_fils, qty, note").eq("venue_id", venueId).in("order_id", orderIds)) as LineRow[];
+  return must(await db().from("order_items").select("id, order_id, item_id, name_en, name_ar, price_fils, qty, note").eq("venue_id", venueId).in("order_id", orderIds)) as LineRow[];
 }
 
 /** A tab's lines added up per dish and price, in the order they were first ordered. */
@@ -340,7 +340,7 @@ export async function readBoard(venueId: string) {
         at: o.created_at,
         acceptedAt: o.accepted_at,
         readyMinutes: o.ready_minutes,
-        lines: lines.filter((l) => l.order_id === o.id).map((l) => ({ name: l.name_en, nameAr: l.name_ar, qty: l.qty, note: l.note, cat: (l.item_id && catOf.get(l.item_id)) || null, ...tillName(l.item_id) })),
+        lines: lines.filter((l) => l.order_id === o.id).map((l) => ({ id: l.id ?? "", name: l.name_en, nameAr: l.name_ar, qty: l.qty, note: l.note, cat: (l.item_id && catOf.get(l.item_id)) || null, ...tillName(l.item_id) })),
       })),
     guestCancelled: orders
       .filter((o) => o.status === "cancelled" && takenAt.has(o.id))

@@ -18,8 +18,7 @@ export const instant = false;
 export default async function StockPage() {
   await connection();
   const staff = await currentStaff("staff");
-  if (!staff) { if (await staffDoorOpen()) redirect("/staff"); notFound(); }
-  // Same PIN lock as the till: no unlock = back to the till, which shows the PIN screen.
-  if (!(await boardIsUnlocked(staff))) redirect("/staff/till");
-  return <Stock lang={await staffLang()} venue={staff.venueName} isManager={staff.role === "manager" || staff.role === "owner"} />;
+  if (!staff) { if (await staffDoorOpen()) redirect("/staff?go=stock"); notFound(); }
+  // Same PIN lock as the till: no unlock = the PIN screen, here, not the till.
+  return <Stock locked={!(await boardIsUnlocked(staff))} lang={await staffLang()} venue={staff.venueName} isManager={staff.role === "manager" || staff.role === "owner"} />;
 }

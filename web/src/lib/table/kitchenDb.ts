@@ -2,6 +2,7 @@ import "server-only";
 import { must } from "../must";
 import { db } from "../supabase";
 import { actOnOrder } from "./db";
+import { recentNotices } from "./notice";
 import { KITCHEN_RECALL_MIN, roundNumbers, type KitchenOrder } from "./kitchen";
 
 // The kitchen screen's reads and writes (lib/table/kitchen.ts says what it is for). Every query is filtered by the
@@ -56,7 +57,7 @@ export async function readKitchen(venueId: string, nowMs = Date.now()) {
       done: marks ? Boolean(l.done_at) : o.status === "ready",
     })),
   }));
-  return { now: new Date(nowMs).toISOString(), marks, orders, sections: categories.map((c) => ({ id: c.id, name: c.name_en, nameAr: c.name_ar })) };
+  return { now: new Date(nowMs).toISOString(), marks, orders, notices: await recentNotices(venueId), sections: categories.map((c) => ({ id: c.id, name: c.name_en, nameAr: c.name_ar })) };
 }
 
 export type KitchenResult = "ok" | "not_found" | "not_allowed" | "changed";

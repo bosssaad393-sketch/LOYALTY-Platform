@@ -3,13 +3,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import PracticeBar from "../PracticeBar";
 import "./kitchen.css";
+import "../console.css";
 import { LangToggle, UiLangProvider, useT, type T, type UiLang } from "@/lib/uiLang";
 import { cleanStation, clockText, freshRounds, kitchenView, minutesSince, waitTone, type KitchenOrder, type KitchenTicket } from "@/lib/table/kitchen";
 import TablesLock, { lockTables } from "../TablesLock";
 import { chime } from "../chime";
 
 type Section = { id: string; name: string; nameAr?: string | null };
-type KitchenData = { now: string; marks: boolean; orders: KitchenOrder[]; sections: Section[] };
+type Notice = { id: string; at: string; kind: "changed" | "moved"; table?: string; from?: string; to?: string; removed?: { name: string; qty: number }[]; changed?: { name: string; from: number; to: number }[] };
+type KitchenData = { now: string; marks: boolean; orders: KitchenOrder[]; sections: Section[]; notices?: Notice[] };
 
 const POLL_MS = 4000;
 const STATION_KEY = "orbyn-kitchen-station";
@@ -35,6 +37,16 @@ function printTicket(orderId: string, sections: string[]) {
   setTimeout(() => f.remove(), 60_000);
 }
 
+/** A CHANGED or TABLE MOVED slip, the same way as a round's ticket. */
+function printNotice(id: string) {
+  const f = document.createElement("iframe");
+  f.setAttribute("aria-hidden", "true");
+  f.style.cssText = "position:fixed;width:0;height:0;border:0;inset-inline-start:-9999px";
+  f.src = `/staff/notice/${id}?print=1`;
+  document.body.appendChild(f);
+  setTimeout(() => f.remove(), 60_000);
+}
+
 function KitchenScreen({ venue, startLocked }: { venue: string; startLocked: boolean }) {
   const t = useT();
   const [locked, setLockedState] = useState(startLocked);
@@ -51,9 +63,10 @@ function KitchenScreen({ venue, startLocked }: { venue: string; startLocked: boo
   });
   const [picking, setPicking] = useState(false);
   // Kitchen printer (2026-12-13): print each new round for this station on the printer this tablet prints to.
+  // On by default (Saad, 2026-12-21: "keep this automatically open"): only a screen someone switched off stays off.
   const [autoPrint, setAutoPrint] = useState<boolean>(() => {
-    if (typeof window === "undefined") return false;
-    try { return localStorage.getItem(PRINT_KEY) === "1"; } catch { return false; }
+    if (typeof window === "undefined") return true;
+    try { return localStorage.getItem(PRINT_KEY) !== "0"; } catch { return true; }
   });
   const [sound, setSound] = useState(false);
   const audio = useRef<AudioContext | null>(null);
@@ -106,6 +119,21 @@ function KitchenScreen({ venue, startLocked }: { venue: string; startLocked: boo
     if (autoPrint) for (const id of fresh) printTicket(id, station);
   }, [data, view.active, autoPrint, station]);
 
+  // A changed order or a moved table: a banner on the screen and, with auto-print on, a slip. Each is shown once per device.
+  const noticesSeen = useRef<Set<string> | null>(null);
+  const [alerts, setAlerts] = useState<Notice[]>([]);
+  useEffect(() => {
+    if (!data?.notices) return;
+    if (!noticesSeen.current) { noticesSeen.current = new Set(data.notices.map((n) => n.id)); return; }
+    const fresh = data.notices.filter((n) => !noticesSeen.current!.has(n.id));
+    if (!fresh.length) return;
+    for (const n of fresh) noticesSeen.current.add(n.id);
+    setAlerts((a) => [...a, ...fresh]);
+    if (audio.current) chime(audio.current, [880, 660, 880]);
+    navigator.vibrate?.([300, 100, 300]);
+    if (autoPrint) for (const n of fresh) printNotice(n.id);
+  }, [data, autoPrint]);
+
   // The first touch lets the browser play sound; the screen is also asked to stay awake while it is open.
   useEffect(() => {
     let lock: { release: () => Promise<void> } | null = null;
@@ -119,6 +147,9 @@ function KitchenScreen({ venue, startLocked }: { venue: string; startLocked: boo
       const wl = (navigator as unknown as { wakeLock?: { request: (k: "screen") => Promise<{ release: () => Promise<void> }> } }).wakeLock;
       if (wl && !lock) void wl.request("screen").then((l) => { lock = l; }).catch(() => {});
     };
+    // Sound on from the start where the browser allows it (a kiosk Chrome with the autoplay flag, or the site's sound
+    // set to Allow); otherwise the first touch switches it on.
+    wake();
     window.addEventListener("click", wake);
     window.addEventListener("keydown", wake);
     return () => { window.removeEventListener("click", wake); window.removeEventListener("keydown", wake); void lock?.release().catch(() => {}); };
@@ -163,12 +194,23 @@ function KitchenScreen({ venue, startLocked }: { venue: string; startLocked: boo
             {autoPrint ? t("Printing new rounds") : t("Print new rounds")}
           </button>
           <span className={`kd-btn kd-sound${sound ? " on" : ""}`} role="status">{sound ? t("Sound on") : t("Touch once for sound")}</span>
-          <a className="kd-btn" href="/staff/board">{t("Table board")}</a>
           <LangToggle className="kd-btn" staff />
           <button type="button" className="kd-btn" onClick={() => { if (document.fullscreenElement) void document.exitFullscreen(); else void document.documentElement.requestFullscreen?.().catch(() => {}); }}>{t("Full screen")}</button>
           <button type="button" className="kd-btn" aria-label={t("Lock the tables on this screen")} onClick={() => { setLocked(true); setData(null); void lockTables(); }}>{t("Lock")}</button>
         </div>
       </header>
+      {alerts.length > 0 && (
+        <div className="kd-alerts" role="alert">
+          {alerts.map((n) => (
+            <div key={n.id} className="kd-alert">
+              <b>{n.kind === "moved" ? t("TABLE MOVED: {a} to {b}", { a: n.from ?? "", b: n.to ?? "" }) : t("ORDER CHANGED: table {a}", { a: n.table ?? "" })}</b>
+              {n.kind === "changed" && <span>{[...(n.removed ?? []).map((l) => `${t("cancel")} ${l.qty}× ${l.name}`), ...(n.changed ?? []).map((l) => `${l.name} ${l.from}→${l.to}`)].join(" · ")}</span>}
+              <button type="button" className="kd-btn" onClick={() => printNotice(n.id)}>{t("Print")}</button>
+              <button type="button" className="kd-btn" onClick={() => setAlerts((a) => a.filter((x) => x.id !== n.id))}>{t("Got it")}</button>
+            </div>
+          ))}
+        </div>
+      )}
 
       {picking && (
         <div className="kd-pick" role="group" aria-label={t("Which sections does this screen make?")}>

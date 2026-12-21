@@ -1,5 +1,5 @@
 import { Fragment, type ReactNode } from "react";
-import { bhd } from "@/lib/till/money";
+import { bhd, vatInside } from "@/lib/till/money";
 import type { receiptData } from "@/lib/till/store";
 import "./receipt.css";
 
@@ -24,11 +24,11 @@ export default function ReceiptView({ r, qr, children }: { r: Receipt; qr?: stri
         {r.header && <p className="rc-pre">{r.header}</p>}
         {r.vatNumber && <p>VAT No. / الرقم الضريبي: <span dir="ltr">{r.vatNumber}</span></p>}
         <h2>
-          {!r.closed ? "BILL - NOT A RECEIPT / فاتورة مبدئية" : taxInvoice ? "SIMPLIFIED TAX INVOICE / فاتورة ضريبية مبسطة" : "RECEIPT / إيصال"}
+          {!r.closed ? "BILL - NOT A RECEIPT / فاتورة مبدئية" : taxInvoice ? "Tax Invoice / فاتورة ضريبية" : "RECEIPT / إيصال"}
         </h2>
       </header>
       <dl className="rc-meta">
-        {r.receiptNo != null && <><dt>No. / رقم</dt><dd>{r.receiptNo}</dd></>}
+        {r.receiptNo != null && <><dt>Check No. / رقم الفاتورة</dt><dd>{r.receiptNo}</dd></>}
         <dt>Table / الطاولة</dt><dd>{r.table}</dd>
         <dt>Date / التاريخ</dt><dd dir="ltr">{when(r.closedAt ?? new Date().toISOString())}</dd>
       </dl>
@@ -38,7 +38,7 @@ export default function ReceiptView({ r, qr, children }: { r: Receipt; qr?: stri
             <tr key={`${l.name}|${l.priceFils}`}>
               <td className="q">{l.qty}×</td>
               <td>{l.name}{l.nameAr && <span className="ar">{l.nameAr}</span>}</td>
-              <td className="m">{bhd(l.priceFils * l.qty)}</td>
+              <td className="m">{bhd(l.priceFils * l.qty)}{b.rateBp != null && b.inclusive && <span className="lv">VAT {pct} {bhd(vatInside(l.priceFils * l.qty, b.rateBp))}</span>}</td>
             </tr>
           ))}
           {r.adjustments.map((a, i) => (
@@ -58,6 +58,17 @@ export default function ReceiptView({ r, qr, children }: { r: Receipt; qr?: stri
         {b.rateBp != null && <><dt>VAT {pct} / ض.ق.م</dt><dd>{bhd(b.vatFils)}</dd></>}
         <dt className="tot">TOTAL BHD / الإجمالي</dt><dd className="tot">{bhd(b.totalFils)}</dd>
       </dl>
+      {b.rateBp != null && (
+        <table className="rc-vat">
+          <caption>VAT {pct} Summary / ملخص الضريبة</caption>
+          <thead><tr><th>VAT%</th><th>Net</th><th>VAT</th><th>Total</th></tr></thead>
+          <tbody>
+            <tr><td>{pct}</td><td>{bhd(b.netFils)}</td><td>{bhd(b.vatFils)}</td><td>{bhd(b.totalFils)}</td></tr>
+            <tr><td>0%</td><td>{bhd(0)}</td><td>{bhd(0)}</td><td>{bhd(0)}</td></tr>
+          </tbody>
+        </table>
+      )}
+      {r.closed && <p className="rc-paid">**الفاتورة مدفوعة**<br />**Paid Order**</p>}
       {r.payments.length > 0 && (
         <dl className="rc-pay">
           {r.payments.map((p, i) => { const [en, ar] = methodName(p.method); return <Fragment key={i}><dt>{en} / {ar}</dt><dd>{bhd(p.tenderedFils ?? p.amountFils)}</dd></Fragment>; })}
@@ -74,6 +85,7 @@ export default function ReceiptView({ r, qr, children }: { r: Receipt; qr?: stri
       )}
       <footer className="rc-foot">
         {r.footer ? <p className="rc-pre">{r.footer}</p> : <p>Thank you / شكراً لزيارتكم</p>}
+        {b.rateBp != null && b.inclusive && !r.footer?.includes("inclusive") && <p>All prices are inclusive of VAT ({pct})</p>}
       </footer>
       {children}
     </main>

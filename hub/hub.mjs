@@ -14,7 +14,7 @@ import { connect } from "node:net";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Journal } from "./lib/journal.mjs";
-import { kitchenTicket, receiptTicket } from "./lib/escpos.mjs";
+import { kitchenTicket, noticeTicket, receiptTicket } from "./lib/escpos.mjs";
 import { routeRound, receiptPrinter } from "./lib/routing.mjs";
 import { menuIndex, overlay, priceLine, roundProblem, vatOf } from "./lib/overlay.mjs";
 import { forwardHeaders, keepable, rewriteSetCookie } from "./lib/proxy.mjs";
@@ -65,6 +65,7 @@ async function refresh() {
     state = { ...fresh, at: new Date().toISOString() };
     writeJson("snapshot.json", state);
     await printNewRounds();
+    await printNotices();
   } catch (e) {
     if (online) log("Internet is down: the hub is taking over.", e?.message ?? "");
     online = false;
@@ -123,6 +124,19 @@ async function printNewRounds() {
     if (o.status !== "new" || printed.has(o.id) || (o.ref && printed.has(o.ref))) continue;
     printed.add(o.id);
     await printRound({ table: o.table, no: o.no, at: o.at, lines: o.lines });
+  }
+  writeJson("printed.json", [...printed].slice(-3000));
+}
+
+/** Changed orders and moved tables (only the last few minutes, so a restart never reprints old slips). */
+async function printNotices() {
+  const kitchens = (cfg.printers ?? []).filter((p) => p.role !== "receipt");
+  if (!kitchens.length) return;
+  for (const n of state?.kitchen?.notices ?? []) {
+    const key = `n:${n.id}`;
+    if (printed.has(key) || Date.now() - Date.parse(n.at) > 5 * 60_000) continue;
+    printed.add(key);
+    for (const printer of kitchens) await sendToPrinter(printer, noticeTicket({ printer: printer.name, venue: state?.venue ?? "", notice: n, width: cfg.printWidth ?? 42 }));
   }
   writeJson("printed.json", [...printed].slice(-3000));
 }

@@ -6,6 +6,7 @@ import { tx } from "@/lib/uiArabic";
 import { LangToggle, UiLangProvider, useT, type UiLang } from "@/lib/uiLang";
 import "../till/till.css";
 import "./shift.css";
+import "../console.css";
 
 const money = filsMoney;
 const toFils = (s: string) => {

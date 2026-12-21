@@ -41,6 +41,20 @@ export function kitchenTicket({ printer, venue, table, no, at, lines, offline = 
   return t.rule().align("center").line(venue).cut().bytes();
 }
 
+/** A slip that is not a new round: ORDER CHANGED (only what differs) or TABLE MOVED. Goes to every kitchen printer. */
+export function noticeTicket({ printer, venue, notice, width = 42 }) {
+  const t = new Ticket(width).beep().align("center").bold(true).line(printer.toUpperCase());
+  if (notice.kind === "moved") {
+    t.big(true).line("TABLE MOVED").line(`${notice.from} -> ${notice.to}`).big(false).bold(false).align("left").rule();
+    t.line(`Everything for table ${notice.from} now goes to table ${notice.to}.`).line("Same order. Do not cook it twice.");
+  } else {
+    t.big(true).line("ORDER CHANGED").line(`TABLE ${notice.table}`).big(false).bold(false).align("left").rule();
+    for (const l of notice.removed ?? []) t.big(true).line(`CANCEL ${l.qty} x ${l.name}`).big(false);
+    for (const l of notice.changed ?? []) t.big(true).line(`${l.name}: ${l.from} -> ${l.to}`).big(false);
+  }
+  return t.rule().align("center").line(`${hhmm(notice.at)}  ${venue}`).cut().bytes();
+}
+
 /** A bill or receipt. `offline`: printed by the hub with no internet; the receipt number comes when it syncs. */
 export function receiptTicket({ venue, header, footer, vatNumber, table, lines, totalFils, vatFils, rateBp, paid, method, tenderedFils, at, offline = true, width = 42 }) {
   const t = new Ticket(width).align("center").bold(true).big(true).line(venue).big(false).bold(false);

@@ -20,7 +20,7 @@ export const instant = false;
 export default async function WaiterPage() {
   await connection();
   const staff = await currentStaff("staff");
-  if (!staff) { if (await staffDoorOpen()) redirect("/staff"); notFound(); }
+  if (!staff) { if (await staffDoorOpen()) redirect("/staff?go=waiter"); notFound(); }
   const lang = await staffLang();
   return <Waiter sample={sampleKind()} venue={staff.venueName} lang={lang} locked={!(await boardIsUnlocked(staff))} />;
 }

@@ -13,6 +13,7 @@ import type { BoardData, BoardMenuItem } from "../till/tillState";
 import TablesLock, { lockTables } from "../TablesLock";
 import { needsMe, waiterAreas, waiterTile, type WaiterTile } from "./waiterState";
 import "./waiter.css";
+import "../console.css";
 
 const POLL_MS = 5000;
 const MAX = 20;
@@ -102,6 +103,18 @@ function WaiterScreen({ venue, locked: startLocked = false }: { venue: string; l
   const tiles = useMemo(() => (data ? data.tables.map((tb) => waiterTile(tb, data)) : []), [data]);
   const areas = useMemo(() => (data ? waiterAreas(data.tables) : []), [data]);
   const urgent = needsMe(tiles);
+
+  // Prints the bill on the handheld's own 58 mm printer (Sunmi V2s) through the free RawBT print service; with no
+  // RawBT, or on another phone, the browser's print page opens instead (the same bill, sized for the paper).
+  async function printBill(tabId: string) {
+    setBusy(true);
+    try {
+      const res = await fetch("/api/staff/board/bill-print", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ tabId }) }).catch(() => null);
+      const j = res && res.ok ? await res.json().catch(() => null) : null;
+      if (j?.b64 && /Android/i.test(navigator.userAgent)) window.location.href = `rawbt:base64,${j.b64}`;
+      else window.open(`/staff/receipt/${tabId}?print=1`, "_blank");
+    } finally { setBusy(false); }
+  }
   const menu = useMemo(() => (data?.menu ?? []).filter((c) => c.items.length), [data]);
   const dishes = useMemo(() => new Map(menu.flatMap((c) => c.items).map((i) => [i.id, i])), [menu]);
   const upsell = useUpsell(!locked);
@@ -220,10 +233,6 @@ function WaiterScreen({ venue, locked: startLocked = false }: { venue: string; l
             ))}
           </ul>
         )}
-        <nav className="wt-foot">
-          <a href="/staff/till">{t("Till")}</a>
-          <a href="/staff/kitchen">{t("Kitchen")}</a>
-        </nav>
       </main>
     );
   }
@@ -269,6 +278,7 @@ function WaiterScreen({ venue, locked: startLocked = false }: { venue: string; l
           {tab.bill && tab.bill.voidFils + tab.bill.discountFils > 0 && <p className="wt-billrow"><span>{t("Voids and discounts")}</span><span>−{filsMoney(tab.bill.voidFils + tab.bill.discountFils)}</span></p>}
           <p className="wt-billrow total"><span>{t("Total")}</span><span>{filsMoney(tab.totalFils)}</span></p>
           {tab.paidFils > 0 && <p className="wt-billrow"><span>{t("Still to pay")}</span><span>{filsMoney(tab.balanceFils)}</span></p>}
+          <button type="button" className="wt-print" disabled={busy} onClick={() => void printBill(tab.id)}>{t("Print bill")}</button>
           <p className="wt-hint">{t("Payment is taken at the till.")}</p>
         </section>
       ) : (
