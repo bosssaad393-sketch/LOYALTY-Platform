@@ -85,6 +85,7 @@ function StaffScreen({ initialMe, brand, stampVenue = false, visitVenue = false,
   const [me, setMe] = useState<Me | null>(initialMe);
   const router = useRouter();
   const [tab, setTab] = useState<Tab>("guest");
+  const [classic, setClassic] = useState(false);
   const [guest, setGuest] = useState<Guest | null>(null);
   const [scanning, setScanning] = useState(false);
   const [bill, setBill] = useState("");
@@ -254,6 +255,40 @@ function StaffScreen({ initialMe, brand, stampVenue = false, visitVenue = false,
   if (!me) return <PinPad role="staff" busy={busy} error={loginError} onSubmit={signIn} venueName={brand.name} venueSlug={brand.slug} poweredBy={brand.poweredBy} markType={brand.mark === "type"} />;
 
   const first = me.name.split(" ")[0];
+  const tableMode = tableBoard ?? (!stampVenue && !visitVenue);
+
+  // Table venues open on four big buttons. Guest cards and the rest sit under "More" (Saad, 2026-12-21: too complicated).
+  if (tableMode && !classic) {
+    return (
+      <main className="app staff" dir={t.dir} lang={t.lang}>
+        <header className="st-head">
+          {brand.mark === "type" ? <VenueMark name={me.venue} slug={brand.slug} type className="st-mark" /> : (
+            // eslint-disable-next-line @next/next/no-img-element -- small static brand mark
+            <img className="st-crest" src={`/venues/${brand.slug}/crest.png`} alt={`${me.venue}, ${t("staff")}`} width={96} height={96} />
+          )}
+        </header>
+        <StaffAlerts />
+        <p className="sh-hello">{t("Hello {name}", { name: first })}</p>
+        <nav className="sh-grid" aria-label={t("Staff home")}>
+          <a className="sh-tile" href="/staff/till"><b>{t("Tables")}</b><small>{t("See tables, take payment")}</small></a>
+          <a className="sh-tile" href="/staff/waiter"><b>{t("New order")}</b><small>{t("Goes straight to the kitchen")}</small></a>
+          <a className="sh-tile" href="/staff/kitchen"><b>{t("Kitchen")}</b><small>{t("Orders and timers")}</small></a>
+          <a className="sh-tile" href="/staff/board"><b>{t("Bills")}</b><small>{t("Open bills and calls")}</small></a>
+        </nav>
+        <details className="sh-more">
+          <summary>{t("More")}</summary>
+          <div className="sh-morelist">
+            <button className="chip" type="button" onClick={() => setClassic(true)}>{t("Guest card and points")}</button>
+            <a className="chip" href="/staff/shift">{t("Shift")}</a>
+            <a className="chip" href="/staff/stock">{t("Stock")}</a>
+            <LangToggle staff />
+            <button className="chip" type="button" onClick={lock}>{t("Lock")}</button>
+          </div>
+        </details>
+        <p className="foot">{[t("Signed in as {name}", { name: me.name }), brand.poweredBy].filter(Boolean).join(" · ")}</p>
+      </main>
+    );
+  }
 
   return (
     <main className="app staff" dir={t.dir} lang={t.lang}>
@@ -263,6 +298,7 @@ function StaffScreen({ initialMe, brand, stampVenue = false, visitVenue = false,
           <img className="st-crest" src={`/venues/${brand.slug}/crest.png`} alt={`${me.venue}, ${t("staff")}`} width={96} height={96} />
         )}
         <div className="st-actions">
+          {tableMode && <button className="chip" type="button" onClick={() => setClassic(false)}>{t("Home")}</button>}
           {(tableBoard ?? (!stampVenue && !visitVenue)) && <a className="chip" href="/staff/board">{t("Table board")}</a>}
           {(tableBoard ?? (!stampVenue && !visitVenue)) && <a className="chip" href="/staff/till">{t("Till screen")}</a>}
           {(tableBoard ?? (!stampVenue && !visitVenue)) && <a className="chip" href="/staff/kitchen">{t("Kitchen screen")}</a>}
