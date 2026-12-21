@@ -74,11 +74,10 @@ const store = { get(k, d) { try { const v = localStorage.getItem("majlis-" + k);
 let gen = 0; // bumps when the screen changes, so old bot timers stop
 
 /* ---------- art: Higgsfield files in assets/ are used when present, drawn stand-ins otherwise ---------- */
-const ART = {};
-["c1-back.png", "c3-ace-art.png", "e1-x.png", "e2-o.png", "f1-abu-saleh.png", "f2-um-ahmed.png", "f3-hamad.png", "f4-noor.png", "f5-dealer.png",
- ...["k", "q", "j"].flatMap((r) => ["s", "h", "d", "c"].map((s) => `c-${r}-${s}.png`))].forEach((f) => {
-  const im = new Image(); im.onload = () => { ART[f] = true; }; im.src = "/games/assets/" + f;
-});
+// Files that really exist in assets/ (add a name here when its Higgsfield picture is dropped in; nothing is probed, so a
+// missing picture never costs the server a 404 page).
+const HAVE = [];
+const ART = Object.fromEntries(HAVE.map((f) => [f, true]));
 const art = (f) => (ART[f] ? "/games/assets/" + f : null);
 
 /* ---------- sound (made in code until the Higgsfield sounds arrive) ---------- */
