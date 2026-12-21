@@ -38,8 +38,9 @@ export async function allowed(...limits: Limit[]): Promise<boolean> {
 
 /** The limits used by the public routes, in one place so they can be read and tuned together. */
 export const LIMITS = {
-  /** Guest sign-up: a person joins once; a family on one Wi-Fi a few times. */
-  joinPerCaller: (headers: Headers): Limit => ({ bucket: `join:${callerBucket(headers)}`, max: 5, windowSeconds: 10 * 60 }),
+  /** Guest sign-up from one address. A restaurant's Wi-Fi shows every guest as ONE address (21 Dec 2026: guests at Al Roshinah were
+   *  told "too many attempts"), so this is loose and only stops a script; joinPerVenue below is the real cap on a night. */
+  joinPerCaller: (headers: Headers): Limit => ({ bucket: `join:${callerBucket(headers)}`, max: 60, windowSeconds: 10 * 60 }),
   /** All sign-ups at one venue. A busy night is far below this; a script filling the 9000 card codes is not. */
   joinPerVenue: (venueId: string): Limit => ({ bucket: `join:venue:${venueId}`, max: 300, windowSeconds: 60 * 60 }),
   /** Email + password tries for one account (the developer signs in this way). */

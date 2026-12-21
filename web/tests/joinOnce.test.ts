@@ -75,12 +75,13 @@ describe("sign-up limits counted in the database", () => {
     headers: { "content-type": "application/json", "x-forwarded-for": ip },
     body: JSON.stringify({ terms: true, venue: "a", name: `Test Guest ${n}`, email: `test.guest${n}@example.com` }),
   });
-  it("one address gets 5 sign-ups in 10 minutes, then a clear refusal", async () => {
+  it("one address (a restaurant's whole Wi-Fi) gets 60 sign-ups in 10 minutes, then a clear refusal", async () => {
     const codes = [];
-    for (let n = 1; n <= 6; n++) codes.push((await join(from("10.9.0.1", n))).status);
-    expect(codes).toEqual([200, 200, 200, 200, 200, 429]);
-    expect((await (await join(from("10.9.0.1", 7))).json()).code).toBe("too_many");
-    expect((await join(from("10.9.0.2", 8))).status).toBe(200);
+    for (let n = 1; n <= 61; n++) codes.push((await join(from("10.9.0.1", n))).status);
+    expect(codes.slice(0, 60).every((c) => c === 200)).toBe(true);
+    expect(codes[60]).toBe(429);
+    expect((await (await join(from("10.9.0.1", 62))).json()).code).toBe("too_many");
+    expect((await join(from("10.9.0.2", 100))).status).toBe(200);
   });
   it("the whole venue is capped too, whatever the address", async () => {
     h.state.tables.rate_hits = Array.from({ length: 300 }, () => ({ bucket: `join:venue:${VA}`, at: Date.now() }));
