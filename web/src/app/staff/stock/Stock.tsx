@@ -1,5 +1,6 @@
 "use client";
 
+import TablesLock from "../TablesLock";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { bahrainDay, bahrainTime } from "@/lib/format";
 import { tx } from "@/lib/uiArabic";
@@ -15,12 +16,13 @@ type Data = { ready: boolean; items: StockItem[]; recipes: RecipeLine[]; dishes:
 const KIND: Record<Move["kind"], string> = { sale: tx("Served"), receive: tx("Received"), waste: tx("Waste"), count: tx("Count") };
 const UNIT: Record<Unit, string> = { pcs: tx("pieces"), g: tx("grams"), kg: tx("kilograms"), ml: tx("millilitres"), l: tx("litres"), pack: tx("packs") };
 
-export default function Stock({ lang = "en", ...props }: { lang?: UiLang; venue: string; isManager: boolean }) {
+export default function Stock({ lang = "en", ...props }: { lang?: UiLang; venue: string; isManager: boolean; locked?: boolean }) {
   return <UiLangProvider lang={lang}><StockScreen {...props} /></UiLangProvider>;
 }
 
-function StockScreen({ venue, isManager }: { venue: string; isManager: boolean }) {
+function StockScreen({ venue, isManager, locked: startLocked = false }: { venue: string; isManager: boolean; locked?: boolean }) {
   const t = useT();
+  const [locked, setLocked] = useState(startLocked);
   const [data, setData] = useState<Data | null>(null);
   const [tab, setTab] = useState<"stock" | "recipes">("stock");
   const [error, setError] = useState<string | null>(null);
@@ -31,7 +33,7 @@ function StockScreen({ venue, isManager }: { venue: string; isManager: boolean }
   const load = useCallback(async () => {
     const res = await fetch("/api/staff/stock").catch(() => null);
     if (!res) return setError(t("No connection. Try again."));
-    if (res.status === 401 || res.status === 423) return window.location.assign("/staff/till");
+    if (res.status === 401 || res.status === 423) return window.location.reload();
     const d = await res.json().catch(() => ({}));
     if (!res.ok) return setError(t(typeof d.error === "string" ? d.error : "Something went wrong."));
     setData(d);
@@ -47,20 +49,20 @@ function StockScreen({ venue, isManager }: { venue: string; isManager: boolean }
     const res = await fetch("/api/staff/stock", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...body, ...(manager && !isManager && pin ? { pin } : {}) }) }).catch(() => null);
     setBusy(false);
     if (!res) { setError(t("No connection. Try again.")); return false; }
-    if (res.status === 401 || res.status === 423) { window.location.assign("/staff/till"); return false; }
+    if (res.status === 401 || res.status === 423) { window.location.reload(); return false; }
     const d = await res.json().catch(() => ({}));
     if (!res.ok) { setError(t(typeof d.error === "string" ? d.error : "Something went wrong.")); return false; }
     setData(d); setDone(okText);
     return true;
   }
 
+  if (locked) return <TablesLock venue={venue} onOpen={() => { setLocked(false); void load(); }} />;
   const low = data ? data.items.filter((s) => isLow(s) || isOut(s)) : [];
   return (
     <div className="tl sh">
       <header className="tl-top">
         <span className="tl-venue">{venue} · {t("Stock")}</span>
         <nav className="sh-nav">
-          <a className="tl-btn tl-link" href="/staff/till">{t("Back to the till")}</a>
           <LangToggle className="tl-btn tl-link" staff />
         </nav>
       </header>

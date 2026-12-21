@@ -6,7 +6,7 @@ import { brandName, brandProps } from "@/lib/brand";
 import { appIcons } from "@/lib/appIcons";
 import { isStampVenue, isVisitVenue } from "@/lib/venueKind";
 import { tableFloorOn } from "@/lib/tableOrders";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { staffDoorOpen } from "@/lib/staffDoor";
 import StaffApp from "./StaffApp";
 
@@ -21,8 +21,9 @@ export const instant = false;
 export default async function StaffPage({ searchParams }: PageProps<"/staff">) {
   // Typing the address is not enough: a browser that was never let in sees "not found" (lib/staffDoor.ts).
   if (!(await staffDoorOpen())) notFound();
-  const { look } = await searchParams;
+  const { look, go } = await searchParams;
   const staff = await currentStaff("staff");
+  if (staff && (go === "till" || go === "kitchen" || go === "waiter" || go === "stock")) redirect(`/staff/${go}`);
   const lang = await staffLang();
   const [stampVenue, visitVenue] = await Promise.all([isStampVenue(brandProps().slug), isVisitVenue(brandProps().slug)]);
   return <StaffApp lang={lang} stampVenue={stampVenue} visitVenue={visitVenue} tableBoard={!stampVenue && (!visitVenue || (staff ? await tableFloorOn(staff.venueId) : false))} brand={brandProps()} look={loginLook("staff", look)} initialMe={staff ? { name: staff.name, role: staff.role, venue: staff.venueName } : null} />;

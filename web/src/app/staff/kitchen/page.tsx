@@ -20,6 +20,6 @@ export const instant = false;
 export default async function KitchenPage() {
   await connection();
   const staff = await currentStaff("staff");
-  if (!staff) { if (await staffDoorOpen()) redirect("/staff"); notFound(); }
+  if (!staff) { if (await staffDoorOpen()) redirect("/staff?go=kitchen"); notFound(); }
   return <Kitchen sample={sampleKind()} venue={staff.venueName} lang={await staffLang()} locked={!(await boardIsUnlocked(staff))} />;
 }

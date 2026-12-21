@@ -86,6 +86,12 @@ function StaffScreen({ initialMe, brand, stampVenue = false, visitVenue = false,
   const router = useRouter();
   const [tab, setTab] = useState<Tab>("guest");
   const [classic, setClassic] = useState(false);
+  // A device opened from its own link (?go=till|kitchen|waiter) goes straight to its screen after the PIN.
+  useEffect(() => {
+    if (!me) return;
+    const go = new URLSearchParams(window.location.search).get("go");
+    if (go === "till" || go === "kitchen" || go === "waiter" || go === "stock") window.location.replace(`/staff/${go}`);
+  }, [me]);
   const [guest, setGuest] = useState<Guest | null>(null);
   const [scanning, setScanning] = useState(false);
   const [bill, setBill] = useState("");
@@ -268,12 +274,12 @@ function StaffScreen({ initialMe, brand, stampVenue = false, visitVenue = false,
           )}
         </header>
         <StaffAlerts />
-        <p className="sh-hello">{t("Hello {name}", { name: first })}</p>
+        <p className="sh-hello">{t("Which screen is this device?")}</p>
         <nav className="sh-grid" aria-label={t("Staff home")}>
-          <a className="sh-tile" href="/staff/till"><b>{t("Tables")}</b><small>{t("See tables, take payment")}</small></a>
-          <a className="sh-tile" href="/staff/waiter"><b>{t("New order")}</b><small>{t("Goes straight to the kitchen")}</small></a>
-          <a className="sh-tile" href="/staff/kitchen"><b>{t("Kitchen")}</b><small>{t("Orders and timers")}</small></a>
-          <a className="sh-tile" href="/staff/board"><b>{t("Bills")}</b><small>{t("Open bills and calls")}</small></a>
+          <a className="sh-tile" href="/staff?go=till"><b>{t("Till and cashier")}</b><small>{t("Tablet by the till: orders, tables, bills, pay")}</small></a>
+          <a className="sh-tile" href="/staff?go=kitchen"><b>{t("Kitchen")}</b><small>{t("Tickets, timers, printing")}</small></a>
+          <a className="sh-tile" href="/staff?go=stock"><b>{t("Supplies")}</b><small>{t("Count stock, record deliveries")}</small></a>
+          <a className="sh-tile" href="/staff?go=waiter"><b>{t("Waiter handheld")}</b><small>{t("Take orders at the table")}</small></a>
         </nav>
         <details className="sh-more">
           <summary>{t("More")}</summary>

@@ -328,8 +328,6 @@ function TillScreen({ venue, role, locked: startLocked = false }: { venue: strin
           <span className={`tl-btn tl-alerts${sound ? " on" : ""}`} role="status">{sound ? t("Alerts on") : t("Touch the screen once for sound")}</span>
           {data?.till?.features.stock && <a className={`tl-btn tl-link${data.till.lowStock ? " sk-warn" : ""}`} href="/staff/stock">{data.till.lowStock ? t("Stock: {n} low", { n: data.till.lowStock }) : t("Stock")}</a>}
           {data?.till?.features.shifts && <a className="tl-btn tl-link" href="/staff/shift">{data.till.shift ? t("Shift Z{n}", { n: data.till.shift.zNo }) : t("Open shift")}</a>}
-          <a className="tl-btn tl-link" href="/staff/board">{t("Table board")}</a>
-          <a className="tl-btn tl-link" href="/staff">{t("Staff app")}</a>
           <LangToggle className="tl-btn tl-link" staff />
           <button type="button" className="tl-btn tl-link" aria-label={t("Lock the tables on this screen")} onClick={() => { setLocked(true); setData(null); try { sessionStorage.removeItem("till-board"); } catch { /* nothing kept */ } void lockTables(); }}>{t("Lock")}</button>
         </div>

@@ -232,10 +232,6 @@ function WaiterScreen({ venue, locked: startLocked = false }: { venue: string; l
             ))}
           </ul>
         )}
-        <nav className="wt-foot">
-          <a href="/staff/till">{t("Till")}</a>
-          <a href="/staff/kitchen">{t("Kitchen")}</a>
-        </nav>
       </main>
     );
   }

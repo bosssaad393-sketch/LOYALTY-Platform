@@ -163,7 +163,6 @@ function KitchenScreen({ venue, startLocked }: { venue: string; startLocked: boo
             {autoPrint ? t("Printing new rounds") : t("Print new rounds")}
           </button>
           <span className={`kd-btn kd-sound${sound ? " on" : ""}`} role="status">{sound ? t("Sound on") : t("Touch once for sound")}</span>
-          <a className="kd-btn" href="/staff/board">{t("Table board")}</a>
           <LangToggle className="kd-btn" staff />
           <button type="button" className="kd-btn" onClick={() => { if (document.fullscreenElement) void document.exitFullscreen(); else void document.documentElement.requestFullscreen?.().catch(() => {}); }}>{t("Full screen")}</button>
           <button type="button" className="kd-btn" aria-label={t("Lock the tables on this screen")} onClick={() => { setLocked(true); setData(null); void lockTables(); }}>{t("Lock")}</button>
