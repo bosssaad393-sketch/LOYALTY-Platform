@@ -4,6 +4,7 @@ import { withBoard } from "@/lib/boardLock";
 import { readBoard } from "@/lib/table/db";
 import { moveTab } from "@/lib/table/move";
 import { logTable } from "@/lib/table/audit";
+import { recordNotice } from "@/lib/table/notice";
 
 const Input = z.object({ tabId: z.uuid(), toTableId: z.uuid(), join: z.boolean().optional() });
 
@@ -25,6 +26,7 @@ export async function POST(request: Request) {
       return fail("Bill or table not found.", 404);
     }
     await logTable(staff.venueId, staff.id, "table_moved", { tableId: parsed.data.toTableId }, { from: r.from, to: r.to, tab: parsed.data.tabId, ...(r.joined ? { joined: true } : {}) });
+    await recordNotice(staff.venueId, staff.id, { kind: "moved", from: r.from, to: r.to });
     return Response.json(await readBoard(staff.venueId));
   });
 }

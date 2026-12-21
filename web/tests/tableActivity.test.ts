@@ -27,7 +27,8 @@ const id = (n: number) => `dddddddd-dddd-4ddd-8ddd-${String(n).padStart(12, "0")
 const V = id(1), T5 = id(11), T9 = id(12), T2 = id(13), TAB = id(21), TAB2 = id(22), O1 = id(31), O2 = id(32), REQ = id(41);
 const AT = "2026-12-01T17:00:00Z";
 const json = (body: unknown) => new Request("http://test.local/api", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
-const log = () => (h.state.tables.audit_log ?? []).map((r) => ({ action: r.action, actor: r.actor, detail: r.detail as Record<string, unknown> }));
+const notices = () => (h.state.tables.audit_log ?? []).filter((r) => r.action === "kitchen_notice").map((r) => r.detail as Record<string, unknown>);
+const log = () => (h.state.tables.audit_log ?? []).filter((r) => r.action !== "kitchen_notice").map((r) => ({ action: r.action, actor: r.actor, detail: r.detail as Record<string, unknown> }));
 
 beforeEach(() => {
   h.staff = { id: "s1", name: "Sara", role: "staff", venueId: V, venueSlug: "a", venueName: "A" };
@@ -110,6 +111,8 @@ describe("moving a party to another table", () => {
     expect(h.state.tables.orders!.map((o) => o.table_id)).toEqual([T9, T9]);
     expect(h.state.tables.table_requests![0].table_id).toBe(T9);
     expect(log()).toEqual([{ action: "table_moved", actor: "s1", detail: { from: "O-5", to: "9", tab: TAB, table: "9" } }]);
+    // The kitchen is told: a TABLE MOVED slip.
+    expect(notices()).toEqual([{ kind: "moved", from: "O-5", to: "9" }]);
     const view = activityView({ id: 1, action: "table_moved", actor: "s1", branchId: null, at: AT, detail: log()[0].detail }, new Map([["s1", "Sara"]]), new Map());
     expect(view).toMatchObject({ what: "Moved an order to another table", who: "Sara", extra: "Table O-5 to table 9" });
     expect(activityGroup(view.what)).toBe("tables");

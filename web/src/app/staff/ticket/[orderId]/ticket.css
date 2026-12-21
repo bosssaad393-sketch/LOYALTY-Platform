@@ -10,3 +10,9 @@
 
 /* Marks the slip as Orbyn's so the chefs can match it with INVO's and not cook an order twice. */
 .kt .kt-brand { margin: 0 0 4px; background: #000; color: #fff; text-align: center; font-size: 18px; font-weight: 800; letter-spacing: 3px; padding: 3px 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+
+/* Notices: a black banner with the one thing that changed. */
+.kt .kt-alert { margin: 4px 0; padding: 6px 0; background: #000; color: #fff; text-align: center; font-size: 24px; font-weight: 800; line-height: 1.15; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.kt .kt-alert span { display: block; font-size: 18px; }
+.kt-del { text-decoration: none; }
+.kt-del span { text-decoration: line-through; }

@@ -23,3 +23,7 @@
 .sk-moves .sh-bill { font-size: 14px; }
 .sk-neg { color: var(--bad); }
 .sk-pos { color: var(--ok); }
+.sk-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.sk-import { display: grid; gap: 12px; padding-block: 8px; }
+.sk-map { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
+.sk-import select, .sk-import input[type="file"] { min-height: 48px; }

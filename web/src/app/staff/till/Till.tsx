@@ -325,10 +325,14 @@ function TillScreen({ venue, role, locked: startLocked = false }: { venue: strin
               {upsell.wait.minutes != null ? t("Kitchen ~{n} min", { n: upsell.wait.minutes }) : t("Kitchen")}{upsell.wait.queue > 0 ? ` · ${t("{n} waiting", { n: upsell.wait.queue })}` : ""}
             </span>
           )}
-          <span className={`tl-btn tl-alerts${sound ? " on" : ""}`} role="status">{sound ? t("Alerts on") : t("Touch the screen once for sound")}</span>
-          {data?.till?.features.stock && <a className={`tl-btn tl-link${data.till.lowStock ? " sk-warn" : ""}`} href="/staff/stock">{data.till.lowStock ? t("Stock: {n} low", { n: data.till.lowStock }) : t("Stock")}</a>}
-          {data?.till?.features.shifts && <a className="tl-btn tl-link" href="/staff/shift">{data.till.shift ? t("Shift Z{n}", { n: data.till.shift.zNo }) : t("Open shift")}</a>}
-          <LangToggle className="tl-btn tl-link" staff />
+          <details className="tl-more">
+            <summary className="tl-btn tl-link">{t("More")}</summary>
+            <div className="tl-morelist">
+              <span className={`tl-btn tl-alerts${sound ? " on" : ""}`} role="status">{sound ? t("Alerts on") : t("Touch the screen once for sound")}</span>
+              {data?.till?.features.shifts && <a className="tl-btn tl-link" href="/staff/shift">{data.till.shift ? t("Shift Z{n}", { n: data.till.shift.zNo }) : t("Open shift")}</a>}
+              <LangToggle className="tl-btn tl-link" staff />
+            </div>
+          </details>
           <button type="button" className="tl-btn tl-link" aria-label={t("Lock the tables on this screen")} onClick={() => { setLocked(true); setData(null); try { sessionStorage.removeItem("till-board"); } catch { /* nothing kept */ } void lockTables(); }}>{t("Lock")}</button>
         </div>
       </header>
@@ -461,6 +465,7 @@ function TablePanel({ label, tile, data, now, act, onClose, targets, onMoved, on
   const t = useT();
   // Cancelling asks for a reason first (Saad, 2026-12-01). `cancelling` is the round being cancelled.
   const [cancelling, setCancelling] = useState<string | null>(null);
+  const [changing, setChanging] = useState<{ orderId: string; qty: Record<string, number> } | null>(null);
   const [reason, setReason] = useState("");
   const [moving, setMoving] = useState(false);
   const [moveTo, setMoveTo] = useState("");
@@ -540,7 +545,40 @@ function TablePanel({ label, tile, data, now, act, onClose, targets, onMoved, on
                 <span className="tl-status">{t("Not served yet")}</span>
                 <span className="tl-min">{t("{n} min", { n: m })}</span>
               </div>
-              <Lines lines={o.lines} />
+              {changing?.orderId === o.id ? (
+                <form className="tl-why tl-change" onSubmit={(e) => {
+                  e.preventDefault();
+                  const edits = o.lines.filter((l) => l.id && (changing.qty[l.id] ?? l.qty) !== l.qty).map((l) => ({ lineId: l.id as string, qty: changing.qty[l.id as string] }));
+                  if (!edits.length) { setChanging(null); return; }
+                  void act("order-edit", { orderId: o.id, edits }).then((ok) => { if (ok) setChanging(null); });
+                }}>
+                  <p className="tl-sub">{t("Lower a quantity or take a dish off. The kitchen gets a CHANGED slip. To add dishes, take a new order for this table.")}</p>
+                  <ul className="tl-lines">
+                    {o.lines.map((l) => {
+                      const q = l.id ? changing.qty[l.id] ?? l.qty : l.qty;
+                      return (
+                        <li key={l.id ?? l.name} className={q === 0 ? "tl-gone" : ""}>
+                          <span>{dish(t, l)}</span>
+                          {l.id && <span className="tl-stepper">
+                            <button type="button" className="tl-btn" aria-label={t("One less")} disabled={q <= 0} onClick={() => setChanging({ ...changing, qty: { ...changing.qty, [l.id as string]: q - 1 } })}>−</button>
+                            <b>{q}</b>
+                            <button type="button" className="tl-btn tl-quiet" onClick={() => setChanging({ ...changing, qty: { ...changing.qty, [l.id as string]: 0 } })}>{t("Remove")}</button>
+                          </span>}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                  <div className="tl-whyacts">
+                    <button type="submit" className="tl-btn tl-do" disabled={busy}>{t("Save and tell the kitchen")}</button>
+                    <button type="button" className="tl-btn" onClick={() => setChanging(null)}>{t("Keep it")}</button>
+                  </div>
+                </form>
+              ) : (
+                <>
+                  <Lines lines={o.lines} />
+                  {o.lines.some((l) => l.id) && <button type="button" className="tl-btn" onClick={() => setChanging({ orderId: o.id, qty: {} })}>{t("Change this order")}</button>}
+                </>
+              )}
               <button type="button" className="tl-btn tl-do tl-serve" onClick={() => act("order", { orderId: o.id, action: "serve" })}>{t("Served")}</button>
               {data.till?.features.receipts !== false && <a className="tl-quiet" href={`/staff/ticket/${o.id}?print=1`} target="_blank" rel="noopener">{t("Print kitchen ticket")}</a>}
               {o.status !== "ready" && cancelling !== o.id && <button type="button" className="tl-quiet" onClick={() => { setCancelling(o.id); setReason(""); }}>{t("Cancel this round")}</button>}

@@ -86,3 +86,9 @@
 .kd-done li { display: flex; align-items: center; gap: 10px; padding: 4px 4px 4px 12px; border: 1px solid var(--line); border-radius: var(--r-sm); color: var(--muted); font-size: var(--fs-base); }
 .kd-done li b { color: var(--text); }
 .kd-undo { min-height: 40px; padding: 0 12px; border: 0; border-radius: var(--r-sm); background: var(--surface2); color: var(--text); font-size: var(--fs-base); font-weight: 600; cursor: pointer; }
+
+.kd-alerts { display: grid; gap: 8px; padding: 10px 24px 0; }
+.kd-alert { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 12px 16px; border-radius: var(--r-sm); background: var(--bad); color: #fff; font-size: 18px; }
+.kd-alert b { font-size: 22px; }
+.kd-alert span { flex: 1; min-width: 200px; }
+.kd-alert .kd-btn { border-color: #fff; color: #fff; }

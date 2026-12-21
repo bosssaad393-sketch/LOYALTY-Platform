@@ -6,6 +6,7 @@ import { bahrainDay, bahrainTime } from "@/lib/format";
 import { tx } from "@/lib/uiArabic";
 import { LangToggle, UiLangProvider, useT, type UiLang } from "@/lib/uiLang";
 import { isLow, isOut, qtyText, UNITS, type RecipeLine, type StockItem, type Unit } from "@/lib/till/stock";
+import { guessMapping, parseCsv, parseXlsx, toRows, type Mapping, type Table } from "@/lib/till/stockImport";
 import "../till/till.css";
 import "../shift/shift.css";
 import "./stock.css";
@@ -29,6 +30,7 @@ function StockScreen({ venue, isManager, locked: startLocked = false }: { venue:
   const [done, setDone] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [pin, setPin] = useState("");
+  const [importing, setImporting] = useState(false);
 
   const load = useCallback(async () => {
     const res = await fetch("/api/staff/stock").catch(() => null);
@@ -84,7 +86,7 @@ function StockScreen({ venue, isManager, locked: startLocked = false }: { venue:
               </label>
             )}
             {low.length > 0 && <p className="tl-banner bad">{t("Low or out: {names}", { names: low.map((s) => s.name).join(", ") })}</p>}
-            {tab === "stock" ? <OnHand data={data} busy={busy} post={post} /> : <Recipes data={data} busy={busy} post={post} />}
+            {tab === "stock" ? (importing ? <ImportSheet needPin={!isManager} pin={pin} onDone={(msg) => { setImporting(false); setDone(msg); void load(); }} onCancel={() => setImporting(false)} /> : <OnHand data={data} busy={busy} post={post} onImport={() => setImporting(true)} />) : <Recipes data={data} busy={busy} post={post} />}
           </section>
           <aside className="sh-side">
             <h2 className="tl-gh">{t("Last changes")}</h2>
@@ -110,7 +112,7 @@ function StockScreen({ venue, isManager, locked: startLocked = false }: { venue:
 
 type Post = (body: Record<string, unknown>, okText: string, manager?: boolean) => Promise<boolean>;
 
-function OnHand({ data, busy, post }: { data: Data; busy: boolean; post: Post }) {
+function OnHand({ data, busy, post, onImport }: { data: Data; busy: boolean; post: Post; onImport: () => void }) {
   const t = useT();
   const [doing, setDoing] = useState<{ id: string; kind: "receive" | "waste" | "count" } | null>(null);
   const [qty, setQty] = useState("");
@@ -121,7 +123,7 @@ function OnHand({ data, busy, post }: { data: Data; busy: boolean; post: Post })
     <>
       {editing ? <ItemForm item={editing === "new" ? null : editing} busy={busy} onCancel={() => setEditing(null)}
         onSave={async (b) => { if (await post({ action: "item", ...b }, t("Saved."), true)) setEditing(null); }} />
-        : <button type="button" className="tl-btn tl-ordernew" onClick={() => setEditing("new")}>{t("Add a stock item")}</button>}
+        : <div className="sk-acts"><button type="button" className="tl-btn tl-ordernew" onClick={() => setEditing("new")}>{t("Add a stock item")}</button><button type="button" className="tl-btn" onClick={onImport}>{t("Import from Excel")}</button></div>}
       {data.items.length === 0 && <p className="tl-none">{t("No stock items yet. Add what the kitchen keeps (eggs, milk, tea, coal), then give dishes their recipes.")}</p>}
       <ul className="sk-list">
         {data.items.map((s) => {
@@ -256,5 +258,76 @@ function Recipes({ data, busy, post }: { data: Data; busy: boolean; post: Post }
         ))}
       </ul>
     </>
+  );
+}
+
+
+/** Import the sheet the venue already keeps: pick the file, match the columns, check the preview, then save. */
+function ImportSheet({ needPin, pin, onDone, onCancel }: { needPin: boolean; pin: string; onDone: (msg: string) => void; onCancel: () => void }) {
+  const t = useT();
+  const [table, setTable] = useState<Table | null>(null);
+  const [map, setMap] = useState<Mapping>({ name: -1, unit: -1, onHand: -1, lowAt: -1 });
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const plan = useMemo(() => (table ? toRows(table, map) : null), [table, map]);
+
+  async function pick(file: File | undefined) {
+    if (!file) return;
+    setError(null);
+    try {
+      const rows = /\.(xlsx|xlsm)$/i.test(file.name) ? await parseXlsx(await file.arrayBuffer()) : parseCsv(await file.text());
+      if (rows.length < 2) { setError(t("The sheet has no rows under the headings.")); return; }
+      setTable(rows);
+      setMap(guessMapping(rows[0]));
+    } catch (e) {
+      setError(t(e instanceof Error ? e.message : "This file could not be read. Save it as .xlsx or .csv."));
+    }
+  }
+  async function save() {
+    if (!plan || !plan.rows.length) return;
+    setBusy(true); setError(null);
+    const res = await fetch("/api/staff/stock/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ rows: plan.rows, ...(needPin && pin ? { pin } : {}) }) }).catch(() => null);
+    setBusy(false);
+    if (!res) { setError(t("No connection. Try again.")); return; }
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) { setError(t(typeof d.error === "string" ? d.error : "Something went wrong.")); return; }
+    onDone(t("Imported: {a} new items, {b} already there, {c} counts set.", { a: d.added, b: d.existing, c: d.counted }));
+  }
+  const header = table?.[0] ?? [];
+  const cols: { key: keyof Mapping; label: string }[] = [{ key: "name", label: t("Item name") }, { key: "unit", label: t("Unit") }, { key: "onHand", label: t("Quantity on hand") }, { key: "lowAt", label: t("Warn when at or under") }];
+  return (
+    <section className="sk-import">
+      <h3 className="rv-h3">{t("Import from Excel")}</h3>
+      <p className="tl-sub">{t("Choose your Excel (.xlsx) or .csv file. The first row must be the headings. Nothing is saved until you press Import.")}</p>
+      <input type="file" accept=".xlsx,.xlsm,.csv,.tsv,text/csv" onChange={(e) => void pick(e.target.files?.[0])} />
+      {error && <p className="tl-banner bad" role="alert">{error}</p>}
+      {table && plan && (
+        <>
+          <div className="sk-map">
+            {cols.map((c) => (
+              <label key={c.key} className="tl-whyfield"><span>{c.label}</span>
+                <select value={map[c.key]} onChange={(e) => setMap({ ...map, [c.key]: Number(e.target.value) })}>
+                  <option value={-1}>{t("(none)")}</option>
+                  {header.map((h, i) => <option key={i} value={i}>{h || `${t("Column")} ${i + 1}`}</option>)}
+                </select>
+              </label>
+            ))}
+          </div>
+          {map.name < 0 ? <p className="tl-none">{t("Choose which column holds the item name.")}</p> : (
+            <>
+              <p className="tl-sub">{t("{n} items to import, {s} rows skipped (empty or repeated names). Items already in stock are left as they are.", { n: plan.rows.length, s: plan.skipped })}</p>
+              <ul className="sk-list sk-preview">
+                {plan.rows.slice(0, 8).map((r) => <li key={r.name} className="sk-row"><div className="sk-top"><div><b>{r.name}</b><small>{r.unit}{r.onHand !== null ? ` · ${t("on hand")} ${r.onHand}` : ""}{r.lowAt !== null ? ` · ${t("low at")} ${r.lowAt}` : ""}</small></div></div></li>)}
+              </ul>
+              {plan.rows.length > 8 && <p className="tl-sub">{t("and {n} more", { n: plan.rows.length - 8 })}</p>}
+            </>
+          )}
+        </>
+      )}
+      <div className="tl-whyacts">
+        <button type="button" className="tl-btn" onClick={onCancel}>{t("Keep")}</button>
+        <button type="button" className="tl-btn tl-do" disabled={busy || !plan || !plan.rows.length || map.name < 0} onClick={() => void save()}>{busy ? t("Importing…") : t("Import")}</button>
+      </div>
+    </section>
   );
 }
