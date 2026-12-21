@@ -1,0 +1,67 @@
+/*
+ * One look for every staff screen (till, kitchen, waiter handheld, supplies, shift), taken from the owner dashboard:
+ * the dark marble band behind the header, the venue name as spaced capitals in a thin frame, fine gold hairlines
+ * instead of grey borders, square-ish 8 px corners, the serif for titles and figures, small tracked capitals for labels,
+ * and one gold accent for the one thing to press. Loaded after each screen's own file; every rule starts with :root
+ * so it wins whatever order the files arrive in. Colours stay meaningful: gold = new / to press, red = late, green = done.
+ */
+:root :is(.tl, .kd, .wt) {
+  --ow-rule: rgb(var(--gold-rgb) / 0.16);
+  --ow-frame: rgb(var(--gold-rgb) / 0.3);
+  --sc-band: linear-gradient(90deg, rgb(var(--shade-rgb) / 0.92) 0%, rgb(var(--shade-rgb) / 0.66) 55%, rgb(var(--shade-rgb) / 0.3) 100%), var(--brand-marble, url("/venues/orbyn/marble.jpg")) 78% 46% / cover no-repeat, var(--deep);
+}
+
+/* ---- header band, as on the owner's page title */
+:root :is(.tl-top, .kd-head, .wt-bar) { background: var(--sc-band); border-block-end: 1px solid var(--ow-frame); }
+:root .kd-head { margin: -14px calc(-1 * clamp(12px, 2vw, 24px)) 0; padding: 14px clamp(12px, 2vw, 24px) 14px; }
+
+/* the venue: spaced capitals in a thin frame, never cut short */
+:root :is(.tl-venue, .kd-venue, .wt-venue) {
+  display: inline-flex; align-items: center; flex: none; max-width: none; overflow: visible;
+  padding: 0.62em 0.95em 0.56em; border: 1px solid color-mix(in srgb, var(--text) 70%, transparent);
+  color: var(--text); font: 400 13px/1 var(--serif); letter-spacing: 0.28em; text-transform: uppercase; white-space: nowrap;
+}
+:root .wt-venue { font-size: 11px; letter-spacing: 0.22em; padding: 0.55em 0.8em 0.5em; }
+:root .tl-clock { font: 500 17px/1 var(--serif); color: var(--muted); letter-spacing: 0.04em; }
+
+/* titles in the serif, like OVERVIEW on the owner's side */
+:root :is(.kd-title, .wt-title, .tl-phead h2, .tl-sheethead h2, .sh-main h2) { font-family: var(--serif); font-weight: 600; letter-spacing: 0.02em; }
+:root .kd-title { font-size: 28px; }
+
+/* labels: small tracked capitals */
+:root :is(.tl-gh, .kd-sech, .kd-doneh, .kd-pickh) { font: 700 11.5px/1.3 var(--sans); letter-spacing: 0.2em; text-transform: uppercase; color: var(--dim); }
+
+/* ---- buttons: hairline gold frame, 8 px corners; the one to press is gold */
+:root :is(.tl-btn, .kd-btn, .wt-tool, .wt-back, .tl-filters button, .wt-area, .kd-chips button, .kd-go.quiet, .tl-quiet.tl-btn) {
+  border-color: var(--ow-frame); border-radius: var(--r-tight); letter-spacing: 0.01em;
+  transition: border-color var(--t-fast) var(--ease), background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+}
+:root :is(.tl-btn, .kd-btn, .wt-tool, .wt-back, .tl-filters button, .wt-area, .kd-chips button):not(:disabled):hover { border-color: var(--gold-dim); }
+:root :is(.tl-ordernew, .kd-go.start) { background: var(--gold); border-color: var(--gold); color: var(--on-gold); }
+:root .tl-scanbtn { background: transparent; border-color: var(--gold-dim); color: var(--gold2); }
+:root :is(.tl-serve) { background: var(--text); border-color: var(--text); color: var(--bg); }
+:root :is(.tl-filters button.on, .wt-area.on, .sh-list .tl-btn.on) { background: rgb(var(--gold-rgb) / 0.1); border-color: var(--gold); color: var(--gold2); }
+:root :is(.tl-filters button.on b) { color: var(--gold2); }
+:root :is(.kd-chips button.on) { background: var(--gold); border-color: var(--gold); color: var(--on-gold); }
+:root .tl-filters { background: var(--bg); border-block-end: 1px solid var(--ow-rule); }
+
+/* ---- cards: surface with one fine gold line */
+:root :is(.tl-tile, .wt-table, .tl-dish, .kd-ticket, .kd-pick, .tl-round, .tl-call, .sh-report, .sk-row, .tl-morelist, .tl-banner, .wt-msg, .kd-done li) {
+  border-color: var(--ow-frame); border-radius: var(--r-tight);
+}
+:root :is(.tl-tile.free, .wt-table.s-free) { border-color: var(--ow-rule); }
+:root :is(.tl-tname, .wt-tlabel) { font-family: var(--serif); font-weight: 600; letter-spacing: 0; }
+:root :is(.tl-tile.open, .wt-table.s-open) { border-color: var(--gold-dim); }
+:root :is(.tl-tile.open .tl-ttotal) { color: var(--gold2); }
+:root .kd-ticket { border-block-start-width: 6px; border-block-start-color: var(--tone); }
+:root :is(.kd-table, .kd-time) { font-family: var(--serif); font-weight: 600; }
+:root .kd-dish { border-radius: var(--r-tight); }
+:root .tl-panel { background: var(--surface); border-inline-start: 1px solid var(--ow-frame); }
+:root :is(.tl-phead, .tl-sheethead) { border-block-end-color: var(--ow-frame); }
+:root .tl-sheethead { background: var(--sc-band); }
+
+/* figures: the serif, flat gold, lining numerals (as the owner's KPIs) */
+:root :is(.sk-qty, .tl-total b, .sh-grid dd) { font-family: var(--serif); font-variant-numeric: tabular-nums lining-nums; }
+:root .sk-qty { color: var(--gold2); font-weight: 600; }
+:root :is(.sk-row.low) { border-color: var(--gold2); }
+:root :is(.sk-row.out) { border-color: var(--bad); }

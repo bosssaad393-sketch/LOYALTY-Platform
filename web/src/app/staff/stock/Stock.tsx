@@ -10,6 +10,7 @@ import { guessMapping, parseCsv, parseXlsx, toRows, type Mapping, type Table } f
 import "../till/till.css";
 import "../shift/shift.css";
 import "./stock.css";
+import "../console.css";
 
 type Dish = { id: string; name: string; nameAr: string | null; available: boolean };
 type Move = { id: string; stockId: string; kind: "sale" | "receive" | "waste" | "count"; delta: number; note: string | null; at: string };
