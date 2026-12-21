@@ -3,7 +3,7 @@ import { z } from "zod";
 import { db } from "../supabase";
 import type { Staff } from "../staffAuth";
 import { FEATURE_KEYS, type FeatureFlags } from "./features";
-import { missing, venueTax } from "./store";
+import { DEFAULT_VAT_BP, missing, venueTax } from "./store";
 
 // The owner's till settings (0048): VAT, what the receipt says, and which till modules are on.
 
@@ -22,7 +22,7 @@ export async function readTillSettings(venueId: string): Promise<TillSettings & 
   const t = await venueTax(venueId);
   // venueTax drops the rate when VAT is switched off; the setting itself is read back as stored.
   const stored = probe.error ? null : ((await db().from("venues").select("vat_rate_bp").eq("id", venueId).maybeSingle()).data as { vat_rate_bp: number | null } | null);
-  return { ready: !missing(probe.error), vatRateBp: stored?.vat_rate_bp ?? null, pricesIncludeVat: t.inclusive, vatNumber: t.vatNumber, header: t.header, footer: t.footer, features: t.features };
+  return { ready: !missing(probe.error), vatRateBp: stored?.vat_rate_bp ?? (t.features.vat ? DEFAULT_VAT_BP : null), pricesIncludeVat: t.inclusive, vatNumber: t.vatNumber, header: t.header, footer: t.footer, features: t.features };
 }
 
 /** Owner only. "not_ready" on a database without 0048. Written to the log. */

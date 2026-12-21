@@ -2,7 +2,7 @@ import "server-only";
 import { must } from "../must";
 import { db } from "../supabase";
 import { featureFlags, type FeatureFlags } from "./features";
-import { billFor, NO_TAX, shiftTotals, type Adjustment, type Bill, type Tax } from "./money";
+import { billFor, shiftTotals, type Adjustment, type Bill, type Tax } from "./money";
 
 // The till's money in the database (migration 0048). Every read and write is scoped to the venue of the signed-in staff.
 // A database without 0048 answers "missing table / column": the till then works exactly as before (no VAT, no
@@ -24,6 +24,9 @@ async function rows<T>(q: PromiseLike<{ data: unknown; error: DbError }>): Promi
 
 export type VenueTax = Tax & { vatNumber: string | null; header: string | null; footer: string | null; features: FeatureFlags };
 
+/** Bahrain VAT, 10%: used until the owner sets a rate (a rate of 0 set on purpose still means none). */
+export const DEFAULT_VAT_BP = 1000;
+
 export async function venueTax(venueId: string): Promise<VenueTax> {
   const [v] = await rows<{ vat_rate_bp: number | null; prices_include_vat: boolean | null; vat_number: string | null; receipt_header: string | null; receipt_footer: string | null; till_features: unknown }>(
     db().from("venues").select("vat_rate_bp, prices_include_vat, vat_number, receipt_header, receipt_footer, till_features").eq("id", venueId),
@@ -32,7 +35,7 @@ export async function venueTax(venueId: string): Promise<VenueTax> {
   return {
     features,
     // VAT switched off = bills without VAT, whatever rate is stored.
-    rateBp: features.vat ? v?.vat_rate_bp ?? NO_TAX.rateBp : null,
+    rateBp: features.vat ? v?.vat_rate_bp ?? DEFAULT_VAT_BP : null,
     inclusive: v?.prices_include_vat ?? true,
     vatNumber: v?.vat_number ?? null,
     header: v?.receipt_header ?? null,
