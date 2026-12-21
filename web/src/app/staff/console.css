@@ -9,7 +9,7 @@
 /* ---- the venue's photo behind the screen, as on the board */
 body:has(main:is(.tl, .kd, .wt, .sh-body))::before {
   content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
-  background: linear-gradient(rgb(var(--shade-rgb) / 0.35), rgb(var(--shade-rgb) / 0.35)), var(--brand-marble) center / cover no-repeat, var(--bg);
+  background: linear-gradient(rgb(var(--shade-rgb) / var(--scrim-a)), rgb(var(--shade-rgb) / var(--scrim-a))), var(--brand-marble) center / cover no-repeat, var(--bg);
 }
 :root :is(.tl, .kd, .wt) { background: transparent; }
 :root :is(.tl-top, .wt-bar, .tl-filters) { background: rgb(var(--shade-rgb) / 0.45); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
@@ -35,6 +35,8 @@ body:has(main:is(.tl, .kd, .wt, .sh-body))::before {
 :root :is(.tl-filters button.on, .wt-area.on, .sh-list .tl-btn.on, .kd-chips button.on) { background: var(--gold2); border-color: var(--gold2); color: var(--on-gold); }
 :root :is(.tl-filters button.on b) { color: var(--on-gold); }
 :root :is(.kd-btn.on) { border-color: var(--gold2); color: var(--gold2); }
+:root .tl-scanbtn { background: transparent; border-color: var(--line); color: var(--text); }
+:root :is(.tl-tile, .tl-dish, .wt-table, .sk-row) { background: var(--surface); }
 
 /* ---- cards: soft rounded surface, as the board's tables and dishes */
 :root :is(.tl-tile, .wt-table, .tl-dish, .kd-ticket, .kd-pick, .tl-round, .tl-call, .sh-report, .sk-row, .tl-morelist, .tl-banner, .wt-msg, .kd-done li) {
