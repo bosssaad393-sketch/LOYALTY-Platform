@@ -7,7 +7,7 @@ import { useUpsell } from "../till/useUpsell";
 import { filsMoney } from "@/lib/format";
 import { LangToggle, UiLangProvider, useT, type UiLang } from "@/lib/uiLang";
 import { chosenOptions, choiceGroup } from "@/lib/table/rules";
-import { addLine, bumpLine, groupsOf, ticketItems, ticketTotal, toggleOpt, unanswered, type TicketLine } from "@/lib/table/ticket";
+import { addLine, bumpLine, groupsOf, lineKey, ticketItems, ticketTotal, toggleOpt, unanswered, type TicketLine } from "@/lib/table/ticket";
 import { canQueue, enqueue, flush, newRef, readOutbox, type Queued } from "../till/outbox";
 import type { BoardData, BoardMenuItem } from "../till/tillState";
 import TablesLock, { lockTables } from "../TablesLock";
@@ -46,7 +46,7 @@ function WaiterScreen({ venue, locked: startLocked = false }: { venue: string; l
   const [ticket, setTicket] = useState<TicketLine[]>([]);
   const [showTicket, setShowTicket] = useState(false);
   const [showBill, setShowBill] = useState(false);
-  const [choosing, setChoosing] = useState<{ item: BoardMenuItem; opts: number[] } | null>(null);
+  const [choosing, setChoosing] = useState<{ item: BoardMenuItem; opts: number[]; qty?: number; note?: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [outbox, setOutbox] = useState<Queued[]>([]);
   const flushing = useRef(false);
@@ -164,6 +164,8 @@ function WaiterScreen({ venue, locked: startLocked = false }: { venue: string; l
     setTableId(null);
   }
 
+  // The dish price with the options picked (extras and paid choices add their price), as on the guest menu.
+  const choiceUnit = (i: BoardMenuItem, opts: readonly number[]) => i.priceFils + opts.reduce((n, k) => n + (i.choices?.[k]?.fils ?? 0), 0);
   const tapDish = (i: BoardMenuItem) => {
     if (!i.available) return;
     if (i.choices?.length) setChoosing({ item: i, opts: [] });
@@ -296,7 +298,7 @@ function WaiterScreen({ venue, locked: startLocked = false }: { venue: string; l
               <li key={i.id}>
                 <button type="button" className="wt-dish" disabled={!i.available} onClick={() => tapDish(i)}>
                   <span className="wt-dname">{nm(i)}</span>
-                  <span className="wt-dprice">{i.available ? filsMoney(i.priceFils) : t("Sold out")}</span>
+                  <span className="wt-dprice">{i.available ? filsMoney(i.priceFils) : t("Sold out")}{i.available && i.choices?.length ? <em className="wt-hasopts">{t("Options")}</em> : null}</span>
                   {onTicket(i.id) > 0 && <b className="wt-count">{onTicket(i.id)}</b>}
                 </button>
               </li>
@@ -313,7 +315,7 @@ function WaiterScreen({ venue, locked: startLocked = false }: { venue: string; l
               const opts = chosenOptions(d?.choices, l.opts).map((c) => (t.lang === "ar" && c.ar) || c.en).join(" · ");
               return (
                 <li key={l.key}>
-                  <span className="wt-lname">{d ? nm(d) : "?"}{opts && <small>{opts}</small>}</span>
+                  <span className="wt-lname">{d ? nm(d) : "?"}{opts && <small>{opts}</small>}{l.note && <small>“{l.note}”</small>}</span>
                   <span className="wt-step">
                     <button type="button" aria-label={t("One less")} onClick={() => setTicket((x) => bumpLine(x, l.key, -1, MAX))}>−</button>
                     <b>{l.qty}</b>
@@ -341,8 +343,19 @@ function WaiterScreen({ venue, locked: startLocked = false }: { venue: string; l
       {choosing && (
         <div className="wt-scrim" onClick={(e) => { if (e.target === e.currentTarget) setChoosing(null); }}>
           <form className="wt-sheet" role="dialog" aria-modal="true" aria-label={nm(choosing.item)}
-            onSubmit={(e) => { e.preventDefault(); if (unanswered(choosing.item.choices, choosing.opts).length) return; setTicket((x) => addLine(x, choosing.item.id, choosing.opts, 1, MAX)); setChoosing(null); }}>
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (unanswered(choosing.item.choices, choosing.opts).length) return;
+              const n = choosing.qty ?? 1, note = (choosing.note ?? "").trim();
+              setTicket((x) => {
+                const next = addLine(x, choosing.item.id, choosing.opts, n, MAX);
+                const key = lineKey(choosing.item.id, choosing.opts);
+                return note ? next.map((l) => (l.key === key ? { ...l, note } : l)) : next;
+              });
+              setChoosing(null);
+            }}>
             <h2>{nm(choosing.item)}</h2>
+            <p className="wt-sheetprice">{filsMoney(choiceUnit(choosing.item, choosing.opts))}</p>
             {groupsOf(choosing.item.choices).map((g) => (
               <fieldset key={g}>
                 <legend>{t("Pick one")}</legend>
@@ -363,9 +376,15 @@ function WaiterScreen({ venue, locked: startLocked = false }: { venue: string; l
                 ))}
               </fieldset>
             )}
+            <input className="wt-note" type="text" dir="auto" maxLength={120} placeholder={t("Note for the kitchen")} aria-label={t("Note for the kitchen")} value={choosing.note ?? ""} onChange={(e) => setChoosing({ ...choosing, note: e.target.value })} />
             <div className="wt-sheetgo">
               <button type="button" onClick={() => setChoosing(null)}>{t("Close")}</button>
-              <button type="submit" className="wt-go" disabled={unanswered(choosing.item.choices, choosing.opts).length > 0}>{t("Add")}</button>
+              <span className="wt-step wt-sheetqty">
+                <button type="button" aria-label={t("One less")} disabled={(choosing.qty ?? 1) <= 1} onClick={() => setChoosing({ ...choosing, qty: Math.max(1, (choosing.qty ?? 1) - 1) })}>−</button>
+                <b>{choosing.qty ?? 1}</b>
+                <button type="button" aria-label={t("One more")} disabled={(choosing.qty ?? 1) >= MAX} onClick={() => setChoosing({ ...choosing, qty: Math.min(MAX, (choosing.qty ?? 1) + 1) })}>+</button>
+              </span>
+              <button type="submit" className="wt-go" disabled={unanswered(choosing.item.choices, choosing.opts).length > 0}>{t("Add")} · {filsMoney(choiceUnit(choosing.item, choosing.opts) * (choosing.qty ?? 1))}</button>
             </div>
           </form>
         </div>
