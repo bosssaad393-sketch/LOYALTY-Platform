@@ -160,6 +160,8 @@ function StaffScreen({ initialMe, brand, stampVenue = false, visitVenue = false,
     const r = await api<Me>("/api/staff/pin-login", { pin, area: "staff", venue: brand.slug });
     setBusy(false);
     if (r.ok) {
+      // A device opened from its own link: the PIN just typed also opens the tables, so there is no second PIN screen.
+      if (new URLSearchParams(window.location.search).get("go")) await api("/api/staff/board/unlock", { pin });
       setMe(r.data);
       // The page decided before sign-in which screens this venue has (the till button needs the signed-in venue);
       // ask the server again now, so the Till button shows straight away, not only after a reload (2026-12-08).
