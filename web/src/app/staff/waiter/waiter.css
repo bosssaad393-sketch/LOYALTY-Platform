@@ -3,7 +3,7 @@
  * know: big table buttons, a row of section buttons, a grid of dish buttons, Send at the bottom under the thumb.
  * Every state has a word as well as a colour. Gold = food ready to carry; red edge = a guest is calling.
  */
-.wt { min-height: 100dvh; display: flex; flex-direction: column; background: var(--bg); color: var(--text); font-family: var(--sans); }
+.wt { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; background: var(--bg); color: var(--text); font-family: var(--sans); }
 .wt-ordering { padding-block-end: 84px; }
 
 .wt-bar { position: sticky; inset-block-start: 0; z-index: 3; display: flex; align-items: center; gap: 8px; min-height: 56px; padding: max(6px, env(safe-area-inset-top)) 10px 6px; background: var(--bg); border-block-end: 1px solid var(--line); }
