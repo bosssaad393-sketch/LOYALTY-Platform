@@ -3,7 +3,7 @@
   "key": "hub_PASTE_THE_KEY_FROM_OWNER_SETTINGS_HERE",
   "port": 8787,
   "pollSeconds": 3,
-  "printWidth": 42,
+  "printWidth": 48,
   "printers": [
     { "name": "Food kitchen", "host": "192.168.1.51", "port": 9100, "sections": ["rest"] },
     { "name": "Drinks", "host": "192.168.1.52", "port": 9100, "sections": ["Hot drinks", "Cold drinks", "Fresh juices"] },

@@ -4,7 +4,7 @@
 html:has(.rc), body:has(.rc) { background: #fff !important; background-image: none !important; }
 body:has(.rc)::before, body:has(.rc)::after { display: none !important; }
 .rc, .rc * { text-align: start; }
-.rc { box-sizing: content-box; border-radius: 0; box-shadow: none; width: 74mm; margin: 0 auto; padding: 4mm 0; font: 12px/1.35 ui-monospace, "SF Mono", Menlo, Consolas, monospace; color: #000; background: #fff; }
+.rc { box-sizing: content-box; border-radius: 0; box-shadow: none; width: 68mm; margin: 0 auto; padding: 4mm 0; font: 12px/1.35 ui-monospace, "SF Mono", Menlo, Consolas, monospace; color: #000; background: #fff; }
 .rc .rc-head *, .rc .rc-foot * { text-align: center; }
 .rc h1 { font-size: 16px; text-align: center; margin: 0 0 2px; }
 .rc h2 { font-size: 11px; text-align: center; margin: 6px 0; padding: 3px 0; border-block: 1px dashed #000; }
