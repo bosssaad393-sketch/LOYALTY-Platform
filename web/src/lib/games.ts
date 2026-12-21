@@ -1,4 +1,6 @@
 import "server-only";
+import { randomBytes } from "node:crypto";
+import { newRoomState, roomCode, type RoomState } from "./gamesRoom";
 import type { z } from "zod";
 import { must } from "./must";
 import { db } from "./supabase";
@@ -15,3 +17,30 @@ export async function readGames(venueId: string, days = 14): Promise<GamesView> 
   return gamesView(rows, days);
 }
 
+
+/* ===== friend play rooms (migration 0062) ===== */
+
+export type RoomRow = { code: string; venue_id: string; state: RoomState; version: number };
+
+export async function createRoom(venueId: string, n: 3 | 4): Promise<{ code: string; token: string; row: RoomRow }> {
+  await db().from("game_rooms").delete().lt("updated_at", new Date(Date.now() - 6 * 3600_000).toISOString());
+  const token = randomBytes(18).toString("base64url");
+  for (let tries = 0; tries < 8; tries++) {
+    const code = roomCode();
+    const row = { code, venue_id: venueId, game: "xo", state: newRoomState(n, token), version: 1 };
+    const { error } = await db().from("game_rooms").insert(row);
+    if (!error) return { code, token, row };
+  }
+  throw new Error("no free room code");
+}
+
+export async function readRoom(code: string): Promise<RoomRow | null> {
+  const { data } = await db().from("game_rooms").select("code, venue_id, state, version").eq("code", code.toUpperCase()).maybeSingle();
+  return (data as RoomRow | null) ?? null;
+}
+
+/** Writes only if nobody moved since `version` was read (compare and swap), so two taps at once cannot both win. */
+export async function saveRoom(code: string, version: number, state: RoomState): Promise<boolean> {
+  const { data } = await db().from("game_rooms").update({ state, version: version + 1, updated_at: new Date().toISOString() }).eq("code", code).eq("version", version).select("code");
+  return Array.isArray(data) && data.length === 1;
+}
