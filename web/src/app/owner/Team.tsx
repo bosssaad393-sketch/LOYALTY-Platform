@@ -17,6 +17,8 @@ const IDEAS = [tx("Free meal after your shift"), tx("20% off your next visit"), 
 const STATUS: Record<string, string> = { ready: tx("Waiting for them"), claimed: tx("Used"), cancelled: tx("Taken back") };
 const ROLE: Record<string, string> = { owner: tx("owner"), manager: tx("manager"), staff: tx("staff"), developer: tx("developer") };
 const day = bahrainDay;
+// 0061: the screen a PIN opens straight after sign-in. "" = the device decides (its own link or the chooser).
+const HOMES: [string, string][] = [["", tx("Device decides")], ["waiter", tx("Waiter handheld (Sunmi)")], ["till", tx("Till and cashier")], ["kitchen", tx("Kitchen")], ["stock", tx("Supplies")]];
 
 export default function Team({ call }: { call: Call }) {
   const team = useGet<{ team: Member[] }>(call, "/api/owner/team");
@@ -39,7 +41,7 @@ export default function Team({ call }: { call: Call }) {
     const f = new FormData(form);
     setBusy(true); setNote(null); setShown(null);
     const where = String(f.get("branchId") ?? "");
-    const r = await call<{ name: string; pin: string }>("/api/owner/team", "POST", { name: f.get("name"), role: f.get("role"), pin: String(f.get("pin") ?? "").trim() || undefined, ...(branches.length ? { branchId: where || null } : {}) });
+    const r = await call<{ name: string; pin: string }>("/api/owner/team", "POST", { name: f.get("name"), role: f.get("role"), pin: String(f.get("pin") ?? "").trim() || undefined, home: String(f.get("home") ?? "") || null, ...(branches.length ? { branchId: where || null } : {}) });
     setBusy(false);
     if (r.ok) { setShown({ who: r.data.name, pin: r.data.pin, what: "new" }); form.reset(); team.reload(); }
     else if (r.status !== 401) setNote({ kind: "bad", text: r.error });
@@ -58,6 +60,15 @@ export default function Team({ call }: { call: Call }) {
     const r = await call("/api/owner/team", "PATCH", { id: m.id, active: !m.active });
     if (r.ok) team.setData((t) => (t ? { team: t.team.map((x) => (x.id === m.id ? { ...x, active: !x.active, waiting: false } : x)) } : t));
     else if (r.status !== 401) setNote({ kind: "bad", text: r.error });
+  }
+
+  async function setHome(m: Member, home: string | null) {
+    setNote(null);
+    const r = await call("/api/owner/team", "PATCH", { id: m.id, home });
+    if (r.ok) {
+      team.setData((d) => (d ? { team: d.team.map((x) => (x.id === m.id ? { ...x, home } : x)) } : d));
+      setNote({ kind: "ok", text: t("{name}'s PIN now opens: {screen}.", { name: m.name, screen: t(HOMES.find(([k]) => k === (home ?? ""))?.[1] ?? "") }) });
+    } else if (r.status !== 401) setNote({ kind: "bad", text: r.error });
   }
 
   async function move(m: Member, branchId: string | null) {
@@ -125,6 +136,14 @@ export default function Team({ call }: { call: Call }) {
                   <span className="ow-item-main">
                     <span className="ow-namerow"><b>{m.name}{m.me ? ` (${t("you")})` : ""}</b><em className="ow-tag">{t(ROLE[m.role] ?? m.role)}</em>{!m.active && !m.waiting && <span className="ow-off">{t("deactivated")}</span>}</span>
                     <small>{m.waiting ? t("Joined by link, waiting for you") : m.hasPin ? t("PIN set") : t("No PIN yet")}</small>
+                    {m.role === "staff" && !m.waiting && (
+                      <label className="ow-works">
+                        <span>{t("PIN opens")}</span>
+                        <select className="ow-in ow-select" value={m.home ?? ""} onChange={(e) => setHome(m, e.target.value || null)}>
+                          {HOMES.map(([k, label]) => <option key={k} value={k}>{t(label)}</option>)}
+                        </select>
+                      </label>
+                    )}
                     {branches.length > 0 && m.role !== "owner" && (
                       <label className="ow-works">
                         <span>{t("Works at")}</span>
@@ -154,6 +173,7 @@ export default function Team({ call }: { call: Call }) {
           {branches.length > 0 && (
             <div className="ow-field"><label className="ow-lbl" htmlFor="ow-t-branch">{t("Works at")}</label><BranchSelect id="ow-t-branch" name="branchId" branches={branches} value={null} /></div>
           )}
+          <div className="ow-field"><label className="ow-lbl" htmlFor="ow-t-home">{t("PIN opens")}</label><select className="ow-in ow-select" id="ow-t-home" name="home" defaultValue="">{HOMES.map(([k, label]) => <option key={k} value={k}>{t(label)}</option>)}</select><small>{t("Give the Sunmi handhelds their own PIN set to Waiter handheld: that PIN opens the waiter screen straight away.")}</small></div>
           <div className="ow-field"><label className="ow-lbl" htmlFor="ow-t-pin">{t("PIN (optional)")}</label><input className="ow-in" id="ow-t-pin" name="pin" inputMode="numeric" pattern="[0-9]{4,6}" maxLength={6} autoComplete="off" /><small>{t("Staff 4 digits, manager 6. Leave empty for a random one. It stays the same until you press New PIN.")}</small></div>
           <div className="ow-actions"><button className="ow-btn primary" type="submit" disabled={busy}>{busy ? t("Adding…") : t("Add to team")}</button></div>
         </form>

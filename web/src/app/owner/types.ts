@@ -29,7 +29,7 @@ export type Insights = {
 
 export type Guest ={ cardId: string; code: string; name: string; points: number; visits: number; lastVisit: string | null; joined: string; stage?: import("@/lib/guestCrm").GuestStage; tags?: string[]; /** Profiles: habits from the visits and bills (lib/guestProfiles.ts). */ everyDays?: number | null; usualWeekday?: number | null; favourite?: string | null; spentFils?: number; bills?: number };
 export type Rules = { pointsPerBhd: number; rewardGoal: number; rewardText: string; stampTiers?: { at: number; text: string; ar?: string }[] | null };
-export type Member = { id: string; name: string; role: string; active: boolean; hasPin: boolean; me: boolean; waiting?: boolean; /** 0022: the branch this person works at; null = every branch. */ branchId?: string | null };
+export type Member = { id: string; name: string; role: string; active: boolean; hasPin: boolean; me: boolean; waiting?: boolean; /** 0022: the branch this person works at; null = every branch. */ branchId?: string | null; /** 0061: the screen this PIN opens (till, kitchen, waiter, stock); null = the device decides. */ home?: string | null };
 
 export type Audience = "all" | "apple" | "google";
 // withdrawnAt is set once the owner has withdrawn the message from the cards (round 3).

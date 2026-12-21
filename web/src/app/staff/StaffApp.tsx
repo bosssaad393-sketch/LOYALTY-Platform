@@ -161,7 +161,10 @@ function StaffScreen({ initialMe, brand, stampVenue = false, visitVenue = false,
     setBusy(false);
     if (r.ok) {
       // A device opened from its own link: the PIN just typed also opens the tables, so there is no second PIN screen.
-      if (new URLSearchParams(window.location.search).get("go")) await api("/api/staff/board/unlock", { pin });
+      const home = (r.data as Me & { home?: string }).home;
+      if (new URLSearchParams(window.location.search).get("go") || home) await api("/api/staff/board/unlock", { pin });
+      // A PIN with its own screen (owner > Team > Opens on), e.g. the Sunmi waiter PIN: straight there.
+      if (home === "till" || home === "kitchen" || home === "waiter" || home === "stock") { window.location.replace(`/staff/${home}`); return; }
       setMe(r.data);
       // The page decided before sign-in which screens this venue has (the till button needs the signed-in venue);
       // ask the server again now, so the Till button shows straight away, not only after a reload (2026-12-08).

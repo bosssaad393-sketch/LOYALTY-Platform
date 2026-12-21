@@ -1,5 +1,5 @@
 -- Al Roshinah: the whole database in one file.
--- Made by web/scripts/make-roshinah-setup.py, run from the repository root (do not edit by hand): migrations 0001 to 0060 in order, then the two seeds.
+-- Made by web/scripts/make-roshinah-setup.py, run from the repository root (do not edit by hand): migrations 0001 to 0061 in order, then the two seeds.
 -- Run ONCE on Al Roshinah's OWN new, EMPTY Supabase project (SQL editor, or as one migration). Not a second time:
 -- the earliest parts stop with "already exists" on a database that has them.
 -- Checked by web/tests/roshinahSetup.test.ts, which runs this exact file on a real Postgres engine and walks a guest
@@ -2726,6 +2726,21 @@ alter table game_events enable row level security;
 -- Same rule as every other table (0055): the server writes it, browsers get nothing.
 drop policy if exists no_client_access on public.game_events;
 create policy no_client_access on public.game_events as restrictive for all to anon, authenticated using (false) with check (false);
+
+-- ===================================================================================================
+-- 0061_staff_home_screen.sql
+-- ===================================================================================================
+-- 0061: each team member's own screen (Saad, 2026-12-21: "put a different PIN so you know it's Sunmi immediately").
+-- A PIN whose person has home_screen set opens that screen straight after sign-in: the waiter handheld (Sunmi V2s),
+-- the till, the kitchen or supplies. Null = the device's own link (?go=...) or the "Which screen is this device?" chooser.
+-- Additive only. Safe to run twice. Run after 0060.
+
+alter table staff_users add column if not exists home_screen text;
+do $$
+begin
+  alter table staff_users add constraint staff_users_home_screen_check check (home_screen is null or home_screen in ('till', 'kitchen', 'waiter', 'stock'));
+exception when duplicate_object then null;
+end $$;
 
 -- ===================================================================================================
 -- roshinah.sql

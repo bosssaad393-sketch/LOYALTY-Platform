@@ -1,5 +1,5 @@
 import "server-only";
-import { SAMPLE_OWNER_PIN, SAMPLE_PARTNER_PIN, SAMPLE_STAFF_PIN } from "./demo";
+import { SAMPLE_OWNER_PIN, SAMPLE_PARTNER_PIN, SAMPLE_STAFF_PIN, SAMPLE_WAITER_PIN } from "./demo";
 import { sampleGuests } from "./fakeSeed";
 import { pinLookup } from "./pinHash";
 
@@ -202,6 +202,7 @@ function seedStore(): Record<string, Row[]> {
     { id: fakeId(900), venue_id: VENUE, name: "Saad", role: "owner", active: true, branch_id: null, pin_lookup: samplePin(SAMPLE_OWNER_PIN) },
     { id: fakeId(901), venue_id: VENUE, name: "Saad", role: "developer", active: true, branch_id: null },
     { id: fakeId(902), venue_id: VENUE, name: "Sample staff", role: "staff", active: true, branch_id: VISITS ? fakeId(500) : null, pin_lookup: samplePin(SAMPLE_STAFF_PIN) },
+    { id: fakeId(904), venue_id: VENUE, name: "Sunmi waiter", role: "staff", active: true, branch_id: null, home_screen: "waiter", pin_lookup: samplePin(SAMPLE_WAITER_PIN) },
     ...(VISITS ? [{ id: fakeId(903), venue_id: VENUE, name: `${PARTNER_NAME} till`, role: "staff", active: true, branch_id: PARTNER, pin_lookup: samplePin(SAMPLE_PARTNER_PIN) }] : []),
   ],
   branches: sampleBranches,

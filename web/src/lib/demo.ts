@@ -13,6 +13,8 @@ export const SAMPLE_OWNER_PIN = "482615";
 export const SAMPLE_STAFF_PIN = "2004";
 /** Sample mode with a visit-card venue (fakeDb.ts): the till of the partner counter that only redeems vouchers. */
 export const SAMPLE_PARTNER_PIN = "7391";
+/** The sample Sunmi waiter handheld PIN (0061 home screen = waiter): opens the waiter screen straight away. */
+export const SAMPLE_WAITER_PIN = "2580";
 
 /**
  * Sample mode only: the developer screen signs in with an email and password (a real deployment checks them with the
