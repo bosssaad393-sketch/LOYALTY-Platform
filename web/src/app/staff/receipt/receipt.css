@@ -39,3 +39,11 @@ body:has(.rc)::before, body:has(.rc)::after { display: none !important; }
 .rc-rate textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: 15px; padding: 8px; border: 1px solid #000; border-radius: 6px; }
 .rc-rate .rc-send { font: inherit; font-size: 15px; padding: 10px 22px; border: 1px solid #000; background: #000; color: #fff; border-radius: 8px; }
 .rc-rate .rc-send:disabled { opacity: .4; }
+
+/* Like INVO's tax invoice: VAT per line, a VAT summary, "Paid Order". */
+.rc-lines .lv { display: block; font-size: 10px; }
+.rc-vat { width: 100%; border-collapse: collapse; margin: 6px 0; font-size: 11px; font-variant-numeric: tabular-nums; }
+.rc-vat caption { font-weight: 700; padding: 2px 0; }
+.rc-vat th, .rc-vat td { padding: 1px 2px; text-align: end; }
+.rc-vat th:first-child, .rc-vat td:first-child { text-align: start; }
+.rc-paid { text-align: center; font-weight: 700; margin: 6px 0; }

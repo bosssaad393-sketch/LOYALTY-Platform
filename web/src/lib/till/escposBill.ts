@@ -24,26 +24,44 @@ export function billEscpos(r: Receipt, width = 32): Uint8Array {
     const right = clean(rt), room = Math.max(1, width - right.length - 1), left = clean(l);
     line((left.length > room ? left.slice(0, room) : left.padEnd(room)) + " " + right);
   };
+  // Centred text wrapped at word boundaries so no line is wider than the paper.
+  const para = (s: string) => {
+    let cur = "";
+    for (const w of clean(s).split(" ")) {
+      if (cur && (cur + " " + w).length > width) { line(cur); cur = w; } else cur = cur ? cur + " " + w : w;
+    }
+    if (cur) line(cur);
+  };
   const rule = () => line("-".repeat(width));
 
   const when = bh(r.closedAt ?? r.openedAt);
   align("center"); bold(true); raw(GS, 0x21, 0x11); line(r.venueName); raw(GS, 0x21, 0x00); bold(false);
-  for (const h of String(r.header ?? "").split("\n").filter(Boolean)) line(h);
+  for (const h of String(r.header ?? "").split("\n").filter(Boolean)) para(h);
   if (r.vatNumber) line(`VAT no. ${r.vatNumber}`);
-  bold(true); line(r.closed ? (r.vatNumber ? "SIMPLIFIED TAX INVOICE" : "RECEIPT") : "BILL"); bold(false);
+  bold(true); line(r.closed ? (r.vatNumber ? "TAX INVOICE" : "RECEIPT") : "BILL"); bold(false);
   line(`Table ${r.table}`);
   line(`${when.slice(8, 10)}/${when.slice(5, 7)}/${when.slice(0, 4)} ${when.slice(11, 16)}`);
-  if (r.receiptNo) line(`No. ${r.receiptNo}`);
+  if (r.receiptNo) line(`Check No ${r.receiptNo}`);
   align("left"); rule();
-  for (const l of r.lines) pair(`${l.qty} x ${l.name}`, bhd(l.priceFils * l.qty));
+  const rate = r.bill.rateBp;
+  for (const l of r.lines) {
+    for (let i = 0, n = clean(l.name); i < n.length; i += width) line(n.slice(i, i + width));
+    pair(`${l.qty} x ${(l.priceFils / 1000).toFixed(3)}${rate != null && r.bill.inclusive ? ` VAT ${(Math.round((l.priceFils * l.qty * rate) / (10000 + rate)) / 1000).toFixed(3)}` : ""}`, (l.priceFils * l.qty / 1000).toFixed(3));
+  }
   rule();
   const b = r.bill;
   if (b.voidFils) pair("Voids", `-${bhd(b.voidFils)}`);
   if (b.discountFils) pair("Discount", `-${bhd(b.discountFils)}`);
   bold(true); pair("TOTAL", bhd(b.totalFils)); bold(false);
   if (b.rateBp != null && b.vatFils) pair(`${b.inclusive ? "incl. " : ""}VAT ${(b.rateBp / 100).toFixed(b.rateBp % 100 ? 2 : 0)}%`, bhd(b.vatFils));
+  if (rate != null) {
+    rule(); align("center"); line(`VAT ${(rate / 100).toFixed(rate % 100 ? 2 : 0)}% Summary`); align("left");
+    pair("Net", bhd(b.totalFils - b.vatFils)); pair("VAT", bhd(b.vatFils)); pair("Total", bhd(b.totalFils));
+  }
   align("center");
-  for (const f of String(r.footer ?? "").split("\n").filter(Boolean)) line(f);
+  if (r.closed) { bold(true); line("**Paid Order**"); bold(false); }
+  if (rate != null && b.inclusive) para(`All prices are inclusive of VAT (${(rate / 100).toFixed(rate % 100 ? 2 : 0)}%)`);
+  for (const f of String(r.footer ?? "").split("\n").filter(Boolean)) para(f);
   raw(LF, LF, LF, GS, 0x56, 0x42, 0x00);
   return Uint8Array.from(out);
 }
