@@ -7,3 +7,6 @@
 .kt-ar { display: block; font-weight: 600; font-size: 16px; text-align: start; }
 .kt-note { display: block; font-weight: 700; font-size: 15px; font-style: italic; }
 .kt-none { text-align: center; }
+
+/* Marks the slip as Orbyn's so the chefs can match it with INVO's and not cook an order twice. */
+.kt .kt-brand { margin: 0 0 4px; background: #000; color: #fff; text-align: center; font-size: 18px; font-weight: 800; letter-spacing: 3px; padding: 3px 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }

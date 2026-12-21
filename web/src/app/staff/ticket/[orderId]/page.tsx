@@ -32,10 +32,12 @@ export default async function TicketPage({ params, searchParams }: PageProps<"/s
   if (!/^[0-9a-f-]{36}$/i.test(orderId)) notFound();
   const q = await searchParams;
   const sections = String(q.sections ?? "").split(",").filter((s) => /^[0-9a-f-]{36}$/i.test(s)).slice(0, 40);
+  const invo = String(q.invo ?? "").replace(/[^0-9A-Za-z-]/g, "").slice(0, 12);
   const tk = await kitchenTicket(staff.venueId, orderId, sections);
   if (!tk) notFound();
   return (
     <main className="rc kt">
+      <p className="kt-brand">ORBYN{invo ? ` · INVO #${invo}` : ""}</p>
       <p className="kt-table">{tk.table}</p>
       <p className="kt-meta">Round {tk.round} · <span dir="ltr">{time(tk.at)}</span>{tk.source === "guest" ? " · QR" : ""}</p>
       {tk.lines.length === 0 ? <p className="kt-none">Nothing for this station / لا شيء لهذا القسم</p> : (
