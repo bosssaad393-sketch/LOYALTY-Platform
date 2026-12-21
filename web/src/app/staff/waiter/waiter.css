@@ -109,7 +109,8 @@
 /* Sunmi V2s polish (5.5" screen): a quiet hint above the tables, buttons always in the plain sans (the language
    button carried lang="en" and picked up the serif display face), and a one-line practice strip. */
 .wt-hint { margin: 2px 12px 8px; font-size: 14px; color: var(--muted); }
-.wt-bar :is(.wt-tool, .wt-tool[lang]) { font-family: var(--sans); font-weight: 600; letter-spacing: 0; text-transform: none; font-variant: normal; }
+/* :root:root outranks the guest pages' .type-inscribed [lang="ar"] [lang="en"] serif rule. */
+:root:root :is(.wt-bar, .tl-top, .kd-head) :is(.wt-tool, .tl-btn, .kd-btn, [lang="en"]) { font-family: var(--sans); font-weight: 600; letter-spacing: 0; text-transform: none; font-variant: normal; }
 @media (max-width: 480px) {
   .practice-bar { flex-wrap: nowrap; gap: 8px; padding: 6px 10px; font-size: 13px; }
   .practice-bar span { display: none; }
