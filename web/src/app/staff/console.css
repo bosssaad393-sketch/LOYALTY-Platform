@@ -12,7 +12,7 @@
 :root .tl-order { background: rgb(var(--shade-rgb) / 0.6); backdrop-filter: blur(26px) saturate(1.2); -webkit-backdrop-filter: blur(26px) saturate(1.2); }
 /* the demo strip sits under open sheets, so it never hides a sheet's header */
 :root body:has(:is(.tl-scrim, .wt-sheet, [role=dialog])) .practice-bar { z-index: 25; }
-:root :is(.tl-top, .wt-bar, .tl-filters) { background: rgb(var(--shade-rgb) / 0.45); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+:root :is(.tl-top, .wt-bar) { background: rgb(var(--shade-rgb) / 0.45); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
 :root :is(.tl-top, .kd-head, .wt-bar) { border-block-end: 1px solid rgb(255 255 255 / 0.08); }
 
 /* plain header: small venue name, big bold title */
@@ -35,7 +35,8 @@
 :root :is(.tl-filters button.on, .wt-area.on, .sh-list .tl-btn.on, .kd-chips button.on) { background: var(--gold2); border-color: var(--gold2); color: var(--on-gold); }
 :root :is(.tl-filters button.on b) { color: var(--on-gold); }
 :root :is(.kd-btn.on) { border-color: var(--gold2); color: var(--gold2); }
-:root :is(.tl-tile, .tl-dish, .wt-table, .sk-row) { background: var(--surface); }
+:root :is(.tl-dish, .sk-row) { background: var(--surface); }
+:root .tl-filters { background: transparent; }
 
 /* ---- cards: soft rounded surface, as the board's tables and dishes */
 :root :is(.tl-tile, .wt-table, .tl-dish, .kd-ticket, .kd-pick, .tl-round, .tl-call, .sh-report, .sk-row, .tl-morelist, .tl-banner, .wt-msg, .kd-done li) {
@@ -45,3 +46,4 @@
 :root .kd-dish { border-radius: var(--r-sm); }
 :root .tl-panel { background: rgb(var(--shade-rgb) / 0.55); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
 :root :is(.sk-qty) { color: var(--gold2); font-weight: 700; font-variant-numeric: tabular-nums; }
+:root :is(.tl-tile.free, .tl-tile.open, .wt-table.s-free) { background: var(--surface); }
