@@ -139,7 +139,7 @@ function go(screen) {
   unitEnd("left"); gen++; S.screen = screen; $("sheet").hidden = true;
   $("back").hidden = screen === "lobby"; $("help").hidden = screen === "lobby";
   $("crumb").textContent = screen === "lobby" ? (S.lang === "ar" ? "المجلس" : "Majlis") : t(screen);
-  const start = () => ({ lobby, xo: xoSetup, dom: domSetup, bal: balStart, bj: bjStart })[screen]();
+  const start = () => ({ lobby, xo: xoSetup, dom: domSetup, bal: balStart })[screen]();
   // the first time a guest opens a game, the rules come first and the game starts when they tap the button
   if (screen !== "lobby" && !store.get("seen-" + screen, false)) { store.set("seen-" + screen, true); app.innerHTML = ""; showHow(screen, start); } else start();
 }
@@ -159,8 +159,7 @@ function lobby() {
   const tiles = [
     ["xo", `<div style="display:flex;gap:6px;width:100%;height:60%;filter:drop-shadow(0 0 6px rgba(79,230,180,.4))"><svg viewBox="0 0 100 100" style="flex:1;fill:none;stroke:#4fe6b4;stroke-width:12;stroke-linecap:round"><path d="M20 20L80 80M80 20L20 80"/></svg><svg viewBox="0 0 100 100" style="flex:1;fill:none;stroke:#fff;stroke-width:12"><circle cx="50" cy="50" r="31"/></svg></div>`],
     ["dom", `<div style="display:flex;gap:4px;transform:rotate(-12deg)">${domHTML([6, 6], "v")}${domHTML([3, 5], "v")}</div>`],
-    ["bal", `<div style="display:flex;transform:rotate(-8deg)">${cardHTML({ r: "J", s: "S" }, "", 'style="--w:44px"')}${cardHTML({ r: "9", s: "H" }, "", 'style="--w:44px;margin-inline-start:-18px"')}</div>`],
-    ["bj", `<div style="display:flex;transform:rotate(6deg)">${cardHTML({ r: "A", s: "S" }, "", 'style="--w:44px"')}${cardHTML({ r: "K", s: "D" }, "", 'style="--w:44px;margin-inline-start:-18px"')}</div>`]
+    ["bal", `<div style="display:flex;transform:rotate(-8deg)">${cardHTML({ r: "J", s: "S" }, "", 'style="--w:44px"')}${cardHTML({ r: "9", s: "H" }, "", 'style="--w:44px;margin-inline-start:-18px"')}</div>`]
   ];
   app.innerHTML = `<div class="lobby"><div class="hero" style="background-image:url(/games/assets/lobby.jpg)" role="img" aria-label=""><div class="ht"><h1>${t("lobbyT")}</h1><p>${t("lobbyS")}</p></div></div><p class="hint">${t("lobbyHint")}</p>
     <div class="tiles">${tiles.map(([k, a]) => `<button class="tile" data-g="${k}"><div class="art">${a}</div><b>${t(k)}</b><span>${t(k + "S")}</span></button>`).join("")}</div></div>`;
