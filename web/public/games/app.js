@@ -7,7 +7,7 @@ const T = {
     dom: "Dominoes", domS: "Gulf partnership rules, 4 seats",
     bal: "Baloot", balS: "Sun and Hokm, to 152",
     bj: "Blackjack", bjS: "Against the dealer, points only",
-    friend: "Friend", computer: "Computer", easy: "Easy", hard: "Hard", size: "Board", play: "Play",
+    friend: "Same phone", computer: "Computer", easy: "Easy", hard: "Hard", size: "Board", play: "Play",
     opponent: "Play against", level: "Level", you: "You", draw: "Draw", newGame: "New game", wins: "wins", turnOf: "Turn",
     rules: "Rules", block: "Block (to 100)", fives: "All fives (to 150)",
     us: "Us", them: "Them", pass: "Pass", yourTurn: "Your turn", choose: "Choose an end", knock: "Knock (pass)",
@@ -36,7 +36,7 @@ const T = {
     dom: "دومينو", domS: "قوانين الخليج، أربعة لاعبين",
     bal: "بلوت", balS: "صن وحكم، إلى 152",
     bj: "بلاك جاك", bjS: "ضد الموزع، نقاط فقط",
-    friend: "صديق", computer: "الكمبيوتر", easy: "سهل", hard: "صعب", size: "اللوح", play: "العب",
+    friend: "نفس الجوال", computer: "الكمبيوتر", easy: "سهل", hard: "صعب", size: "اللوح", play: "العب",
     opponent: "العب ضد", level: "المستوى", you: "أنت", draw: "تعادل", newGame: "لعبة جديدة", wins: "يفوز", turnOf: "الدور",
     rules: "القوانين", block: "قفل (إلى 100)", fives: "الخمسات (إلى 150)",
     us: "لنا", them: "لهم", pass: "باس", yourTurn: "دورك", choose: "اختر الطرف", knock: "دق (باس)",
@@ -60,6 +60,11 @@ const T = {
     },
   }
 };
+const T2 = {
+  en: { back: "Leave", online: "Friend's phone", haveCode: "Have a code?", codePh: "ABCD", joinBtn: "Join", roomCode: "Room code", sendFriend: "Send this link to your friend, or tell them the code.", shareBtn: "Share the link", copied: "Link copied", waitFriend: "Waiting for your friend…", yourTurn: "Your turn", theirTurn: "Their turn", youAre: "You are", friendN: "Friend", noRoom: "That room is gone or the code is wrong.", full: "That room already has two players.", noVenue: "Open the games from the table QR to play with a friend.", youWin: "You win", theyWin: "Friend wins", again: "Play again", offline: "Connection lost, trying again…", joinHint: "Your friend scans the same table QR, opens Table games, XO, then types the code." },
+  ar: { back: "خروج", online: "جوال الصديق", haveCode: "عندك رمز؟", codePh: "ABCD", joinBtn: "انضم", roomCode: "رمز الغرفة", sendFriend: "أرسل هذا الرابط لصديقك أو أعطه الرمز.", shareBtn: "شارك الرابط", copied: "تم نسخ الرابط", waitFriend: "ننتظر صديقك…", yourTurn: "دورك", theirTurn: "دور صديقك", youAre: "أنت", friendN: "صديق", noRoom: "الغرفة غير موجودة أو الرمز خاطئ.", full: "الغرفة فيها لاعبان بالفعل.", noVenue: "افتح الألعاب من رمز QR الطاولة للعب مع صديق.", youWin: "فزت", theyWin: "صديقك فاز", again: "العب مرة أخرى", offline: "انقطع الاتصال، نحاول من جديد…", joinHint: "صديقك يمسح نفس رمز QR للطاولة، يفتح ألعاب الطاولة ثم XO ويكتب الرمز." }
+};
+Object.assign(T.en, T2.en); Object.assign(T.ar, T2.ar);
 const S = { lang: "en", screen: "lobby" };
 /* where this was opened from: the venue and table are passed on by the guest page (?v=roshinah&t=<table code>&l=ar) */
 const P = new URLSearchParams(location.search);
@@ -170,15 +175,18 @@ function lobby() {
 const XS = { vs: "computer", level: "hard", n: 3, score: { X: 0, O: 0, draw: 0 }, G: null };
 function xoSetup() {
   app.innerHTML = `<div class="opts">
-    <div><div class="lab">${t("opponent")}</div>${seg("xoVs", [["computer", t("computer")], ["friend", t("friend")]], XS.vs)}</div>
+    <div><div class="lab">${t("opponent")}</div>${seg("xoVs", [["computer", t("computer")], ["friend", t("friend")], ["online", t("online")]], XS.vs)}</div>
     <div id="lvl"><div class="lab">${t("level")}</div>${seg("xoLv", [["easy", t("easy")], ["hard", t("hard")]], XS.level)}</div>
     <div><div class="lab">${t("size")}</div>${seg("xoN", [["3", "3 × 3"], ["4", "4 × 4"]], String(XS.n))}</div>
-    <button class="btn" id="xoGo">${t("play")}</button></div>`;
+    <button class="btn" id="xoGo">${t("play")}</button>
+    <div class="joinbox"><div class="lab">${t("haveCode")}</div><div class="row"><input id="roomIn" class="code" maxlength="4" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="${t("codePh")}" aria-label="${t("roomCode")}"><button class="btn alt" id="roomJoin">${t("joinBtn")}</button></div><p class="mute" style="margin:6px 0 0;font-size:13px">${t("joinHint")}</p></div></div>`;
+  $("roomJoin").onclick = () => olJoin($("roomIn").value);
+  $("roomIn").oninput = (e) => { e.target.value = e.target.value.replace(/[^a-zA-Z]/g, "").toUpperCase(); };
   $("lvl").hidden = XS.vs !== "computer";
   bindSeg("xoVs", (v) => { XS.vs = v; xoSetup(); });
   bindSeg("xoLv", (v) => { XS.level = v; xoSetup(); });
   bindSeg("xoN", (v) => { XS.n = +v; xoSetup(); });
-  $("xoGo").onclick = () => { XS.score = { X: 0, O: 0, draw: 0 }; xoNew(); };
+  $("xoGo").onclick = () => { if (XS.vs === "online") return olCreate(); XS.score = { X: 0, O: 0, draw: 0 }; xoNew(); };
 }
 function xoNew() { unitStart("xo"); XS.G = XO.newGame(XS.n); xoDraw(); }
 // the X and the O are drawn here as light vector shapes (no pictures to download)
@@ -209,6 +217,90 @@ async function xoAfter(me) {
     await wait(450); if (me !== gen) return;
     XO.move(G, XO.bot(G, XS.level)); sfx.clack(); xoAfter(me);
   }
+}
+
+/* ===== XO with a friend on their own phone (the server holds the board; phones ask for it about once a second) ===== */
+const OL = { code: "", token: "", v: 0, st: null, busy: false };
+async function olApi(method, body, query) {
+  const r = await fetch("/api/games/room" + (query || ""), { method, headers: { "content-type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+  const j = r.status === 204 ? null : await r.json().catch(() => ({}));
+  return { status: r.status, j };
+}
+function olSave() { store.set("room-" + OL.code, OL.token); }
+async function olCreate() {
+  if (!CTX.v) return toast(t("noVenue"), 2600);
+  const me = gen, { status, j } = await olApi("POST", { act: "create", venue: CTX.v, n: XS.n }).catch(() => ({ status: 0 }));
+  if (me !== gen) return;
+  if (status !== 200) return toast(status === 429 ? t("offline") : t("noVenue"), 2600);
+  OL.code = j.code; OL.token = j.token; OL.v = j.version; OL.st = j; olSave(); unitStart("xo"); olDraw(); olLoop(me);
+}
+async function olJoin(raw) {
+  const code = String(raw || "").toUpperCase().replace(/[^A-Z]/g, "");
+  if (code.length !== 4) return toast(t("noRoom"), 2200);
+  const me = gen, saved = store.get("room-" + code, "");
+  if (saved) { // same phone coming back to a room it already holds a seat in
+    const { status, j } = await olApi("GET", null, `?code=${code}&token=${encodeURIComponent(saved)}`).catch(() => ({ status: 0 }));
+    if (me !== gen) return;
+    if (status === 200 && j.seat) { OL.code = code; OL.token = saved; OL.v = j.version; OL.st = j; unitStart("xo"); olDraw(); return olLoop(me); }
+  }
+  const { status, j } = await olApi("POST", { act: "join", code }).catch(() => ({ status: 0 }));
+  if (me !== gen) return;
+  if (status === 200) { OL.code = code; OL.token = j.token; OL.v = j.version; OL.st = j; olSave(); unitStart("xo"); sfx.win(); olDraw(); return olLoop(me); }
+  toast(status === 409 ? t("full") : status === 0 ? t("offline") : t("noRoom"), 2600);
+}
+async function olLoop(me) {
+  let fails = 0;
+  while (me === gen && OL.code) {
+    await wait(OL.st && OL.st.joined ? 1100 : 1500);
+    if (me !== gen) return;
+    const { status, j } = await olApi("GET", null, `?code=${OL.code}&token=${encodeURIComponent(OL.token)}&since=${OL.v}`).catch(() => ({ status: 0 }));
+    if (me !== gen) return;
+    if (status === 0 || status >= 500) { if (++fails === 3) toast(t("offline"), 2000); continue; }
+    fails = 0;
+    if (status === 404) { toast(t("noRoom"), 2600); OL.code = ""; return xoSetup(); }
+    if (status === 200) olApply(j);
+  }
+}
+function olApply(j) {
+  const was = OL.st;
+  OL.v = j.version; OL.st = j;
+  if (!was || !was.joined) { if (j.joined) sfx.win(); }
+  else if (j.b.join("") !== was.b.join("")) sfx.clack();
+  if (j.win && !(was && was.win)) { unitEnd("finished"); j.win === j.seat ? sfx.win() : sfx.soft(); }
+  if (was && was.win && !j.win) unitStart("xo");
+  olDraw();
+}
+async function olMove(i) {
+  const st = OL.st; if (OL.busy || !st || !st.joined || st.win || st.turn !== st.seat || st.b[i]) return;
+  OL.busy = true; const me = gen;
+  const b = st.b.slice(); b[i] = st.seat; OL.st = { ...st, b, turn: st.seat === "X" ? "O" : "X" }; sfx.clack(); olDraw(); // shows at once; the server then confirms
+  const { status, j } = await olApi("POST", { act: "move", code: OL.code, token: OL.token, i }).catch(() => ({ status: 0 }));
+  OL.busy = false; if (me !== gen) return;
+  if (status === 200) olApply(j); else { OL.st = st; olDraw(); OL.v = 0; }
+}
+async function olAgain() {
+  const me = gen, { status, j } = await olApi("POST", { act: "again", code: OL.code, token: OL.token }).catch(() => ({ status: 0 }));
+  if (me === gen && status === 200) olApply(j);
+}
+function olLink() { const q = new URLSearchParams({ v: CTX.v, l: S.lang, room: OL.code }); if (CTX.t) q.set("t", CTX.t); return location.origin + "/games?" + q.toString(); }
+function olDraw() {
+  const G = OL.st, you = G.seat, other = you === "X" ? "O" : "X";
+  if (!G.joined) {
+    app.innerHTML = `<div class="waitbox"><div class="lab">${t("roomCode")}</div><div class="bigcode" dir="ltr">${esc(OL.code)}</div>
+      <p class="res">${t("waitFriend")}</p><p class="mute">${t("sendFriend")}</p>
+      <div class="row"><button class="btn" id="olShare">${t("shareBtn")}</button><button class="btn alt" id="olLeave">${t("back")}</button></div></div>`;
+    $("olShare").onclick = async () => { const url = olLink(); try { if (navigator.share) return await navigator.share({ title: t("lobbyT"), text: "XO", url }); } catch (e) { return; } try { await navigator.clipboard.writeText(url); toast(t("copied")); } catch (e) { toast(url, 4000); } };
+    $("olLeave").onclick = () => go("lobby");
+    return;
+  }
+  const status = G.win ? (G.win === "draw" ? t("draw") : G.win === you ? t("youWin") : t("theyWin")) : G.turn === you ? t("yourTurn") : t("theirTurn");
+  app.innerHTML = `<div class="score"><div>${t("you")} · ${you}<b>${G.score[you]}</b></div><div>${t("draw")}<b>${G.score.draw}</b></div><div>${t("friendN")} · ${other}<b>${G.score[other]}</b></div></div>
+    <p class="res ${!G.win && G.turn === you ? "mine" : ""}">${esc(status)}</p>
+    <div class="xo" style="grid-template-columns:repeat(${G.n},1fr)">${G.b.map((v, i) => `<button data-i="${i}" class="${v} ${G.line && G.line.includes(i) ? "win" : ""}" aria-label="${v || i + 1}" ${v || G.win || G.turn !== you ? "disabled" : ""}>${v ? piece(v) : ""}</button>`).join("")}</div>
+    <div class="row">${G.win ? `<button class="btn" id="olAgain">${t("again")}</button>` : ""}<button class="btn alt" id="olLeave">${t("back")}</button></div>`;
+  app.querySelector(".xo").onclick = (e) => { const b = e.target.closest("[data-i]"); if (b) olMove(+b.dataset.i); };
+  if ($("olAgain")) $("olAgain").onclick = olAgain;
+  $("olLeave").onclick = () => go("lobby");
 }
 
 /* ===== DOMINOES ===== */
@@ -385,6 +477,11 @@ function bjAfter() {
 $("back").onclick = () => go("lobby");
 $("help").onclick = () => showHow(S.screen);
 $("lang").onclick = () => { S.lang = S.lang === "en" ? "ar" : "en"; paintChrome(); go(S.screen === "lobby" ? "lobby" : S.screen); };
-const boot = () => { paintChrome(); track("open", "lobby", 0, "open"); go("lobby"); };
+const boot = () => {
+  paintChrome(); track("open", "lobby", 0, "open"); go("lobby");
+  // a friend's link (?room=ABCD) goes straight into their game
+  const room = (P.get("room") || "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4);
+  if (room.length === 4) { store.set("seen-xo", true); go("xo"); XS.vs = "online"; olJoin(room); }
+};
 boot();
 }
