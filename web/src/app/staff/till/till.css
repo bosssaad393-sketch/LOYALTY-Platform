@@ -109,6 +109,10 @@
 @media (min-width: 1200px) {
   .tl-body { grid-template-columns: minmax(0, 1fr) 400px; }
   .tl-tiles { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); }
+  .tl-id { flex: none; }
+  .tl-venue { font-size: 17px; overflow: visible; }
+  .tl-wait { display: none; }
+  .tl-ordernew { padding-inline: 20px; }
 }
 
 /* Portrait and phone: the table is a sheet from the bottom. */
