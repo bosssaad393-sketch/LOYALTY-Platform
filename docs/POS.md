@@ -123,6 +123,10 @@ ticket** on each round. Bills and receipts print from `/staff/receipt/<bill>` as
 Set-up on each printing tablet or PC (one time, no app to install): add the receipt or kitchen printer (network/Wi-Fi
 or USB) as the device's printer with 80 mm paper, then start Chrome or Edge for the till with `--kiosk-printing` so pages
 print straight to the default printer without the print box. Without it, the print box opens once per ticket.
+Auto-print is ON by default on every kitchen screen (2026-12-21); a screen someone switched off stays off on that device.
+Sound comes on by itself where the browser allows it: add `--autoplay-policy=no-user-gesture-required` to the same
+start line (Mac: `open -na "Google Chrome" --args --kiosk-printing --autoplay-policy=no-user-gesture-required
+https://<venue>/staff?go=kitchen`); otherwise the first touch on the screen switches it on.
 Printers that speak only raw ESC/POS over the network need a print server or the maker's driver; that is checked on
 site with the venue's own printer model.
 

@@ -63,9 +63,10 @@ function KitchenScreen({ venue, startLocked }: { venue: string; startLocked: boo
   });
   const [picking, setPicking] = useState(false);
   // Kitchen printer (2026-12-13): print each new round for this station on the printer this tablet prints to.
+  // On by default (Saad, 2026-12-21: "keep this automatically open"): only a screen someone switched off stays off.
   const [autoPrint, setAutoPrint] = useState<boolean>(() => {
-    if (typeof window === "undefined") return false;
-    try { return localStorage.getItem(PRINT_KEY) === "1"; } catch { return false; }
+    if (typeof window === "undefined") return true;
+    try { return localStorage.getItem(PRINT_KEY) !== "0"; } catch { return true; }
   });
   const [sound, setSound] = useState(false);
   const audio = useRef<AudioContext | null>(null);
@@ -146,6 +147,9 @@ function KitchenScreen({ venue, startLocked }: { venue: string; startLocked: boo
       const wl = (navigator as unknown as { wakeLock?: { request: (k: "screen") => Promise<{ release: () => Promise<void> }> } }).wakeLock;
       if (wl && !lock) void wl.request("screen").then((l) => { lock = l; }).catch(() => {});
     };
+    // Sound on from the start where the browser allows it (a kiosk Chrome with the autoplay flag, or the site's sound
+    // set to Allow); otherwise the first touch switches it on.
+    wake();
     window.addEventListener("click", wake);
     window.addEventListener("keydown", wake);
     return () => { window.removeEventListener("click", wake); window.removeEventListener("keydown", wake); void lock?.release().catch(() => {}); };

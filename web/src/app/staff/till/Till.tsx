@@ -196,6 +196,8 @@ function TillScreen({ venue, role, locked: startLocked = false }: { venue: strin
     };
     // On the finished tap ("click"), never on the press: the label gets shorter when sound comes on, and if that
     // happened mid-press the buttons would slide from under the finger and the first tap would be lost (2026-12-08).
+    // Tried once on open too: where the browser allows sound without a touch, alerts are on from the start (2026-12-21).
+    wake();
     window.addEventListener("click", wake);
     window.addEventListener("keydown", wake);
     return () => { window.removeEventListener("click", wake); window.removeEventListener("keydown", wake); };
