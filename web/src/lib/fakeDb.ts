@@ -248,6 +248,18 @@ function seedStore(): Record<string, Row[]> {
   table_requests: [],
   payments: [],
   audit_log: [],
+  // Sample table-game plays so the owner's Games screen shows something in the demo: invented numbers, not real guests.
+  game_events: (() => {
+    const out: Row[] = [];
+    const games = ["xo", "dom", "bal", "bj", "xo", "dom", "xo", "bj"];
+    for (let i = 0; i < 40; i++) {
+      const hoursAgo = 2 + ((i * 7) % 150);
+      const kind = i % 4 === 3 ? "open" : "play";
+      const game = kind === "open" ? "lobby" : games[i % games.length];
+      out.push({ id: fakeId(900 + i), venue_id: VENUE, table_id: null, kind, game, seconds: kind === "open" ? 0 : 40 + ((i * 53) % 420), outcome: kind === "open" ? "open" : i % 5 === 0 ? "left" : "finished", lang: i % 3 === 0 ? "ar" : "en", created_at: new Date(Date.now() - hoursAgo * 3600_000).toISOString() });
+    }
+    return out;
+  })(),
   // Sample feedback so the owner's Feedback screen is not empty in the demo. The words are examples, not real guests'.
   feedback: ([
     [5, "Sample: lovely evening, the staff remembered our usual order.", 2],
