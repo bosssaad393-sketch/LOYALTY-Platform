@@ -203,7 +203,9 @@ function WaiterScreen({ venue, locked: startLocked = false }: { venue: string; l
   }
 
   if (!table) {
-    const list: WaiterTile[] = area === "mine" ? urgent : (areas.find((a) => a.key === area)?.tables ?? data.tables).map((tb) => tiles.find((x) => x.id === tb.id)!).filter(Boolean);
+    // Nothing waiting on "Needs me": show every table straight away, so the waiter never lands on an empty screen.
+    const quiet = area === "mine" && urgent.length === 0;
+    const list: WaiterTile[] = area === "mine" && !quiet ? urgent : (areas.find((a) => a.key === area)?.tables ?? data.tables).map((tb) => tiles.find((x) => x.id === tb.id)!).filter(Boolean);
     return (
       <main className="wt" dir={t.dir} lang={t.lang}>
         {bar}
@@ -216,8 +218,9 @@ function WaiterScreen({ venue, locked: startLocked = false }: { venue: string; l
             <button key={a.key} type="button" className={`wt-area${area === a.key ? " on" : ""}`} aria-pressed={area === a.key} onClick={() => setArea(a.key)}>{t(a.label)}</button>
           ))}
         </nav>
+        {quiet && <p className="wt-hint">{t("Nothing waiting. All tables:")}</p>}
         {list.length === 0 ? (
-          <p className="wt-empty">{area === "mine" ? t("Nothing waiting. Pick an area to take an order.") : t("No tables here.")}</p>
+          <p className="wt-empty">{t("No tables here.")}</p>
         ) : (
           <ul className="wt-tables">
             {list.map((x) => (

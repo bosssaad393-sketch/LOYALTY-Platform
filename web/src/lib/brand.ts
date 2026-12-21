@@ -192,6 +192,12 @@ export function brandTokens(c: BrandColors): Record<string, string> {
     "--deep": mix(c.bg, "#000000", 0.45),
     "--shade-rgb": toRgb(mix(c.bg, "#000000", 0.6)).join(" "),
     "--gold-hi-rgb": toRgb(mix(c.accent, "#ffffff", 0.6)).join(" "),
+    // Glass finish colours as plain values (glass.css used color-mix(), which old Android browsers such as the
+    // Sunmi V2s's cannot read: the screen went white with grey text).
+    "--bg-rgb": toRgb(c.bg).join(" "),
+    "--glass-ground": mix(c.bg, "#000000", 0.3),
+    "--glass-muted": mix(c.text, c.bg, 0.18),
+    "--glass-dim": mix(c.text, c.bg, 0.36),
     // A client's own look keeps its marble photo under a dark layer and the moving network; the Orbyn look has its own ground.
     "--scrim-a": "0.93",
     "--net": "block",
