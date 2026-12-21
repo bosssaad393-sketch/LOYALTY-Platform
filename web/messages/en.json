@@ -313,6 +313,8 @@
     "myBill": "See my bill",
     "feedback": "Tell the manager",
     "feedbackSub": "A private note. Only the manager reads it.",
+    "games": "Table games",
+    "gamesSub": "Play XO, dominoes, Baloot or blackjack while your food comes.",
     "yourBill": "Your bill so far",
     "talk": "Talk to {name}",
     "talkSub": "Our voice assistant. Ask about the menu or a table.",

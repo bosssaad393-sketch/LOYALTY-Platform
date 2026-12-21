@@ -22,6 +22,7 @@ import AutoMessages from "./AutoMessages";
 import Activity from "./Activity";
 import Bookings from "./Bookings";
 import Orders from "./Orders";
+import Games from "./Games";
 import VenueMark from "@/components/VenueMark";
 import type { Call, Me, Tab } from "./types";
 import { LangToggle, UiLangProvider, useT, type UiLang } from "@/lib/uiLang";
@@ -39,6 +40,7 @@ const TABS: { id: Tab; label: string; ownerOnly?: boolean; pointsOnly?: boolean;
   { id: "bookings", label: tx("Bookings"), visitOnly: true },
   { id: "guests", label: tx("Profiles") },
   { id: "feedback", label: tx("Feedback") },
+  { id: "games", label: tx("Games"), visitOnly: true },
   { id: "rules", label: tx("Rules") },
   { id: "offers", label: tx("Offers") },
   { id: "branches", label: tx("Branches"), visitOnly: true },
@@ -180,6 +182,7 @@ function OwnerScreen({ initialMe, initialTab = "overview", brand, sample = null,
               {current === "orders" && !stampVenue && <Orders call={call} />}
               {current === "guests" && <Guests call={call} isOwner={isOwner} visitVenue={visitVenue} />}
               {current === "feedback" && <Feedback call={call} stampVenue={stampVenue} />}
+              {current === "games" && visitVenue && <Games call={call} />}
               {current === "rules" && <Rules call={call} isOwner={isOwner} visitVenue={visitVenue} />}
               {current === "offers" && <Offers call={call} isOwner={isOwner} venue={venue} composeSignal={compose} visitVenue={visitVenue} />}
               {current === "assistant" && isOwner && !stampVenue && <Assistant call={call} />}

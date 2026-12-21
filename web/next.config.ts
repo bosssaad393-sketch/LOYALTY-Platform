@@ -56,6 +56,10 @@ const nextConfig: NextConfig = {
     "/owner.webmanifest": ["./public/venues/*/app-192.png"],
     "/staff.webmanifest": ["./public/venues/*/app-192.png"],
   },
+  // The table games are a static page in public/games.
+  async rewrites() {
+    return [{ source: "/games", destination: "/games/index.html" }, { source: "/games/", destination: "/games/index.html" }];
+  },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },

@@ -6,6 +6,21 @@
 export const tx = (en: string) => en;
 
 export const AR: Record<string, string> = {
+  "No games played yet. Guests find them on their table page under Table games.": "لم تُلعب أي لعبة بعد. يجدها الضيوف في صفحة طاولتهم تحت ألعاب الطاولة.",
+  "By day": "حسب اليوم",
+  "By game": "حسب اللعبة",
+  "{n} played to the end": "{n} أُكملت حتى النهاية",
+  "Average play": "متوسط اللعب",
+  "times guests looked": "مرة اطّلع فيها الضيوف",
+  "Menu opened": "فتح قائمة الألعاب",
+  "last {n} days": "آخر {n} يوماً",
+  "Games played": "الألعاب التي لُعبت",
+  "How often guests play the table games while they wait. Use this to decide whether to keep them.": "كم مرة يلعب الضيوف ألعاب الطاولة وهم ينتظرون. استخدم هذا لتقرر هل تبقيها.",
+  "Blackjack": "بلاك جاك",
+  "Baloot": "بلوت",
+  "Dominoes": "دومينو",
+  "XO": "إكس أو",
+  "Games": "الألعاب",
   // ---- Sign-in (PIN pad)
   "Owner": "المالك",
   "Staff": "الموظفون",
