@@ -6,6 +6,7 @@ import { brandVenue } from "@/lib/brand";
 import { getVenue } from "@/lib/supabase";
 import { staffPinAllowed, tillCookie, tillKeyFrom } from "@/lib/trustedTills";
 import { doorCookie, doorOpenFor } from "@/lib/staffDoor";
+import { staffHome } from "@/lib/staffHome";
 
 // venue: the venue this screen belongs to (the till and owner screens send it). Without it, the deployment's own venue.
 const Input = z.object({ pin: z.string().regex(/^\d{4,6}$/), area: z.enum(["owner", "staff"]).optional(), venue: z.string().regex(/^[a-z0-9-]{1,60}$/).optional() });
@@ -40,7 +41,9 @@ export async function POST(request: Request) {
   const area = areaFor(r.staff.role, parsed.data.area);
   if (area === "staff" && !door) return fail("That PIN is not right.", 401);
   const session = makeSessionValue(r.staff.id, area);
-  const res = Response.json({ name: r.staff.name, role: r.staff.role, venue: r.staff.venueName });
+  // A PIN with its own screen (0061), e.g. the Sunmi waiter PIN: the till screen opens it straight away.
+  const home = area === "staff" ? await staffHome(r.staff.venueId, r.staff.id) : null;
+  const res = Response.json({ name: r.staff.name, role: r.staff.role, venue: r.staff.venueName, ...(home ? { home } : {}) });
   res.headers.append("set-cookie", sessionCookie(area, session.value, session.maxAge));
   // Each till sign-in renews the staff door for another 400 days.
   if (area === "staff") res.headers.append("set-cookie", doorCookie());

@@ -8,6 +8,7 @@ import { isStampVenue, isVisitVenue } from "@/lib/venueKind";
 import { tableFloorOn } from "@/lib/tableOrders";
 import { notFound, redirect } from "next/navigation";
 import { staffDoorOpen } from "@/lib/staffDoor";
+import { staffHome } from "@/lib/staffHome";
 import StaffApp from "./StaffApp";
 
 export function generateMetadata(): Metadata {
@@ -24,6 +25,9 @@ export default async function StaffPage({ searchParams }: PageProps<"/staff">) {
   const { look, go } = await searchParams;
   const staff = await currentStaff("staff");
   if (staff && (go === "till" || go === "kitchen" || go === "waiter" || go === "stock")) redirect(`/staff/${go}`);
+  // Signed in with a PIN that has its own screen (0061): that screen, every time.
+  const home = staff ? await staffHome(staff.venueId, staff.id) : null;
+  if (home) redirect(`/staff/${home}`);
   const lang = await staffLang();
   const [stampVenue, visitVenue] = await Promise.all([isStampVenue(brandProps().slug), isVisitVenue(brandProps().slug)]);
   return <StaffApp lang={lang} stampVenue={stampVenue} visitVenue={visitVenue} tableBoard={!stampVenue && (!visitVenue || (staff ? await tableFloorOn(staff.venueId) : false))} brand={brandProps()} look={loginLook("staff", look)} initialMe={staff ? { name: staff.name, role: staff.role, venue: staff.venueName } : null} />;

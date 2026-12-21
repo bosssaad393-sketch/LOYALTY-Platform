@@ -5,18 +5,19 @@ import { withOwner } from "@/lib/ownerApi";
 import { generatePin, pinProblem, setPin } from "@/lib/pin";
 import { waitingIds } from "@/lib/teamInvite";
 import { listBranches } from "@/lib/branchesDb";
+import { HOME_SCREENS, setStaffHome, staffHomes } from "@/lib/staffHome";
 
 export async function GET() {
   return withOwner(async (staff) => {
     const { data, error } = await db().from("staff_users").select("id, name, role, active, pin_lookup, branch_id").eq("venue_id", staff.venueId).neq("role", "developer").order("created_at");
     if (error) throw error;
-    const waiting = await waitingIds(staff.venueId);
-    const team = (data ?? []).map((s) => ({ id: s.id, name: s.name, role: s.role, active: s.active, hasPin: !!s.pin_lookup, branchId: (s as { branch_id?: string | null }).branch_id ?? null, me: s.id === staff.id, waiting: waiting.has(s.id as string) }));
+    const [waiting, homes] = await Promise.all([waitingIds(staff.venueId), staffHomes(staff.venueId)]);
+    const team = (data ?? []).map((s) => ({ home: homes.get(s.id as string) ?? null, id: s.id, name: s.name, role: s.role, active: s.active, hasPin: !!s.pin_lookup, branchId: (s as { branch_id?: string | null }).branch_id ?? null, me: s.id === staff.id, waiting: waiting.has(s.id as string) }));
     return Response.json({ team });
   }, true);
 }
 
-const Invite = z.object({ name: z.string().trim().min(1).max(60), role: z.enum(["staff", "manager"]), pin: z.string().max(8).optional(), branchId: z.uuid().nullable().optional() });
+const Invite = z.object({ name: z.string().trim().min(1).max(60), role: z.enum(["staff", "manager"]), pin: z.string().max(8).optional(), branchId: z.uuid().nullable().optional(), home: z.enum(HOME_SCREENS).nullable().optional() });
 
 /** Adds a team member and returns a one-time PIN to hand over in person. No email or password. */
 export async function POST(request: Request) {
@@ -48,6 +49,8 @@ export async function POST(request: Request) {
       pin = "";
     }
     if (!pin) throw new Error("could not make a free PIN");
+    // The screen this PIN opens (0061). Before 0061 the member is still added, without one.
+    if (parsed.data.home) await setStaffHome(staff.venueId, data.id as string, parsed.data.home).catch(() => "not_ready");
     await db().from("audit_log").insert({ venue_id: staff.venueId, actor: staff.id, action: "staff_added", detail: { name, role } });
     return Response.json({ name, role, pin }, { headers: { "cache-control": "no-store" } });
   }, true);
@@ -55,10 +58,20 @@ export async function POST(request: Request) {
 
 const Toggle = z.object({ id: z.uuid(), active: z.boolean() });
 const Move = z.object({ id: z.uuid(), branchId: z.uuid().nullable() });
+const Home = z.object({ id: z.uuid(), home: z.enum(HOME_SCREENS).nullable() });
 
 export async function PATCH(request: Request) {
   return withOwner(async (staff) => {
     const body = await request.json().catch(() => null);
+    // { id, home }: the screen this person's PIN opens (0061), null = the device decides.
+    const home = Home.safeParse(body);
+    if (home.success && "home" in (body as object)) {
+      const r = await setStaffHome(staff.venueId, home.data.id, home.data.home);
+      if (r === "not_ready") return fail("This needs a database update first.", 409);
+      if (r === "not_found") return fail("Team member not found.", 404);
+      await db().from("audit_log").insert({ venue_id: staff.venueId, actor: staff.id, action: "staff_home_changed", detail: { staff: home.data.id, home: home.data.home } });
+      return Response.json({ ok: true });
+    }
     // { id, branchId }: put a team member at one branch (null = may work at every branch).
     const move = Move.safeParse(body);
     if (move.success && !("active" in (body as object))) {
