@@ -48,3 +48,9 @@ To keep it running after a restart: Windows Task Scheduler "At log on" > `node C
 - Tickets print the English dish names. Arabic on paper depends on the printer model (some need the text sent as a
   picture); tell us the model and we will add it.
 - Kitchen screens and kitchen printers can be used together; the printer is just the paper copy.
+
+## Quick set-up for Al Roshinah (Mac or PC)
+
+1. In the `hub` folder run `node setup.mjs` (Node 22+). Type the owner email and password once; it makes the hub key and writes `config.json` (food printer 192.168.100.64, drinks printer 192.168.100.150, both port 9100). The password is never stored.
+2. Run `node hub.mjs`. Leave it running (Mac: also turn off sleep, Settings > Battery > Options).
+3. Open the till and kitchen from this Mac: `http://<this Mac's IP>:8787/staff/till`. Every new round, from the QR code, the till or a handheld, prints by itself, with no browser print window and no Chrome kiosk flag.
