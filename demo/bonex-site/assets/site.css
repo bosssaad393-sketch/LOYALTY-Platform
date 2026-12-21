@@ -1282,3 +1282,44 @@ body::before{content:"";position:fixed;inset:0;z-index:-2;pointer-events:none;
 .ecard.more{background:var(--indigo)}
 .ed .head,.ed-txt .head{text-align:start;justify-items:start;margin-inline:0;max-width:none}
 .ed .head .eyebrow{justify-content:flex-start}
+
+/* v10.5 PHONE PASS: no pinned scenes, single-column visit, readable cards, real tap sizes */
+@media (max-width:900px){
+ .state{min-height:0;padding-block:64px}
+ .scrub span{opacity:1!important}
+ .scrub{font-size:clamp(26px,7vw,36px);line-height:1.22}
+ .zoom-pin{height:auto;min-height:0;background:transparent}
+ .zoom-img{position:relative;inset:auto;aspect-ratio:4/5;clip-path:none!important}
+ .zoom-img img{transform:none!important}
+ .zoom-cap{position:absolute;bottom:28px;opacity:1!important;transform:none!important}
+ .zoom-cap .h2.xl{font-size:clamp(32px,9vw,44px)}
+ .visit{grid-template-columns:minmax(0,1fr)!important;gap:28px}
+ .visit .img{position:relative;top:0;aspect-ratio:4/3;order:-1}
+ .sp-row h3,.sp-row.on h3{opacity:1}
+ .sp-row h3{font-size:clamp(24px,6.6vw,30px);line-height:1.15}
+ .h2{font-size:clamp(28px,7.6vw,38px);line-height:1.15}
+ .h2.xl{font-size:clamp(32px,9vw,46px)}
+ .cta h2{font-size:clamp(36px,10vw,52px);transform:none!important}
+ .sec .head{max-width:none}
+ .dcard .img:not(:has(img)),.dcard .img:has(.mono){aspect-ratio:auto!important;min-height:0;height:96px}
+ .dcard .mono{font-size:44px}
+ .head.row,.vhead,.visit .head{grid-template-columns:minmax(0,1fr)!important}
+}
+@media (max-width:760px){
+ .cgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+ .ccard{padding:0 0 14px;min-height:0}
+ .ccard>:not(.cimg):not(picture){padding-inline:12px}
+ .ccard .t{font-size:15.5px;line-height:1.25;min-height:2.5em;margin-top:12px;padding-inline-end:4px}
+ .ccard .card-arrow{display:none}
+ .ccard .cimg{aspect-ratio:1/1!important}
+ a.link,.panel li a,.tags a,.contact a,.ccard a{min-height:44px;display:inline-flex;align-items:center}
+ .phtag{display:none}
+}
+@media (max-width:380px){.cgrid{gap:10px}.ccard .t{font-size:14.5px}}
+.prose{grid-template-columns:minmax(0,1fr)}
+.prose>*,.klist,.klist dd,.ticks li,.tags{min-width:0;overflow-wrap:anywhere}
+@media (max-width:760px){.dcard h3 a{min-height:44px;display:inline-flex;align-items:center}}
+@media (max-width:760px){
+ .btns{flex-wrap:wrap}.btns .btn{white-space:normal;max-width:100%;text-align:center}
+ .profile .btns .btn{flex:1 1 100%}
+ .klist dd a,.klist a,.contact-list a,dd a{min-height:44px;display:inline-flex;align-items:center}}

@@ -125,7 +125,8 @@ function frame(){ticking=false;var y=W.scrollY,vh=W.innerHeight;
 function onScroll(){if(!ticking){ticking=true;requestAnimationFrame(frame)}}
 if(lenis)lenis.on("scroll",onScroll);else W.addEventListener("scroll",onScroll,{passive:true});
 /* ---------- GSAP ScrollTrigger: pinned, scrubbed scenes ---------- */
-if(ST){var g=W.gsap;g.registerPlugin(ST);if(lenis)lenis.on("scroll",ST.update);
+var phone=W.innerWidth<=900;if(phone){html.classList.add("phone");scrubs.forEach(function(s){[].slice.call(s.w).forEach(function(w){w.style.opacity=1})})}
+if(ST&&!phone){var g=W.gsap;g.registerPlugin(ST);if(lenis)lenis.on("scroll",ST.update);
  scrubs.forEach(function(s){var sec=s.el.closest(".state")||s.el;
   g.fromTo(s.w,{opacity:0.14},{opacity:1,ease:"none",stagger:0.12,scrollTrigger:{trigger:sec,start:"top top",end:"+=110%",pin:true,scrub:0.4,anticipatePin:1}})});
  var z=d.querySelector("[data-zoom]");
