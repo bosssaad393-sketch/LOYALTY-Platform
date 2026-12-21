@@ -96,6 +96,7 @@ export default function TillSettings({ call, isOwner }: { call: Call; isOwner: b
       <Msg note={note} />
     </form>
     <BenefitQr call={call} isOwner={isOwner} />
+    <VenueHubs call={call} isOwner={isOwner} />
     </>
   );
 }
@@ -144,6 +145,78 @@ function BenefitQr({ call, isOwner }: { call: Call; isOwner: boolean }) {
           {q.data?.url && <button type="button" className="ow-btn" disabled={busy} onClick={remove}>{t("Remove QR")}</button>}
         </div>
       )}
+      <Msg note={note} />
+    </section>
+  );
+}
+
+type Hub = { id: string; name: string; createdAt: string; lastSeenAt: string | null; off: boolean };
+
+/** Keys for the venue hub on the venue PC (hub/README.md). A new key is shown once and never again. Owner only. */
+function VenueHubs({ call, isOwner }: { call: Call; isOwner: boolean }) {
+  const q = useGet<{ hubs: Hub[] }>(call, "/api/owner/hub");
+  const t = useT();
+  const [note, setNote] = useState<Note | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [fresh, setFresh] = useState<{ name: string; key: string } | null>(null);
+
+  async function add(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const form = e.currentTarget;
+    const name = String(new FormData(form).get("name") ?? "").trim();
+    setNote(null); setFresh(null); setBusy(true);
+    const r = await call<{ id: string; key: string }>("/api/owner/hub", "POST", { action: "add", name });
+    setBusy(false);
+    if (r.ok) {
+      setFresh({ name, key: r.data.key });
+      form.reset();
+      q.setData({ hubs: [...(q.data?.hubs ?? []), { id: r.data.id, name, createdAt: new Date().toISOString(), lastSeenAt: null, off: false }] });
+    } else if (r.status !== 401) setNote({ kind: "bad", text: t(r.error) });
+  }
+
+  async function off(id: string) {
+    setNote(null); setBusy(true);
+    const r = await call<{ ok: boolean }>("/api/owner/hub", "POST", { action: "off", id });
+    setBusy(false);
+    if (r.ok) { q.setData({ hubs: (q.data?.hubs ?? []).map((h) => (h.id === id ? { ...h, off: true } : h)) }); setNote({ kind: "ok", text: t("Switched off. That PC can no longer send to the till.") }); }
+    else if (r.status !== 401) setNote({ kind: "bad", text: t(r.error) });
+  }
+
+  if (!isOwner) return null;
+  return (
+    <section className="ow-panel" style={{ marginTop: 16 }} aria-labelledby="ow-h-hub">
+      <h2 className="ow-h" id="ow-h-hub">{t("Venue hub")}</h2>
+      <p className="ow-note">{t("The hub runs on the venue PC: it prints to the kitchen printers and keeps the till working without internet. Add one here, then paste its key into the hub on that PC.")}</p>
+      {q.error && <p className="ow-note">{t(q.error)}</p>}
+      {q.data && (q.data.hubs.length ? (
+        <ul style={{ listStyle: "none", padding: 0, margin: "8px 0", display: "grid", gap: 8 }}>
+          {q.data.hubs.map((h) => (
+            <li key={h.id} style={{ display: "flex", gap: 12, alignItems: "center", justifyContent: "space-between", flexWrap: "wrap" }}>
+              <span>
+                <b>{h.name}</b>{" "}
+                <span className="ow-note">{h.off ? t("Off") : h.lastSeenAt ? `${t("Last seen")} ${new Date(h.lastSeenAt).toLocaleString()}` : t("Not connected yet")}</span>
+              </span>
+              {!h.off && <button type="button" className="ow-btn" disabled={busy} onClick={() => off(h.id)}>{t("Switch off")}</button>}
+            </li>
+          ))}
+        </ul>
+      ) : <p className="ow-note">{t("No hub yet.")}</p>)}
+      {fresh && (
+        <div className="ow-field" role="status">
+          <span className="ow-lbl">{t("Key for")} {fresh.name} — {t("copy it now, it is shown only once")}</span>
+          <input className="ow-in" dir="ltr" readOnly value={fresh.key} onFocus={(e) => e.currentTarget.select()} />
+          <div className="ow-actions">
+            <button type="button" className="ow-btn primary" onClick={() => { void navigator.clipboard?.writeText(fresh.key).then(() => setNote({ kind: "ok", text: t("Copied.") }), () => undefined); }}>{t("Copy key")}</button>
+          </div>
+        </div>
+      )}
+      <form onSubmit={add} className="ow-actions" style={{ alignItems: "flex-end" }}>
+        <label className="ow-field" style={{ flex: 1, margin: 0 }}>
+          <span className="ow-lbl">{t("Hub name")}</span>
+          <input className="ow-in" name="name" required maxLength={40} placeholder={t("Kitchen Mac")} />
+        </label>
+        <button className="ow-btn primary" type="submit" disabled={busy}>{busy ? t("Saving…") : t("Add hub")}</button>
+      </form>
       <Msg note={note} />
     </section>
   );
