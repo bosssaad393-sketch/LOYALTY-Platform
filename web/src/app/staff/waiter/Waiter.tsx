@@ -328,7 +328,7 @@ function WaiterScreen({ venue, locked: startLocked = false }: { venue: string; l
         </section>
       )}
 
-      {suggest.length > 0 && (
+      {suggest.length > 0 && !showTicket && (
         <div className="wt-upsell" aria-label={t("Often ordered with this")}>
           {suggest.map((i) => <button key={i.id} type="button" onClick={() => tapDish(i)}>+ {nm(i)}</button>)}
         </div>
