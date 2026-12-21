@@ -7,7 +7,7 @@ const T = {
     dom: "Dominoes", domS: "Gulf partnership rules, 4 seats",
     bal: "Baloot", balS: "Sun and Hokm, to 152",
     bj: "Blackjack", bjS: "Against the dealer, points only",
-    friend: "Friend", computer: "Computer", easy: "Easy", hard: "Hard", size: "Board", play: "Play",
+    friend: "Same phone", computer: "Computer", easy: "Easy", hard: "Hard", size: "Board", play: "Play",
     opponent: "Play against", level: "Level", you: "You", draw: "Draw", newGame: "New game", wins: "wins", turnOf: "Turn",
     rules: "Rules", block: "Block (to 100)", fives: "All fives (to 150)",
     us: "Us", them: "Them", pass: "Pass", yourTurn: "Your turn", choose: "Choose an end", knock: "Knock (pass)",
@@ -21,7 +21,14 @@ const T = {
     tokens: "Tokens", bet: "Bet", deal: "Deal", hit: "Hit", stand: "Stand", double: "Double", split: "Split",
     out: { bust: "Bust", push: "Push", lose: "Dealer wins", win: "You win", blackjack: "Blackjack!" }, dealer: "Dealer",
     reset: "Refill tokens", pointsOnly: "Tokens are points for fun. They have no value and win no prizes.",
-    suits: { S: "Spades", H: "Hearts", D: "Diamonds", C: "Clubs" }
+    suits: { S: "Spades", H: "Hearts", D: "Diamonds", C: "Clubs" },
+    helpT: "How to play", gotIt: "Got it, let's play", lobbyHint: "Pick a game. Tap ? any time to see how it works.",
+    how: {
+      xo: ["Take turns: tap an empty square to place your mark. You are X and you go first.", "Get 3 in a row (4 on the big board) across, down or diagonally.", "Watch your opponent too: block them when they are about to win.", "Play the computer, or pick Friend and pass the phone."],
+      dom: ["Two teams: you and Abu Saleh against Hamad and Noor. Everyone gets 7 tiles. No drawing.", "Tap a glowing tile to play it. It must match a number at either end of the line. If it fits both ends, choose the side.", "Nothing fits? Tap Knock to pass.", "Empty your hand first and your team scores the points left in the other team's tiles. First team to 100 wins.", "All fives: after your move, if the two open ends add up to a multiple of 5, your team scores that total. Race to 150."],
+      bal: ["Four players, two teams: you and Abu Saleh against Hamad and Noor. You get 5 cards and one card is turned face up.", "Buying: say Hokm (one suit is trump), Sun (no trump) or Pass. The best call wins the bid.", "Play: tap a glowing card. Only the cards you are allowed to play glow. Follow the suit that was led when you can.", "The highest card of the suit takes the trick. In Hokm, trumps beat everything.", "Count points from the tricks you win. The team that bought must win more than half or it loses the hand. First to 152 wins."],
+      bj: ["Get closer to 21 than the dealer without going over.", "Tap the tokens to place a bet, then tap Deal.", "Hit takes another card. Stand keeps your hand. Double doubles the bet for one more card. Split turns a pair into two hands.", "Number cards count their number, J Q K count 10 and an Ace counts 1 or 11. Blackjack pays 3 to 2.", "Tokens are points for fun. They have no value and win no prizes."]
+    },
   },
   ar: {
     games: "الألعاب", lobbyT: "ألعاب المجلس", lobbyS: "العبوا إلى أن يصل طلبكم.",
@@ -29,7 +36,7 @@ const T = {
     dom: "دومينو", domS: "قوانين الخليج، أربعة لاعبين",
     bal: "بلوت", balS: "صن وحكم، إلى 152",
     bj: "بلاك جاك", bjS: "ضد الموزع، نقاط فقط",
-    friend: "صديق", computer: "الكمبيوتر", easy: "سهل", hard: "صعب", size: "اللوح", play: "العب",
+    friend: "نفس الجوال", computer: "الكمبيوتر", easy: "سهل", hard: "صعب", size: "اللوح", play: "العب",
     opponent: "العب ضد", level: "المستوى", you: "أنت", draw: "تعادل", newGame: "لعبة جديدة", wins: "يفوز", turnOf: "الدور",
     rules: "القوانين", block: "قفل (إلى 100)", fives: "الخمسات (إلى 150)",
     us: "لنا", them: "لهم", pass: "باس", yourTurn: "دورك", choose: "اختر الطرف", knock: "دق (باس)",
@@ -43,9 +50,21 @@ const T = {
     tokens: "الفيش", bet: "الرهان", deal: "وزّع", hit: "ورقة", stand: "اكتفي", double: "دبل", split: "قسّم",
     out: { bust: "تجاوزت", push: "تعادل", lose: "الموزع يفوز", win: "فزت", blackjack: "بلاك جاك!" }, dealer: "الموزع",
     reset: "اشحن الفيش", pointsOnly: "الفيش نقاط للمتعة فقط، بلا قيمة وبلا جوائز.",
-    suits: { S: "سبيت", H: "هاص", D: "ديمن", C: "شريا" }
+    suits: { S: "سبيت", H: "هاص", D: "ديمن", C: "شريا" },
+    helpT: "كيف تلعب", gotIt: "فهمت، نلعب", lobbyHint: "اختر لعبة. اضغط ؟ في أي وقت لتعرف طريقة اللعب.",
+    how: {
+      xo: ["بالدور: اضغط على مربع فارغ لتضع علامتك. أنت X وتبدأ أولاً.", "كوّن 3 علامات في صف (4 في اللوح الكبير) أفقياً أو عمودياً أو قطرياً.", "انتبه لخصمك أيضاً: امنعه عندما يقترب من الفوز.", "العب ضد الكمبيوتر، أو اختر صديق ومرّر الجوال."],
+      dom: ["فريقان: أنت وأبو صالح ضد حمد ونور. لكل لاعب 7 قطع، بلا سحب.", "اضغط على قطعة مضيئة لتلعبها، ويجب أن تطابق رقماً في أحد طرفي الخط. إن صلحت على الطرفين اختر الجهة.", "لا توجد قطعة تصلح؟ اضغط دق للتمرير.", "من يخلّص قطعه أولاً يأخذ فريقه نقاط القطع الباقية عند الفريق الآخر. أول فريق يصل 100 يفوز.", "الخمسات: إذا صار مجموع الطرفين المفتوحين من مضاعفات 5 بعد لعبتك، يسجل فريقك هذا المجموع. السباق إلى 150."],
+      bal: ["أربعة لاعبين وفريقان: أنت وأبو صالح ضد حمد ونور. توزع عليك 5 أوراق وتُكشف ورقة واحدة.", "الشراء: قل حكم (نوع واحد حكم) أو صن (بلا حكم) أو باس. أقوى طلب يشتري.", "اللعب: اضغط على ورقة مضيئة. الأوراق المسموح بها فقط هي التي تضيء. اتبع نوع الورقة الأولى إذا قدرت.", "أعلى ورقة من النوع تأخذ الأكلة. في الحكم، الحكم يغلب كل شيء.", "احسب نقاط الأكلات التي أخذتها. الفريق الذي اشترى يجب أن يأخذ أكثر من النصف وإلا يخسر الصكة. أول فريق يصل 152 يفوز."],
+      bj: ["اقترب من 21 أكثر من الموزع بدون أن تتجاوزها.", "اضغط على الفيش لتضع رهانك ثم اضغط وزّع.", "ورقة تعطيك ورقة إضافية، اكتفي تبقي يدك، دبل يضاعف الرهان لورقة واحدة، قسّم يحوّل الزوج إلى يدين.", "الأرقام بقيمتها، J وQ وK بعشرة، والآس 1 أو 11. البلاك جاك يدفع 3 إلى 2.", "الفيش نقاط للمتعة فقط، بلا قيمة وبلا جوائز."]
+    },
   }
 };
+const T2 = {
+  en: { back: "Leave", online: "Friend's phone", haveCode: "Have a code?", codePh: "ABCD", joinBtn: "Join", roomCode: "Room code", sendFriend: "Send this link to your friend, or tell them the code.", shareBtn: "Share the link", copied: "Link copied", waitFriend: "Waiting for your friend…", yourTurn: "Your turn", theirTurn: "Their turn", youAre: "You are", friendN: "Friend", noRoom: "That room is gone or the code is wrong.", full: "That room already has two players.", noVenue: "Open the games from the table QR to play with a friend.", youWin: "You win", theyWin: "Friend wins", again: "Play again", offline: "Connection lost, trying again…", joinHint: "Your friend scans the same table QR, opens Table games, XO, then types the code." },
+  ar: { back: "خروج", online: "جوال الصديق", haveCode: "عندك رمز؟", codePh: "ABCD", joinBtn: "انضم", roomCode: "رمز الغرفة", sendFriend: "أرسل هذا الرابط لصديقك أو أعطه الرمز.", shareBtn: "شارك الرابط", copied: "تم نسخ الرابط", waitFriend: "ننتظر صديقك…", yourTurn: "دورك", theirTurn: "دور صديقك", youAre: "أنت", friendN: "صديق", noRoom: "الغرفة غير موجودة أو الرمز خاطئ.", full: "الغرفة فيها لاعبان بالفعل.", noVenue: "افتح الألعاب من رمز QR الطاولة للعب مع صديق.", youWin: "فزت", theyWin: "صديقك فاز", again: "العب مرة أخرى", offline: "انقطع الاتصال، نحاول من جديد…", joinHint: "صديقك يمسح نفس رمز QR للطاولة، يفتح ألعاب الطاولة ثم XO ويكتب الرمز." }
+};
+Object.assign(T.en, T2.en); Object.assign(T.ar, T2.ar);
 const S = { lang: "en", screen: "lobby" };
 /* where this was opened from: the venue and table are passed on by the guest page (?v=roshinah&t=<table code>&l=ar) */
 const P = new URLSearchParams(location.search);
@@ -123,24 +142,31 @@ function bindSeg(id, fn) { $(id).onclick = (e) => { const b = e.target.closest("
 /* ---------- screens ---------- */
 function go(screen) {
   unitEnd("left"); gen++; S.screen = screen; $("sheet").hidden = true;
-  $("back").hidden = screen === "lobby";
+  $("back").hidden = screen === "lobby"; $("help").hidden = screen === "lobby";
   $("crumb").textContent = screen === "lobby" ? (S.lang === "ar" ? "المجلس" : "Majlis") : t(screen);
-  ({ lobby, xo: xoSetup, dom: domSetup, bal: balStart, bj: bjStart })[screen]();
+  const start = () => ({ lobby, xo: xoSetup, dom: domSetup, bal: balStart })[screen]();
+  // the first time a guest opens a game, the rules come first and the game starts when they tap the button
+  if (screen !== "lobby" && !store.get("seen-" + screen, false)) { store.set("seen-" + screen, true); app.innerHTML = ""; showHow(screen, start); } else start();
+}
+function showHow(game, then) {
+  const me = gen;
+  sheet(`<h2>${esc(t(game))} · ${t("helpT")}</h2><ol class="how">${t("how")[game].map((s) => `<li>${esc(s)}</li>`).join("")}</ol><button class="btn" id="howOk">${t("gotIt")}</button>`,
+    { howOk: () => { if (then && me === gen) then(); } });
 }
 function paintChrome() {
   document.documentElement.lang = S.lang; document.documentElement.dir = S.lang === "ar" ? "rtl" : "ltr";
   $("lang").textContent = S.lang === "ar" ? "English" : "العربية";
+  $("help").textContent = S.lang === "ar" ? "؟" : "?"; $("help").setAttribute("aria-label", t("helpT"));
   document.querySelectorAll("[data-t]").forEach((e) => (e.textContent = t(e.dataset.t)));
 }
 
 function lobby() {
   const tiles = [
-    ["xo", `<div class="serif" style="font-size:44px;color:var(--au2)">X<span style="color:var(--iv)">O</span></div>`],
+    ["xo", `<div style="display:flex;gap:6px;width:100%;height:60%;filter:drop-shadow(0 0 6px rgba(79,230,180,.4))"><svg viewBox="0 0 100 100" style="flex:1;fill:none;stroke:#4fe6b4;stroke-width:12;stroke-linecap:round"><path d="M20 20L80 80M80 20L20 80"/></svg><svg viewBox="0 0 100 100" style="flex:1;fill:none;stroke:#fff;stroke-width:12"><circle cx="50" cy="50" r="31"/></svg></div>`],
     ["dom", `<div style="display:flex;gap:4px;transform:rotate(-12deg)">${domHTML([6, 6], "v")}${domHTML([3, 5], "v")}</div>`],
-    ["bal", `<div style="display:flex;transform:rotate(-8deg)">${cardHTML({ r: "J", s: "S" }, "", 'style="--w:44px"')}${cardHTML({ r: "9", s: "H" }, "", 'style="--w:44px;margin-inline-start:-18px"')}</div>`],
-    ["bj", `<div style="display:flex;transform:rotate(6deg)">${cardHTML({ r: "A", s: "S" }, "", 'style="--w:44px"')}${cardHTML({ r: "K", s: "D" }, "", 'style="--w:44px;margin-inline-start:-18px"')}</div>`]
+    ["bal", `<div style="display:flex;transform:rotate(-8deg)">${cardHTML({ r: "J", s: "S" }, "", 'style="--w:44px"')}${cardHTML({ r: "9", s: "H" }, "", 'style="--w:44px;margin-inline-start:-18px"')}</div>`]
   ];
-  app.innerHTML = `<div class="lobby"><div class="hero" style="background-image:url(/games/assets/lobby.jpg)" role="img" aria-label=""></div><div><h1>${t("lobbyT")}</h1><p>${t("lobbyS")}</p></div>
+  app.innerHTML = `<div class="lobby"><div class="hero" style="background-image:url(/games/assets/lobby.jpg)" role="img" aria-label=""><div class="ht"><h1>${t("lobbyT")}</h1><p>${t("lobbyS")}</p></div></div><p class="hint">${t("lobbyHint")}</p>
     <div class="tiles">${tiles.map(([k, a]) => `<button class="tile" data-g="${k}"><div class="art">${a}</div><b>${t(k)}</b><span>${t(k + "S")}</span></button>`).join("")}</div></div>`;
   app.querySelector(".tiles").onclick = (e) => { const b = e.target.closest("[data-g]"); if (b) go(b.dataset.g); };
 }
@@ -149,18 +175,24 @@ function lobby() {
 const XS = { vs: "computer", level: "hard", n: 3, score: { X: 0, O: 0, draw: 0 }, G: null };
 function xoSetup() {
   app.innerHTML = `<div class="opts">
-    <div><div class="lab">${t("opponent")}</div>${seg("xoVs", [["computer", t("computer")], ["friend", t("friend")]], XS.vs)}</div>
+    <div><div class="lab">${t("opponent")}</div>${seg("xoVs", [["computer", t("computer")], ["friend", t("friend")], ["online", t("online")]], XS.vs)}</div>
     <div id="lvl"><div class="lab">${t("level")}</div>${seg("xoLv", [["easy", t("easy")], ["hard", t("hard")]], XS.level)}</div>
     <div><div class="lab">${t("size")}</div>${seg("xoN", [["3", "3 × 3"], ["4", "4 × 4"]], String(XS.n))}</div>
-    <button class="btn" id="xoGo">${t("play")}</button></div>`;
+    <button class="btn" id="xoGo">${t("play")}</button>
+    <div class="joinbox"><div class="lab">${t("haveCode")}</div><div class="row"><input id="roomIn" class="code" maxlength="4" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="${t("codePh")}" aria-label="${t("roomCode")}"><button class="btn alt" id="roomJoin">${t("joinBtn")}</button></div><p class="mute" style="margin:6px 0 0;font-size:13px">${t("joinHint")}</p></div></div>`;
+  $("roomJoin").onclick = () => olJoin($("roomIn").value);
+  $("roomIn").oninput = (e) => { e.target.value = e.target.value.replace(/[^a-zA-Z]/g, "").toUpperCase(); };
   $("lvl").hidden = XS.vs !== "computer";
   bindSeg("xoVs", (v) => { XS.vs = v; xoSetup(); });
   bindSeg("xoLv", (v) => { XS.level = v; xoSetup(); });
   bindSeg("xoN", (v) => { XS.n = +v; xoSetup(); });
-  $("xoGo").onclick = () => { XS.score = { X: 0, O: 0, draw: 0 }; xoNew(); };
+  $("xoGo").onclick = () => { if (XS.vs === "online") return olCreate(); XS.score = { X: 0, O: 0, draw: 0 }; xoNew(); };
 }
 function xoNew() { unitStart("xo"); XS.G = XO.newGame(XS.n); xoDraw(); }
-function piece(v) { const f = v === "X" ? "e1-x.png" : "e2-o.png"; return art(f) ? `<img src="${art(f)}" alt="${v}">` : v; }
+// the X and the O are drawn here as light vector shapes (no pictures to download)
+const SVG_X = '<svg viewBox="0 0 100 100" aria-hidden="true"><path pathLength="100" d="M20 20L80 80"/><path pathLength="100" d="M80 20L20 80"/></svg>';
+const SVG_O = '<svg viewBox="0 0 100 100" aria-hidden="true"><circle pathLength="100" cx="50" cy="50" r="31"/></svg>';
+function piece(v) { const f = v === "X" ? "e1-x.png" : "e2-o.png"; return art(f) ? `<img src="${art(f)}" alt="${v}">` : v === "X" ? SVG_X : SVG_O; }
 function xoDraw() {
   const G = XS.G, me = gen;
   const who = (v) => (XS.vs === "computer" ? (v === "X" ? t("you") : t("computer")) : v);
@@ -185,6 +217,90 @@ async function xoAfter(me) {
     await wait(450); if (me !== gen) return;
     XO.move(G, XO.bot(G, XS.level)); sfx.clack(); xoAfter(me);
   }
+}
+
+/* ===== XO with a friend on their own phone (the server holds the board; phones ask for it about once a second) ===== */
+const OL = { code: "", token: "", v: 0, st: null, busy: false };
+async function olApi(method, body, query) {
+  const r = await fetch("/api/games/room" + (query || ""), { method, headers: { "content-type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+  const j = r.status === 204 ? null : await r.json().catch(() => ({}));
+  return { status: r.status, j };
+}
+function olSave() { store.set("room-" + OL.code, OL.token); }
+async function olCreate() {
+  if (!CTX.v) return toast(t("noVenue"), 2600);
+  const me = gen, { status, j } = await olApi("POST", { act: "create", venue: CTX.v, n: XS.n }).catch(() => ({ status: 0 }));
+  if (me !== gen) return;
+  if (status !== 200) return toast(status === 429 ? t("offline") : t("noVenue"), 2600);
+  OL.code = j.code; OL.token = j.token; OL.v = j.version; OL.st = j; olSave(); unitStart("xo"); olDraw(); olLoop(me);
+}
+async function olJoin(raw) {
+  const code = String(raw || "").toUpperCase().replace(/[^A-Z]/g, "");
+  if (code.length !== 4) return toast(t("noRoom"), 2200);
+  const me = gen, saved = store.get("room-" + code, "");
+  if (saved) { // same phone coming back to a room it already holds a seat in
+    const { status, j } = await olApi("GET", null, `?code=${code}&token=${encodeURIComponent(saved)}`).catch(() => ({ status: 0 }));
+    if (me !== gen) return;
+    if (status === 200 && j.seat) { OL.code = code; OL.token = saved; OL.v = j.version; OL.st = j; unitStart("xo"); olDraw(); return olLoop(me); }
+  }
+  const { status, j } = await olApi("POST", { act: "join", code }).catch(() => ({ status: 0 }));
+  if (me !== gen) return;
+  if (status === 200) { OL.code = code; OL.token = j.token; OL.v = j.version; OL.st = j; olSave(); unitStart("xo"); sfx.win(); olDraw(); return olLoop(me); }
+  toast(status === 409 ? t("full") : status === 0 ? t("offline") : t("noRoom"), 2600);
+}
+async function olLoop(me) {
+  let fails = 0;
+  while (me === gen && OL.code) {
+    await wait(OL.st && OL.st.joined ? 1100 : 1500);
+    if (me !== gen) return;
+    const { status, j } = await olApi("GET", null, `?code=${OL.code}&token=${encodeURIComponent(OL.token)}&since=${OL.v}`).catch(() => ({ status: 0 }));
+    if (me !== gen) return;
+    if (status === 0 || status >= 500) { if (++fails === 3) toast(t("offline"), 2000); continue; }
+    fails = 0;
+    if (status === 404) { toast(t("noRoom"), 2600); OL.code = ""; return xoSetup(); }
+    if (status === 200) olApply(j);
+  }
+}
+function olApply(j) {
+  const was = OL.st;
+  OL.v = j.version; OL.st = j;
+  if (!was || !was.joined) { if (j.joined) sfx.win(); }
+  else if (j.b.join("") !== was.b.join("")) sfx.clack();
+  if (j.win && !(was && was.win)) { unitEnd("finished"); j.win === j.seat ? sfx.win() : sfx.soft(); }
+  if (was && was.win && !j.win) unitStart("xo");
+  olDraw();
+}
+async function olMove(i) {
+  const st = OL.st; if (OL.busy || !st || !st.joined || st.win || st.turn !== st.seat || st.b[i]) return;
+  OL.busy = true; const me = gen;
+  const b = st.b.slice(); b[i] = st.seat; OL.st = { ...st, b, turn: st.seat === "X" ? "O" : "X" }; sfx.clack(); olDraw(); // shows at once; the server then confirms
+  const { status, j } = await olApi("POST", { act: "move", code: OL.code, token: OL.token, i }).catch(() => ({ status: 0 }));
+  OL.busy = false; if (me !== gen) return;
+  if (status === 200) olApply(j); else { OL.st = st; olDraw(); OL.v = 0; }
+}
+async function olAgain() {
+  const me = gen, { status, j } = await olApi("POST", { act: "again", code: OL.code, token: OL.token }).catch(() => ({ status: 0 }));
+  if (me === gen && status === 200) olApply(j);
+}
+function olLink() { const q = new URLSearchParams({ v: CTX.v, l: S.lang, room: OL.code }); if (CTX.t) q.set("t", CTX.t); return location.origin + "/games?" + q.toString(); }
+function olDraw() {
+  const G = OL.st, you = G.seat, other = you === "X" ? "O" : "X";
+  if (!G.joined) {
+    app.innerHTML = `<div class="waitbox"><div class="lab">${t("roomCode")}</div><div class="bigcode" dir="ltr">${esc(OL.code)}</div>
+      <p class="res">${t("waitFriend")}</p><p class="mute">${t("sendFriend")}</p>
+      <div class="row"><button class="btn" id="olShare">${t("shareBtn")}</button><button class="btn alt" id="olLeave">${t("back")}</button></div></div>`;
+    $("olShare").onclick = async () => { const url = olLink(); try { if (navigator.share) return await navigator.share({ title: t("lobbyT"), text: "XO", url }); } catch (e) { return; } try { await navigator.clipboard.writeText(url); toast(t("copied")); } catch (e) { toast(url, 4000); } };
+    $("olLeave").onclick = () => go("lobby");
+    return;
+  }
+  const status = G.win ? (G.win === "draw" ? t("draw") : G.win === you ? t("youWin") : t("theyWin")) : G.turn === you ? t("yourTurn") : t("theirTurn");
+  app.innerHTML = `<div class="score"><div>${t("you")} · ${you}<b>${G.score[you]}</b></div><div>${t("draw")}<b>${G.score.draw}</b></div><div>${t("friendN")} · ${other}<b>${G.score[other]}</b></div></div>
+    <p class="res ${!G.win && G.turn === you ? "mine" : ""}">${esc(status)}</p>
+    <div class="xo" style="grid-template-columns:repeat(${G.n},1fr)">${G.b.map((v, i) => `<button data-i="${i}" class="${v} ${G.line && G.line.includes(i) ? "win" : ""}" aria-label="${v || i + 1}" ${v || G.win || G.turn !== you ? "disabled" : ""}>${v ? piece(v) : ""}</button>`).join("")}</div>
+    <div class="row">${G.win ? `<button class="btn" id="olAgain">${t("again")}</button>` : ""}<button class="btn alt" id="olLeave">${t("back")}</button></div>`;
+  app.querySelector(".xo").onclick = (e) => { const b = e.target.closest("[data-i]"); if (b) olMove(+b.dataset.i); };
+  if ($("olAgain")) $("olAgain").onclick = olAgain;
+  $("olLeave").onclick = () => go("lobby");
 }
 
 /* ===== DOMINOES ===== */
@@ -359,7 +475,13 @@ function bjAfter() {
 
 /* ---------- chrome ---------- */
 $("back").onclick = () => go("lobby");
+$("help").onclick = () => showHow(S.screen);
 $("lang").onclick = () => { S.lang = S.lang === "en" ? "ar" : "en"; paintChrome(); go(S.screen === "lobby" ? "lobby" : S.screen); };
-const boot = () => { paintChrome(); track("open", "lobby", 0, "open"); go("lobby"); };
+const boot = () => {
+  paintChrome(); track("open", "lobby", 0, "open"); go("lobby");
+  // a friend's link (?room=ABCD) goes straight into their game
+  const room = (P.get("room") || "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4);
+  if (room.length === 4) { store.set("seen-xo", true); go("xo"); XS.vs = "online"; olJoin(room); }
+};
 boot();
 }
