@@ -1,5 +1,5 @@
 import { getVenue } from "@/lib/supabase";
-import { createRoom, readRoom, saveRoom } from "@/lib/games";
+import { createRoom, readRoom, RoomsNotReady, saveRoom } from "@/lib/games";
 import { gamesOn } from "@/lib/gamesRules";
 import { applyMove, nextRound, publicView, RoomInput, seatOf } from "@/lib/gamesRoom";
 import { randomBytes } from "node:crypto";
@@ -21,7 +21,8 @@ export async function POST(request: Request) {
     const venue = await getVenue(input.venue).catch(() => null);
     if (!venue) return Response.json({ code: "not_found" }, { status: 404 });
     if (!(await allowed({ bucket: `gameroom-new:${caller}`, max: 200, windowSeconds: 60 * 60 }))) return Response.json({ code: "too_many" }, { status: 429 });
-    const r = await createRoom(venue.id, input.n);
+    const r = await createRoom(venue.id, input.n).catch((e) => (e instanceof RoomsNotReady ? null : Promise.reject(e)));
+    if (!r) return Response.json({ code: "not_ready" }, { status: 503 });
     return Response.json({ code: r.code, token: r.token, ...publicView(r.row.state, r.token), version: 1 });
   }
 

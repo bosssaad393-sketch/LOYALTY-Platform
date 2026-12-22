@@ -61,8 +61,8 @@ const T = {
   }
 };
 const T2 = {
-  en: { back: "Leave", online: "Friend's phone", haveCode: "Have a code?", codePh: "ABCD", joinBtn: "Join", roomCode: "Room code", sendFriend: "Send this link to your friend, or tell them the code.", shareBtn: "Share the link", copied: "Link copied", waitFriend: "Waiting for your friend…", yourTurn: "Your turn", theirTurn: "Their turn", youAre: "You are", friendN: "Friend", noRoom: "That room is gone or the code is wrong.", full: "That room already has two players.", noVenue: "Open the games from the table QR to play with a friend.", youWin: "You win", theyWin: "Friend wins", again: "Play again", offline: "Connection lost, trying again…", joinHint: "Your friend scans the same table QR, opens Table games, XO, then types the code." },
-  ar: { back: "خروج", online: "جوال الصديق", haveCode: "عندك رمز؟", codePh: "ABCD", joinBtn: "انضم", roomCode: "رمز الغرفة", sendFriend: "أرسل هذا الرابط لصديقك أو أعطه الرمز.", shareBtn: "شارك الرابط", copied: "تم نسخ الرابط", waitFriend: "ننتظر صديقك…", yourTurn: "دورك", theirTurn: "دور صديقك", youAre: "أنت", friendN: "صديق", noRoom: "الغرفة غير موجودة أو الرمز خاطئ.", full: "الغرفة فيها لاعبان بالفعل.", noVenue: "افتح الألعاب من رمز QR الطاولة للعب مع صديق.", youWin: "فزت", theyWin: "صديقك فاز", again: "العب مرة أخرى", offline: "انقطع الاتصال، نحاول من جديد…", joinHint: "صديقك يمسح نفس رمز QR للطاولة، يفتح ألعاب الطاولة ثم XO ويكتب الرمز." }
+  en: { notReady: "Friend play is not ready yet. Use Same phone for now.", back: "Leave", online: "Friend's phone", haveCode: "Have a code?", codePh: "ABCD", joinBtn: "Join", roomCode: "Room code", sendFriend: "Send this link to your friend, or tell them the code.", shareBtn: "Share the link", copied: "Link copied", waitFriend: "Waiting for your friend…", yourTurn: "Your turn", theirTurn: "Their turn", youAre: "You are", friendN: "Friend", noRoom: "That room is gone or the code is wrong.", full: "That room already has two players.", noVenue: "Open the games from the table QR to play with a friend.", youWin: "You win", theyWin: "Friend wins", again: "Play again", offline: "Connection lost, trying again…", joinHint: "Your friend scans the same table QR, opens Table games, XO, then types the code." },
+  ar: { notReady: "اللعب مع صديق غير جاهز بعد. استخدم نفس الجوال الآن.", back: "خروج", online: "جوال الصديق", haveCode: "عندك رمز؟", codePh: "ABCD", joinBtn: "انضم", roomCode: "رمز الغرفة", sendFriend: "أرسل هذا الرابط لصديقك أو أعطه الرمز.", shareBtn: "شارك الرابط", copied: "تم نسخ الرابط", waitFriend: "ننتظر صديقك…", yourTurn: "دورك", theirTurn: "دور صديقك", youAre: "أنت", friendN: "صديق", noRoom: "الغرفة غير موجودة أو الرمز خاطئ.", full: "الغرفة فيها لاعبان بالفعل.", noVenue: "افتح الألعاب من رمز QR الطاولة للعب مع صديق.", youWin: "فزت", theyWin: "صديقك فاز", again: "العب مرة أخرى", offline: "انقطع الاتصال، نحاول من جديد…", joinHint: "صديقك يمسح نفس رمز QR للطاولة، يفتح ألعاب الطاولة ثم XO ويكتب الرمز." }
 };
 Object.assign(T.en, T2.en); Object.assign(T.ar, T2.ar);
 const S = { lang: "en", screen: "lobby" };
@@ -231,7 +231,7 @@ async function olCreate() {
   if (!CTX.v) return toast(t("noVenue"), 2600);
   const me = gen, { status, j } = await olApi("POST", { act: "create", venue: CTX.v, n: XS.n }).catch(() => ({ status: 0 }));
   if (me !== gen) return;
-  if (status !== 200) return toast(status === 429 ? t("offline") : t("noVenue"), 2600);
+  if (status !== 200) return toast(status === 503 ? t("notReady") : status === 429 ? t("offline") : t("noVenue"), 3200);
   OL.code = j.code; OL.token = j.token; OL.v = j.version; OL.st = j; olSave(); unitStart("xo"); olDraw(); olLoop(me);
 }
 async function olJoin(raw) {
