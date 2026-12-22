@@ -253,11 +253,10 @@ function DeviceScreen({ venue, staffName, role, locked: startLocked = false }: {
             <button type="button" className="tl-btn" onClick={() => setRefused([])}>{t("Dismiss")}</button>
           </div>
         )}
-        {lastClosed && (
+        {lastClosed && lastClosed.changeFils > 0 && (
           <div className="dv-msg ok dv-closed" role="status">
-            <span>{lastClosed.changeFils > 0 ? t("Bill closed. Give change {money}.", { money: money(lastClosed.changeFils) }) : t("Bill closed.")}</span>
+            <span>{t("Bill closed. Give change {money}.", { money: money(lastClosed.changeFils) })}</span>
             <div className="dv-row2">
-              {data?.till?.features.receipts !== false && <button type="button" className="tl-btn tl-ordernew" disabled={printing} onClick={() => { void print(lastClosed.id); setLastClosed(null); }}>{t("Print receipt")}</button>}
               <button type="button" className="tl-btn" onClick={() => setLastClosed(null)}>{t("Dismiss")}</button>
             </div>
           </div>
@@ -293,7 +292,7 @@ function DeviceScreen({ venue, staffName, role, locked: startLocked = false }: {
                         <button type="button" className={`dv-row${o.late ? " late" : ""}`} disabled={!o.tableId} onClick={() => o.tableId && setOpen(o.tableId)}>
                           <span className="dv-rowhead">
                             <b>{name(o.table)}</b>
-                            <span className={`dv-src${fromQr(o) ? " qr" : ""}`}>{fromQr(o) ? t("QR") : t("Staff")}</span>
+                            <span className={`dv-src${fromQr(o) ? " qr" : ""}`}>{fromQr(o) ? t("From the table QR") : t("From the till")}</span>
                             <small>{t("{n} min", { n: o.minutes })}</small>
                           </span>
                           <span className="dv-rowtext">{o.lines.map((l) => `${l.qty}× ${dish(t, l)}`).join(" · ")}</span>

@@ -15,7 +15,7 @@
 .dv-clock { font: 700 18px/1 var(--sans); font-variant-numeric: tabular-nums; color: var(--text); }
 .dv-pill { padding: 4px 9px; border: 1px solid currentColor; border-radius: 999px; font-size: 13px; font-weight: 700; white-space: nowrap; }
 .dv-pill.bad { color: var(--bad); }
-.dv-pill.gold { color: var(--gold2); }
+.dv-pill.gold { color: #fff; }
 
 /* ---- messages */
 .dv-msgs { display: grid; gap: 8px; padding: 0 12px; }
@@ -31,11 +31,11 @@
 .dv-body { width: 100%; max-width: 640px; margin-inline: auto; padding: 6px 12px 16px; }
 .dv-empty { margin: 48px 16px; color: var(--muted); font-size: 17px; text-align: center; }
 .dv-h { display: flex; align-items: center; gap: 8px; margin: 16px 2px 8px; font: 700 15px/1.3 var(--sans); color: var(--muted); }
-.dv-h b { min-width: 26px; padding: 2px 8px; border-radius: 999px; background: var(--gold2); color: var(--on-gold); font-size: 14px; text-align: center; }
+.dv-h b { min-width: 26px; padding: 2px 8px; border-radius: 999px; background: #fff; color: #0d1a14; font-size: 14px; text-align: center; }
 .dv-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 
 /* an order or a call: tap opens its table */
-.dv-row { display: grid; gap: 6px; width: 100%; min-height: 68px; padding: 12px 14px; border: 1px solid rgb(255 255 255 / 0.16); border-inline-start: 4px solid var(--gold2); border-radius: 14px; background: rgb(var(--shade-rgb) / 0.8); color: var(--text); font: inherit; text-align: start; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.dv-row { display: grid; gap: 6px; width: 100%; min-height: 68px; padding: 12px 14px; border: 1px solid rgb(255 255 255 / 0.16); border-inline-start: 4px solid #fff; border-radius: 14px; background: rgb(var(--shade-rgb) / 0.8); color: var(--text); font: inherit; text-align: start; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .dv-row:active:not(:disabled) { transform: scale(0.98); }
 .dv-row:disabled { opacity: 0.6; }
 .dv-row.late { border-color: var(--bad); border-inline-start-color: var(--bad); }
@@ -45,14 +45,14 @@
 .dv-rowhead b { font: 700 24px/1 var(--sans); font-variant-numeric: tabular-nums; }
 .dv-rowhead small { margin-inline-start: auto; color: var(--muted); font-size: 15px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .dv-src { padding: 2px 8px; border: 1px solid rgb(255 255 255 / 0.3); border-radius: 999px; color: var(--muted); font-size: 13px; font-weight: 700; }
-.dv-src.qr { border-color: var(--gold2); color: var(--gold2); }
+.dv-src.qr { border-color: #fff; color: #fff; }
 .dv-rowtext { font-size: 16px; line-height: 1.4; overflow-wrap: anywhere; }
 
 /* ---- tables */
 .dv-filters { display: flex; flex-wrap: wrap; gap: 6px; margin-block-start: 8px; }
 .dv-filters button { flex: 1 1 auto; min-height: 48px; padding: 0 12px; border: 1px solid rgb(255 255 255 / 0.16); border-radius: 999px; background: rgb(var(--shade-rgb) / 0.6); color: var(--text); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
 .dv-filters button b { margin-inline-start: 4px; font-variant-numeric: tabular-nums; }
-.dv-filters button.on { background: var(--gold2); border-color: var(--gold2); color: var(--on-gold); }
+.dv-filters button.on { background: #fff; border-color: #fff; color: #0d1a14; }
 .dv-group + .dv-group { margin-block-start: 4px; }
 .dv-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 @media (min-width: 480px) { .dv-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
@@ -74,12 +74,12 @@
 .dv-tabs { position: fixed; inset-inline: 0; inset-block-end: 0; z-index: 10; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding-block-end: env(safe-area-inset-bottom); background: rgb(var(--shade-rgb) / 0.95); border-block-start: 1px solid rgb(255 255 255 / 0.12); }
 .dv-tabs button { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 66px; padding: 6px 2px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .dv-tabs svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
-.dv-tabs button.on { color: var(--gold2); }
+.dv-tabs button.on { color: #fff; }
 .dv-tabs button.on span { font-weight: 700; }
 .dv-tabs .dv-new { color: var(--text); }
-.dv-tabs .dv-new svg { width: 40px; height: 30px; padding: 3px 8px; border-radius: 999px; background: var(--gold2); stroke: var(--on-gold); stroke-width: 2.4; }
+.dv-tabs .dv-new svg { width: 40px; height: 30px; padding: 3px 8px; border-radius: 999px; background: #fff; stroke: #0d1a14; stroke-width: 2.4; }
 .dv-tabs button:disabled { opacity: 0.45; }
-.dv-badge { position: absolute; inset-block-start: 6px; inset-inline-start: calc(50% + 6px); min-width: 22px; padding: 1px 6px; border-radius: 999px; background: var(--gold2); color: var(--on-gold); font-size: 13px; font-weight: 700; line-height: 1.4; text-align: center; }
+.dv-badge { position: absolute; inset-block-start: 6px; inset-inline-start: calc(50% + 6px); min-width: 22px; padding: 1px 6px; border-radius: 999px; background: #fff; color: #0d1a14; font-size: 13px; font-weight: 700; line-height: 1.4; text-align: center; }
 
 /* ---- a table, full screen: the till's own table panel, laid out for one hand */
 /* opaque: the list underneath must never show through the table (a busy café, a small screen); above the demo strip */
