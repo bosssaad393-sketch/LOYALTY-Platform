@@ -372,3 +372,9 @@
 }
 /* The change form's buttons: the main one takes the full row so its label never spills out. */
 .tl-change .tl-do { flex: 1 1 100%; white-space: normal; background: var(--gold2); border-color: var(--gold2); color: var(--on-gold); }
+/* Arabic too: the open table's details on the RIGHT, incoming orders on the left (Saad, 22 Dec 2026). The columns keep
+   one physical order; what is inside each still reads right to left. */
+@media (min-width: 900px) {
+  .tl[dir="rtl"] .tl-body { direction: ltr; }
+  .tl[dir="rtl"] .tl-body > * { direction: rtl; }
+}
