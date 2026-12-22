@@ -29,7 +29,8 @@ export async function POST(request: Request, ctx: RouteContext<"/api/table/[code
   // Counted in the database, so the cap holds across every server instance.
   if (!(await allowed(LIMITS.orderPerCaller(table.id, request.headers), LIMITS.orderPerTable(table.id)))) return fail("too_many", 429);
   // Seats are for staff (0063): a guest's order never carries one.
-  const r = await placeOrder(table, { items: parsed.data.items.map(({ seat, ...i }) => { void seat; return i; }) }, { source: "guest" });
+  // Seats and held courses are staff tools: a guest order always goes straight to the kitchen, for the table.
+  const r = await placeOrder(table, { items: parsed.data.items.map(({ seat, hold, ...i }) => { void seat; void hold; return i; }) }, { source: "guest" });
   if (!r.ok) return Response.json({ error: "unavailable", unavailable: r.unavailable }, { status: 409 });
   await notifyStaff(table.venueId);
   await logTable(table.venueId, "guest", "order_placed", { tableId: table.id }, { items: parsed.data.items.reduce((n, i) => n + i.qty, 0) });
