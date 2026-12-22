@@ -1,3 +1,4 @@
+import { boardJson } from "@/lib/boardWire";
 import { z } from "zod";
 import { fail } from "@/lib/staffApi";
 import { withBoard } from "@/lib/boardLock";
@@ -27,6 +28,6 @@ export async function POST(request: Request) {
     }
     await logTable(staff.venueId, staff.id, "table_moved", { tableId: parsed.data.toTableId }, { from: r.from, to: r.to, tab: parsed.data.tabId, ...(r.joined ? { joined: true } : {}) });
     await recordNotice(staff.venueId, staff.id, { kind: "moved", from: r.from, to: r.to });
-    return Response.json(await readBoard(staff.venueId));
+    return boardJson(request, await readBoard(staff.venueId));
   });
 }

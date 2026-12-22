@@ -1,3 +1,4 @@
+import { boardJson } from "@/lib/boardWire";
 import { z } from "zod";
 import { fail } from "@/lib/staffApi";
 import { withBoard } from "@/lib/boardLock";
@@ -15,6 +16,6 @@ export async function POST(request: Request) {
     if (r === "not_found") return fail("Round not found.", 404);
     if (r === "closed") return fail("This round is already served or the bill is closed.", 409);
     if (r === "nothing") return fail("Nothing was changed. A dish can be at most 20.");
-    return Response.json(await readBoard(staff.venueId));
+    return boardJson(request, await readBoard(staff.venueId));
   });
 }

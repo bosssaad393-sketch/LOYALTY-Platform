@@ -1,3 +1,4 @@
+import { boardJson } from "@/lib/boardWire";
 import { fail } from "@/lib/staffApi";
 import { withBoard } from "@/lib/boardLock";
 import { readBoard, setTabName } from "@/lib/table/db";
@@ -12,6 +13,6 @@ export async function POST(request: Request) {
     const r = await setTabName(staff.venueId, tabId, f);
     if (r === "not_found") return fail("Bill not found or already closed.", 404);
     if (r === "not_ready") return fail("Naming bills needs the update on the database first (migration 0049).", 409);
-    return Response.json(await readBoard(staff.venueId));
+    return boardJson(request, await readBoard(staff.venueId));
   });
 }

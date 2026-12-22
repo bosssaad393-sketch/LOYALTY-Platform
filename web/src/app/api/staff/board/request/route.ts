@@ -1,3 +1,4 @@
+import { boardJson } from "@/lib/boardWire";
 import { z } from "zod";
 import { fail } from "@/lib/staffApi";
 import { withBoard } from "@/lib/boardLock";
@@ -13,6 +14,6 @@ export async function POST(request: Request) {
     if (!parsed.success) return fail("Check the request.");
     if (!(await handleRequest(staff.venueId, parsed.data.requestId, staff.id))) return fail("Already done, or not found.", 404);
     await logTable(staff.venueId, staff.id, "call_answered", { requestId: parsed.data.requestId });
-    return Response.json(await readBoard(staff.venueId));
+    return boardJson(request, await readBoard(staff.venueId));
   });
 }

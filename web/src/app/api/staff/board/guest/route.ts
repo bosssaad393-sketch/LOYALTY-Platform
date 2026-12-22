@@ -1,3 +1,4 @@
+import { boardJson } from "@/lib/boardWire";
 import { z } from "zod";
 import { fail } from "@/lib/staffApi";
 import { withBoard } from "@/lib/boardLock";
@@ -32,6 +33,6 @@ export async function POST(request: Request) {
       return fail("This bill cannot take another guest card.", 409);
     }
     await logTable(staff.venueId, staff.id, "guest_added", { tabId: tab.id });
-    return Response.json(await readBoard(staff.venueId));
+    return boardJson(request, await readBoard(staff.venueId));
   });
 }

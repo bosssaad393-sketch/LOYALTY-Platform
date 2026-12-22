@@ -1,3 +1,4 @@
+import { boardJson } from "@/lib/boardWire";
 import { z } from "zod";
 import { fail } from "@/lib/staffApi";
 import { withBoard } from "@/lib/boardLock";
@@ -27,6 +28,6 @@ export async function POST(request: Request) {
     if (r === "not_found") return fail("Bill not found or already closed.", 404);
     if (r === "not_ready") return fail("Discounts and voids need the till update on the database first (migration 0048).", 409);
     if (r === "too_many") return fail("That dish is not on the bill that many times.", 409);
-    return Response.json(await readBoard(staff.venueId));
+    return boardJson(request, await readBoard(staff.venueId));
   });
 }

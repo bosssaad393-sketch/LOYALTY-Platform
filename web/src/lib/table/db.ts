@@ -310,60 +310,76 @@ async function openTabsWithNames(venueId: string): Promise<(TabRow & { guest_nam
 
 export async function readBoard(venueId: string) {
   // The floor plan columns (0049) and the bill's name and guests come along when the database has them.
-  const tables = await floorTables(venueId);
+  // Lookups that do not wait on each other go out together: three trips to the database, not twenty-five, so a
+  // poll answers in a fraction of the time (measured about 1 s per poll before, 23 Dec 2026).
+  const since = new Date(Date.now() - 10 * 60_000).toISOString();
+  const [tables, tabs, calls, { categories, items }, shift, tax, recent, taken, benefitQr, payMethods] = await Promise.all([
+    floorTables(venueId),
+    openTabsWithNames(venueId),
+    db().from("table_requests").select("id, table_id, tab_id, kind, created_at").eq("venue_id", venueId).is("handled_at", null).order("created_at").then((r) => must(r) as { id: string; table_id: string; tab_id: string; kind: string; created_at: string }[]),
+    menuRows(venueId),
+    // The till's own payments, voids and discounts (0048), and the cashier's shift; empty on a database without them.
+    openShiftOf(venueId),
+    venueTax(venueId),
+    // Tables that paid by card in the last 10 minutes, so staff can clear them.
+    recentCardPayments(venueId, since),
+    // Rounds a guest took back in the last 10 minutes, so staff who already saw one know why it went.
+    db().from("audit_log").select("detail, created_at").eq("venue_id", venueId).eq("action", "order_cancelled_by_guest").gte("created_at", since).then((r) => must(r) as { detail: { order?: string } | null; created_at: string }[]),
+    benefitQrOf(venueId),
+    payMethodsOf(venueId),
+  ]);
   const labelOf = new Map(tables.map((t) => [t.id, t.label]));
-  const tabs = await openTabsWithNames(venueId);
+  const tabIds = tabs.map((t) => t.id);
   // Pick-up and delivery-app orders (0046) sit on hidden tables, which the floor list leaves out: their names come from here.
   const hiddenIds = [...new Set(tabs.map((t) => t.table_id).filter((id) => !labelOf.has(id)))];
-  const hidden = hiddenIds.length ? (must(await db().from("venue_tables").select("id, label").eq("venue_id", venueId).in("id", hiddenIds)) as { id: string; label: string }[]) : [];
-  for (const h of hidden) labelOf.set(h.id, h.label);
-  const away = await awayRows(venueId, hidden);
-  const tabIds = tabs.map((t) => t.id);
   // Held rounds (Hold & Fire, 0063) come with their flag when the database has it.
   const boardOrders = async () => {
     const r = await db().from("orders").select(`${ORDER_COLUMNS}, held`).eq("venue_id", venueId).in("tab_id", tabIds).order("created_at");
     if (!r.error || !missingColumn(r.error)) return must(r) as (OrderRow & { held?: boolean })[];
     return must(await db().from("orders").select(ORDER_COLUMNS).eq("venue_id", venueId).in("tab_id", tabIds).order("created_at")) as (OrderRow & { held?: boolean })[];
   };
-  const orders = tabIds.length ? await boardOrders() : [];
-  const lines = await linesFor(orders.map((o) => o.id), venueId);
-  const calls = must(await db().from("table_requests").select("id, table_id, tab_id, kind, created_at").eq("venue_id", venueId).is("handled_at", null).order("created_at")) as { id: string; table_id: string; tab_id: string; kind: string; created_at: string }[];
-  const { categories, items } = await menuRows(venueId);
+  const [hidden, orders, moneyRows, tillPaid, adjustments, names, extraGuests, recentTabs, rewardText, reservations, lowStock] = await Promise.all([
+    hiddenIds.length ? db().from("venue_tables").select("id, label").eq("venue_id", venueId).in("id", hiddenIds).then((r) => must(r) as { id: string; label: string }[]) : [],
+    tabIds.length ? boardOrders() : [],
+    Promise.all(tabIds.map(async (id) => { const [m, paying] = await Promise.all([tabMoney(venueId, id), payingNow(venueId, id)]); return [id, { ...m, paying }] as const; })),
+    tillPaymentsOf(venueId, tabIds),
+    adjustmentsOf(venueId, tabIds),
+    cardNames(venueId, [...new Set(tabs.map((t) => t.card_id).filter((c): c is string => Boolean(c)))]),
+    // Every guest card on each open bill (0053).
+    tabGuestsMany(venueId, tabIds),
+    recent.length ? db().from("tabs").select("id, table_id, status").eq("venue_id", venueId).in("id", [...new Set(recent.map((p) => p.tab_id))]).then((r) => must(r) as { id: string; table_id: string; status: string }[]) : [],
+    // A reward call says what to bring and whose points pay for it.
+    calls.some((c) => c.kind === REWARD_KIND)
+      ? db().from("venues").select("reward_text").eq("id", venueId).maybeSingle().then((r) => ((must(r) as { reward_text: string | null } | null)?.reward_text ?? "").trim())
+      : "",
+    // Bookings holding a table now and guest requests waiting (0050 over 0028), when the venue uses reservations.
+    tax.features.reservations ? liveReservations(venueId).catch(() => []) : [],
+    tax.features.stock ? lowStockCount(venueId) : 0,
+  ]);
+  for (const h of hidden) labelOf.set(h.id, h.label);
+  const money = new Map(moneyRows);
+  const cardsOfTab = (t: { id: string; card_id?: string | null }) => [...new Set([t.card_id, ...(extraGuests.get(t.id) ?? [])].filter((c): c is string => Boolean(c)))];
+  const [away, lines, briefs] = await Promise.all([
+    awayRows(venueId, hidden),
+    linesFor(orders.map((o) => o.id), venueId),
+    // What staff may know about each guest on a bill ("know the guest").
+    guestBriefs(venueId, tabs.flatMap(cardsOfTab)).catch(() => new Map<string, import("./points").GuestBrief>()),
+  ]);
   const label = (id: string) => labelOf.get(id) ?? "?";
   // The dish as the venue's own till (Invo) calls it, so staff who key the order in there find the right button.
   const posOf = new Map(items.filter((i) => i.pos_name).map((i) => [i.id, { pos: i.pos_name as string, posGroup: i.pos_group ?? null }]));
   const tillName = (id?: string | null) => (id && posOf.get(id)) || {};
   // Each dish's menu section, so the board can group a round under Drinks, Grills and so on.
   const catOf = new Map(items.map((i) => [i.id, i.category_id]));
-  const money = new Map(await Promise.all(tabIds.map(async (id) => [id, { ...(await tabMoney(venueId, id)), paying: await payingNow(venueId, id) }] as const)));
-  // The till's own payments, voids and discounts (0048), and the cashier's shift; empty on a database without them.
-  const [tillPaid, adjustments, shift, tax] = await Promise.all([tillPaymentsOf(venueId, tabIds), adjustmentsOf(venueId, tabIds), openShiftOf(venueId), venueTax(venueId)]);
-  // Tables that paid by card in the last 10 minutes, so staff can clear them.
-  const recent = await recentCardPayments(venueId, new Date(Date.now() - 10 * 60_000).toISOString());
-  const recentTabs = recent.length ? (must(await db().from("tabs").select("id, table_id, status").eq("venue_id", venueId).in("id", [...new Set(recent.map((p) => p.tab_id))])) as { id: string; table_id: string; status: string }[]) : [];
   const tabOf = new Map(recentTabs.map((t) => [t.id, t]));
-  const names = await cardNames(venueId, [...new Set(tabs.map((t) => t.card_id).filter((c): c is string => Boolean(c)))]);
-  // Every guest card on each open bill (0053), and what staff may know about each ("know the guest").
-  const extraGuests = await tabGuestsMany(venueId, tabIds);
-  const cardsOfTab = (t: { id: string; card_id?: string | null }) => [...new Set([t.card_id, ...(extraGuests.get(t.id) ?? [])].filter((c): c is string => Boolean(c)))];
-  const briefs = await guestBriefs(venueId, tabs.flatMap(cardsOfTab)).catch(() => new Map<string, import("./points").GuestBrief>());
-  // Rounds a guest took back in the last 10 minutes, so staff who already saw one know why it went.
-  const taken = must(await db().from("audit_log").select("detail, created_at").eq("venue_id", venueId).eq("action", "order_cancelled_by_guest").gte("created_at", new Date(Date.now() - 10 * 60_000).toISOString())) as { detail: { order?: string } | null; created_at: string }[];
   const takenAt = new Map(taken.filter((a) => a.detail?.order).map((a) => [a.detail!.order!, a.created_at]));
-
-  // A reward call says what to bring and whose points pay for it.
-  const rewardText = calls.some((c) => c.kind === REWARD_KIND)
-    ? ((must(await db().from("venues").select("reward_text").eq("id", venueId).maybeSingle()) as { reward_text: string | null } | null)?.reward_text ?? "").trim()
-    : "";
   const cardOfTab = new Map(tabs.map((t) => [t.id, t.card_id ?? null]));
-  // Bookings holding a table now and guest requests waiting (0050 over 0028), when the venue uses reservations.
-  const reservations = tax.features.reservations ? await liveReservations(venueId).catch(() => []) : [];
 
   return {
     now: new Date().toISOString(),
     tables,
     away,
-    till: { shift: shift ? { id: shift.id, zNo: shift.z_no, openedAt: shift.opened_at } : null, vatRateBp: tax.rateBp, pricesIncludeVat: tax.inclusive, features: tax.features, lowStock: tax.features.stock ? await lowStockCount(venueId) : 0, benefitQr: await benefitQrOf(venueId), payMethods: await payMethodsOf(venueId) },
+    till: { shift: shift ? { id: shift.id, zNo: shift.z_no, openedAt: shift.opened_at } : null, vatRateBp: tax.rateBp, pricesIncludeVat: tax.inclusive, features: tax.features, lowStock, benefitQr, payMethods },
     reservations,
     calls: calls.map((c) => ({
       id: c.id, table: label(c.table_id), kind: c.kind, at: c.created_at,

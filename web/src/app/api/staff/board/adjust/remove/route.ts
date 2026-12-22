@@ -1,3 +1,4 @@
+import { boardJson } from "@/lib/boardWire";
 import { z } from "zod";
 import { fail } from "@/lib/staffApi";
 import { withBoard } from "@/lib/boardLock";
@@ -15,6 +16,6 @@ export async function POST(request: Request) {
     const ok = await managerApproval(staff, parsed.data.pin, request);
     if (!ok.ok) return fail(ok.error, ok.status);
     if (!(await removeAdjustment(staff.venueId, parsed.data.id, ok.approverId))) return fail("Not found, or the bill is already closed.", 404);
-    return Response.json(await readBoard(staff.venueId));
+    return boardJson(request, await readBoard(staff.venueId));
   });
 }

@@ -12,6 +12,7 @@ import { addLine, bumpLine, fromFils, lineKey, ticketItems, ticketTotal, type Ti
 import ExtrasSheet from "../ExtrasSheet";
 import { canQueue, enqueue, flush, newRef, readOutbox, type Queued } from "../till/outbox";
 import type { BoardData, BoardMenuItem } from "../till/tillState";
+import { boardHeaders, loadBoard, wholeBoard } from "../boardWire";
 import TablesLock, { lockTables } from "../TablesLock";
 import { needsMe, waiterAreas, waiterTile, type WaiterTile } from "./waiterState";
 import { printBill as printOnDevice } from "../printBill";
@@ -60,19 +61,18 @@ function WaiterScreen({ venue, locked: startLocked = false }: { venue: string; l
 
   const load = useCallback(async () => {
     if (lockedRef.current) return;
-    const res = await fetch("/api/staff/board").catch(() => null);
-    if (!res || !res.ok) {
-      if (res?.status === 401) { window.location.assign("/staff"); return; }
-      if (res?.status === 423) { setLocked(true); setData(null); return; }
+    const res = await loadBoard<BoardData>();
+    if (res?.status === 401) { window.location.assign("/staff"); return; }
+    if (res?.status === 423) { setLocked(true); setData(null); return; }
+    const d = res?.board;
+    if (!d) {
       setOffline(true);
-      setData((d) => d ?? (() => { try { return JSON.parse(sessionStorage.getItem("waiter-board") ?? "null"); } catch { return null; } })());
+      if (!res) setData((x) => x ?? (() => { try { return JSON.parse(sessionStorage.getItem("waiter-board") ?? "null"); } catch { return null; } })());
       return;
     }
-    const d = await res.json().catch(() => null);
-    if (!d) { setOffline(true); return; }
     setOffline(false);
     setData(d);
-    try { sessionStorage.setItem("waiter-board", JSON.stringify(d)); } catch { /* no room: no copy */ }
+    if (!res.same) try { sessionStorage.setItem("waiter-board", JSON.stringify(d)); } catch { /* no room: no copy */ }
     const st = store();
     if (st && !flushing.current && readOutbox(st, venue).length) {
       flushing.current = true;
@@ -85,8 +85,8 @@ function WaiterScreen({ venue, locked: startLocked = false }: { venue: string; l
       if (r.refused.length) setError(t("Not sent: {what}. Something in it is sold out or the table is gone.", { what: r.refused.map((q) => q.label).join(", ") }));
       else if (r.sent) setNotice(t("Sent to the kitchen: {n} kept orders.", { n: r.sent }));
       if (r.sent || r.refused.length) {
-        const again = await fetch("/api/staff/board").catch(() => null);
-        if (again?.ok) setData(await again.json());
+        const again = await loadBoard<BoardData>();
+        if (again?.board) setData(again.board);
       }
     }
   }, [setLocked, venue, t]);
@@ -133,7 +133,7 @@ function WaiterScreen({ venue, locked: startLocked = false }: { venue: string; l
 
   async function post(path: string, body: Record<string, unknown>, label: string): Promise<"sent" | "kept" | false> {
     setError(null);
-    const res = await fetch(`/api/staff/board/${path}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
+    const res = await fetch(`/api/staff/board/${path}`, { method: "POST", headers: { "content-type": "application/json", ...boardHeaders() }, body: JSON.stringify(body) }).catch(() => null);
     if (!res) {
       const st = store();
       if (st && canQueue(path, body)) {
@@ -147,7 +147,7 @@ function WaiterScreen({ venue, locked: startLocked = false }: { venue: string; l
     }
     if (res.status === 401) { window.location.assign("/staff"); return false; }
     if (res.status === 423) { setLocked(true); setData(null); return false; }
-    const d = await res.json().catch(() => ({}));
+    const d = wholeBoard(await res.json().catch(() => ({})));
     if (!res.ok) { setError(t(typeof d.error === "string" ? d.error : "Something went wrong.")); return false; }
     if (d && Array.isArray(d.tables)) setData(d);
     return "sent";

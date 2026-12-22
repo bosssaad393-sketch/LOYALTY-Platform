@@ -78,22 +78,33 @@ public class PrintService extends Service {
     }
   }
 
+  private JSONObject lastJson;
+  private String lastTag = "";
+
   private void once() throws Exception {
     SharedPreferences p = Net.prefs(this);
     String site = Net.site(this), key = p.getString("key", "").trim();
     List<Tickets.Printer> printers = Net.printers(this);
     if (site.isEmpty() || key.isEmpty() || printers.isEmpty()) { status("Not set up yet: open “Orbyn printers”."); return; }
 
-    HttpURLConnection c = (HttpURLConnection) new URL(site + "/api/hub/board").openConnection();
+    HttpURLConnection c = (HttpURLConnection) new URL(site + "/api/hub/board?only=kitchen").openConnection();
     c.setConnectTimeout(8000);
     c.setReadTimeout(15000);
     c.setRequestProperty("authorization", "Bearer " + key);
+    // Nothing changed since the last ask = an empty 304: no download on an old device. The last answer is kept so a
+    // round whose printer failed is still tried again.
+    if (lastJson != null && !lastTag.isEmpty()) c.setRequestProperty("if-none-match", lastTag);
     int code = c.getResponseCode();
     if (code == 401) { status("The key was refused. Make a new one on the owner screen (Till settings, Venue hub)."); return; }
-    if (code != 200) { status("The server answered " + code + "."); return; }
-    ByteArrayOutputStream buf = new ByteArrayOutputStream();
-    try (InputStream in = c.getInputStream()) { byte[] b = new byte[16384]; for (int n; (n = in.read(b)) > 0; ) buf.write(b, 0, n); }
-    JSONObject j = new JSONObject(buf.toString("UTF-8"));
+    if (code != 200 && !(code == 304 && lastJson != null)) { status("The server answered " + code + "."); return; }
+    if (code == 200) {
+      ByteArrayOutputStream buf = new ByteArrayOutputStream();
+      try (InputStream in = c.getInputStream()) { byte[] b = new byte[16384]; for (int n; (n = in.read(b)) > 0; ) buf.write(b, 0, n); }
+      lastJson = new JSONObject(buf.toString("UTF-8"));
+      String tag = c.getHeaderField("ETag");
+      lastTag = tag == null ? "" : tag;
+    }
+    JSONObject j = lastJson;
     JSONObject kitchen = j.optJSONObject("kitchen");
     if (kitchen == null) { status("Connected, nothing to print."); return; }
     String venue = j.optString("venue", "");

@@ -1,3 +1,4 @@
+import { boardJson } from "@/lib/boardWire";
 import { z } from "zod";
 import { fail } from "@/lib/staffApi";
 import { withBoard } from "@/lib/boardLock";
@@ -11,6 +12,6 @@ export async function POST(request: Request) {
     const parsed = Input.safeParse(await request.json().catch(() => null));
     if (!parsed.success) return fail("Check the item.");
     if (!(await setItemAvailable(staff.venueId, parsed.data.itemId, parsed.data.available))) return fail("Item not found.", 404);
-    return Response.json(await readBoard(staff.venueId));
+    return boardJson(request, await readBoard(staff.venueId));
   });
 }

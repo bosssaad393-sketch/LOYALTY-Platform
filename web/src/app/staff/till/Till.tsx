@@ -20,6 +20,7 @@ import ScanSheet from "./ScanSheet";
 import { useUpsell } from "./useUpsell";
 import { canQueue, enqueue, flush, newRef, readOutbox, type Queued } from "./outbox";
 import { alertIds, filterCounts, freshIds, matchesFilter, tileFor, tillGroups, type BoardData, type BoardLine, type BoardTable, type Tile, type TillFilter } from "./tillState";
+import { boardHeaders, loadBoard, wholeBoard } from "../boardWire";
 import "./till.css";
 import "../console.css";
 import TablesLock, { lockTables } from "../TablesLock";
@@ -137,7 +138,7 @@ function TillScreen({ venue, role, locked: startLocked = false }: { venue: strin
 
   const load = useCallback(async () => {
     if (lockedRef.current) return;
-    const res = await fetch("/api/staff/board").catch(() => null);
+    const res = await loadBoard<BoardData>();
     if (!res) {
       setOffline(true);
       // A reload with no internet: the last board this tab saw, so staff can still see tables and take orders.
@@ -146,12 +147,11 @@ function TillScreen({ venue, role, locked: startLocked = false }: { venue: strin
     }
     if (res.status === 401) { window.location.assign("/staff"); return; }
     if (res.status === 423) { setLocked(true); setData(null); return; }
-    if (!res.ok) { setOffline(true); return; }
-    const d = await res.json().catch(() => null);
+    const d = res.board;
     if (!d) { setOffline(true); return; }
     setOffline(false);
     setData(d);
-    try { sessionStorage.setItem("till-board", JSON.stringify(d)); } catch { /* full or private mode: no copy */ }
+    if (!res.same) try { sessionStorage.setItem("till-board", JSON.stringify(d)); } catch { /* full or private mode: no copy */ }
     // Back online: send what was kept on the tablet, in order, then show the board with it.
     const st = store();
     if (st && !flushing.current && readOutbox(st, venue).length) {
@@ -164,8 +164,8 @@ function TillScreen({ venue, role, locked: startLocked = false }: { venue: strin
       setOutbox(readOutbox(st, venue));
       if (r.refused.length) setRefused((x) => [...x, ...r.refused]);
       if (r.sent || r.refused.length) {
-        const again = await fetch("/api/staff/board").catch(() => null);
-        if (again?.ok) setData(await again.json());
+        const again = await loadBoard<BoardData>();
+        if (again?.board) setData(again.board);
       }
     }
   }, [setLocked, venue]);
@@ -244,7 +244,7 @@ function TillScreen({ venue, role, locked: startLocked = false }: { venue: strin
     setError(null);
     // Every round carries the tablet's own reference, so a retry or the offline queue never places it twice (0052).
     const body = path === "add" ? { clientRef: newRef(), ...(rawBody as Record<string, unknown>) } : rawBody;
-    const res = await fetch(`/api/staff/board/${path}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
+    const res = await fetch(`/api/staff/board/${path}`, { method: "POST", headers: { "content-type": "application/json", ...boardHeaders() }, body: JSON.stringify(body) }).catch(() => null);
     if (!res) {
       const st = store();
       if (st && canQueue(path, body)) {
@@ -258,7 +258,7 @@ function TillScreen({ venue, role, locked: startLocked = false }: { venue: strin
       setError(path === "close" || path === "pay" ? t("Closing or paying a bill needs the internet. Try again when it is back.") : t("No connection. Try again."));
       return false;
     }
-    const d = await res.json().catch(() => ({}));
+    const d = wholeBoard(await res.json().catch(() => ({})));
     if (res.status === 401) { window.location.assign("/staff"); return false; }
     if (res.status === 423) { setLocked(true); setData(null); return false; }
     if (!res.ok) { setError(t(typeof d.error === "string" ? d.error : "Something went wrong.")); void load(); return false; }

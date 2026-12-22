@@ -18,6 +18,7 @@ import { awayOf, placeName } from "../staff/away";
 import { printBill } from "../staff/printBill";
 import { AREA_KEY, forArea, fromQr, waiting, type Area } from "./deviceState";
 import { isOutside } from "../staff/till/tillState";
+import { boardHeaders, loadBoard, wholeBoard } from "../staff/boardWire";
 import "../staff/till/till.css";
 import "../staff/console.css";
 import "./device.css";
@@ -90,21 +91,23 @@ function DeviceScreen({ venue, staffName, role, locked: startLocked = false }: {
 
   const load = useCallback(async () => {
     if (lockedRef.current) return;
-    const res = await fetch("/api/staff/board").catch(() => null);
+    const res = await loadBoard<BoardData>();
     if (!res) {
       setOffline(true);
+      // A reload with no internet: the last board this tab saw, so staff can still see tables and take orders.
       setData((d) => d ?? (() => { try { return JSON.parse(sessionStorage.getItem("device-board") ?? "null"); } catch { return null; } })());
       return;
     }
     if (res.status === 401) { window.location.assign("/staff?go=device"); return; }
     if (res.status === 423) { setLocked(true); setData(null); return; }
-    if (!res.ok) { setOffline(true); return; }
-    const d = await res.json().catch(() => null);
+    const d = res.board;
     if (!d) { setOffline(true); return; }
     setOffline(false);
-    setData(d);
-    setNow(new Date().toISOString());
-    try { sessionStorage.setItem("device-board", JSON.stringify(d)); } catch { /* no room: no copy */ }
+    if (!res.same) {
+      setData(d);
+      setNow(new Date().toISOString());
+      try { sessionStorage.setItem("device-board", JSON.stringify(d)); } catch { /* no room: no copy */ }
+    }
     const st = store();
     if (st && !flushing.current && readOutbox(st, venue).length) {
       flushing.current = true;
@@ -116,8 +119,8 @@ function DeviceScreen({ venue, staffName, role, locked: startLocked = false }: {
       setOutbox(readOutbox(st, venue));
       if (r.refused.length) setRefused((x) => [...x, ...r.refused]);
       if (r.sent || r.refused.length) {
-        const again = await fetch("/api/staff/board").catch(() => null);
-        if (again?.ok) setData(await again.json());
+        const again = await loadBoard<BoardData>();
+        if (again?.board) setData(again.board);
       }
     }
   }, [setLocked, venue]);
@@ -175,7 +178,7 @@ function DeviceScreen({ venue, staffName, role, locked: startLocked = false }: {
   async function send(path: string, rawBody: unknown): Promise<boolean> {
     setError(null);
     const body = path === "add" ? { clientRef: newRef(), ...(rawBody as Record<string, unknown>) } : rawBody;
-    const res = await fetch(`/api/staff/board/${path}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
+    const res = await fetch(`/api/staff/board/${path}`, { method: "POST", headers: { "content-type": "application/json", ...boardHeaders() }, body: JSON.stringify(body) }).catch(() => null);
     if (!res) {
       const st = store();
       if (st && canQueue(path, body)) {
@@ -190,7 +193,7 @@ function DeviceScreen({ venue, staffName, role, locked: startLocked = false }: {
       setError(path === "close" || path === "pay" ? t("Closing or paying a bill needs the internet. Try again when it is back.") : t("No connection. Try again."));
       return false;
     }
-    const d = await res.json().catch(() => ({}));
+    const d = wholeBoard(await res.json().catch(() => ({})));
     if (res.status === 401) { window.location.assign("/staff?go=device"); return false; }
     if (res.status === 423) { setLocked(true); setData(null); return false; }
     if (!res.ok) { setError(t(typeof d.error === "string" ? d.error : "Something went wrong.")); void load(); return false; }

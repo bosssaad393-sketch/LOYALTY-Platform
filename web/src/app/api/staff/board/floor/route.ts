@@ -1,3 +1,4 @@
+import { boardJson } from "@/lib/boardWire";
 import { fail } from "@/lib/staffApi";
 import { withBoard } from "@/lib/boardLock";
 import { readBoard, setTableFloor } from "@/lib/table/db";
@@ -18,6 +19,6 @@ export async function POST(request: Request) {
     const r = await setTableFloor(staff.venueId, tableId, f);
     if (r === "not_found") return fail("Table not found.", 404);
     if (r === "not_ready") return fail("The floor plan needs the update on the database first (migration 0049).", 409);
-    return Response.json(await readBoard(staff.venueId));
+    return boardJson(request, await readBoard(staff.venueId));
   });
 }

@@ -1,3 +1,4 @@
+import { boardJson } from "@/lib/boardWire";
 import { z } from "zod";
 import { fail } from "@/lib/staffApi";
 import { withBoard } from "@/lib/boardLock";
@@ -20,6 +21,6 @@ export async function POST(request: Request) {
     const r = await placeOrder(table, { items: parsed.data.items }, { source: "staff", staffId: staff.id }, parsed.data.clientRef);
     if (!r.ok) return fail("Something in this order is sold out.", 409);
     await logTable(staff.venueId, staff.id, "order_taken", { tableId: parsed.data.tableId }, { items: parsed.data.items.reduce((n, i) => n + i.qty, 0) });
-    return Response.json(await readBoard(staff.venueId));
+    return boardJson(request, await readBoard(staff.venueId));
   });
 }

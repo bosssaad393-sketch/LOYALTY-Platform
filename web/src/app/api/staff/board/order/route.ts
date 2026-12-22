@@ -1,3 +1,4 @@
+import { boardJson } from "@/lib/boardWire";
 import { z } from "zod";
 import { fail } from "@/lib/staffApi";
 import { withBoard } from "@/lib/boardLock";
@@ -24,6 +25,6 @@ export async function POST(request: Request) {
       await db().from("orders").update({ cancel_reason: parsed.data.reason }).eq("id", parsed.data.orderId).eq("venue_id", staff.venueId).then(() => {}, () => {});
       await logTable(staff.venueId, staff.id, "order_cancelled", { orderId: parsed.data.orderId }, { reason: parsed.data.reason });
     }
-    return Response.json(await readBoard(staff.venueId));
+    return boardJson(request, await readBoard(staff.venueId));
   });
 }

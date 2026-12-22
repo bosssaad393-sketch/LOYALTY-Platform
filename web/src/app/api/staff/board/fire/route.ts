@@ -1,3 +1,4 @@
+import { boardJson } from "@/lib/boardWire";
 import { z } from "zod";
 import { fail } from "@/lib/staffApi";
 import { withBoard } from "@/lib/boardLock";
@@ -13,6 +14,6 @@ export async function POST(request: Request) {
     if (!parsed.success) return fail("Check the order.");
     if (!(await fireOrder(staff.venueId, parsed.data.orderId))) return fail("That round is not held any more.", 409);
     await logTable(staff.venueId, staff.id, "order_fired", { orderId: parsed.data.orderId });
-    return Response.json(await readBoard(staff.venueId));
+    return boardJson(request, await readBoard(staff.venueId));
   });
 }

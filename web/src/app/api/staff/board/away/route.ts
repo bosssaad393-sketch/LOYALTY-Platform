@@ -1,3 +1,4 @@
+import { boardJson } from "@/lib/boardWire";
 import { fail } from "@/lib/staffApi";
 import { withBoard } from "@/lib/boardLock";
 import { cartOrderable, placeOrder, readBoard } from "@/lib/table/db";
@@ -32,6 +33,6 @@ export async function POST(request: Request) {
       return fail("Something in this order is sold out.", 409);
     }
     await logTable(staff.venueId, staff.id, "order_taken", { tableId: away.id }, { items: cart.data.items.reduce((n, i) => n + i.qty, 0), channel: details.data.channel });
-    return Response.json({ ...(await readBoard(staff.venueId)), madeId: away.id });
+    return boardJson(request, { ...(await readBoard(staff.venueId)), madeId: away.id });
   });
 }

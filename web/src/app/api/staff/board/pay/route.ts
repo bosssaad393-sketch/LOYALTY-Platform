@@ -1,3 +1,4 @@
+import { boardJson } from "@/lib/boardWire";
 import { z } from "zod";
 import { fail } from "@/lib/staffApi";
 import { withBoard } from "@/lib/boardLock";
@@ -88,7 +89,7 @@ export async function POST(request: Request) {
           return fail("A round on this bill is still open. Finish or cancel it first.", 409);
         }
         await logTable(staff.venueId, staff.id, "bill_closed", { tabId }, { method, amount_fils: amountFils, tip_fils: tipFils });
-        return Response.json({ ...(await readBoard(staff.venueId)), changeFils: change, closed: tabId });
+        return boardJson(request, { ...(await readBoard(staff.venueId)), changeFils: change, closed: tabId });
       }
       // Checked again under the bill's money lock (0054): two part payments at once can never take more than the bill.
       const taken = await withMoneyLock(staff.venueId, tabId, async () => {
@@ -103,7 +104,7 @@ export async function POST(request: Request) {
         return fail("Split payments need the till update on the database first (migration 0048).", 409);
       }
       await logTable(staff.venueId, staff.id, "bill_part_paid", { tabId }, { method, amount_fils: amountFils, tip_fils: tipFils });
-      return Response.json({ ...(await readBoard(staff.venueId)), changeFils: change });
+      return boardJson(request, { ...(await readBoard(staff.venueId)), changeFils: change });
     } catch (e) {
       await undo?.();
       throw e;
