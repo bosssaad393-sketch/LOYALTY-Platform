@@ -45,3 +45,28 @@
 :root .tl-change .tl-do, :root .tl-change .tl-btn.tl-do { background: #fff; border-color: #fff; color: #0d1a14; }
 :root .tl-tile.held { border-color: rgb(255 255 255 / 0.6); }
 :root .tl-filters { background: transparent; }
+
+/* Small tablets (Saad, 22 Dec 2026: "make things smaller so it fits the small tablet they have"): landscape up to
+   1280 px wide, or short screens. Everything a size down; buttons stay 40 px+ so a finger still hits them. */
+@media (min-width: 900px) and (max-width: 1280px), (min-width: 900px) and (max-height: 700px) {
+  :root .tl:not(.dv) { font-size: 14px; }
+  :root .tl:not(.dv) .tl-top { padding: 6px 12px; gap: 6px 10px; }
+  :root .tl:not(.dv) :is(.tl-btn, .tl-filters button, .tl-scanbtn, .tl-ordernew, .rv-open) { min-height: 40px; padding-inline: 12px; font-size: 14px; }
+  :root .tl:not(.dv) .tl-ordernew { font-size: 15px; padding-inline: 18px; }
+  :root .tl:not(.dv) .tl-filters { padding-block: 8px 6px; gap: 6px; }
+  :root .tl:not(.dv) .tl-floor { padding: 0 12px 16px; }
+  :root .tl:not(.dv) .tl-tiles { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; }
+  :root .tl:not(.dv) .tl-tile { min-height: 70px; padding: 6px 8px; border-radius: 10px; }
+  :root .tl:not(.dv) .tl-tname { font-size: 19px; }
+  :root .tl:not(.dv) :is(.tl-tstate, .tl-ttotal) { font-size: 12px; }
+  :root .tl:not(.dv) .tl-queue { padding: 10px; gap: 6px; }
+  :root .tl:not(.dv) .tl-qrow { min-height: 0; padding: 8px 10px; gap: 3px; }
+  :root .tl:not(.dv) .tl-qhead b { font-size: 17px; }
+  :root .tl:not(.dv) .tl-qlines { font-size: 13px; }
+  :root .tl:not(.dv) .tl-phead { padding: 10px 12px 8px; }
+  :root .tl:not(.dv) .tl-phead h2 { font-size: 22px; }
+  :root .tl:not(.dv) .tl-pbody { padding: 4px 12px 16px; }
+  :root .tl:not(.dv) .tl-quiet { min-height: 36px; font-size: 13px; }
+  :root .tl:not(.dv) .tl-body:not(.has-panel) { grid-template-columns: 230px minmax(0, 1fr); }
+  :root .tl:not(.dv) .tl-body.has-panel { grid-template-columns: 220px minmax(0, 1fr) 320px; }
+}
