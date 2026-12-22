@@ -211,7 +211,7 @@ describe("money the owner can trust (0054)", () => {
     expect(h.state.tables.till_payments ?? []).toHaveLength(0);
     expect(tab().status).toBe("open");
     expect((await shiftPOST(post({ action: "open", floatFils: 0 }))).status).toBe(200);
-    const shift = h.state.tables.shifts.find((x: { closed_at: string | null }) => !x.closed_at);
+    const shift = h.state.tables.shifts.find((x) => !x.closed_at);
     expect((await closePOST(post({ tabId: TAB, method: "cash" }))).status).toBe(200);
     expect(h.state.tables.till_payments[0].shift_id).toBe(shift.id);
     expect(tab().shift_id).toBe(shift.id);
