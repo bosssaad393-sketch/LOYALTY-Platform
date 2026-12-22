@@ -196,8 +196,14 @@ describe("money the owner can trust (0054)", () => {
     const { receiptData } = await import("../src/lib/till/store");
     expect((await receiptData(VA, TAB))!.bill).toMatchObject({ totalFils: 10000, vatFils: 909, rateBp: 1000 });
   });
-  it("takes no money while no shift is open (it would be on no X or Z report), then takes it in the shift", async () => {
+  it("never used shifts: money is taken as before (Roshinah has no shift yet)", async () => {
     h.state.tables.shifts = [];
+    expect((await payPOST(post({ tabId: TAB, method: "cash", amountFils: 4000 }))).status).toBe(200);
+  });
+
+  it("takes no money while no shift is open (it would be on no X or Z report), then takes it in the shift", async () => {
+    // A venue that has used shifts: yesterday's is closed.
+    h.state.tables.shifts = [{ id: "dddddddd-dddd-4ddd-8ddd-000000000009", venue_id: VA, z_no: 1, opened_at: "2026-12-01T08:00:00Z", opened_by: null, float_fils: 0, closed_at: "2026-12-01T23:00:00Z", closed_by: null, counted_cash_fils: 0, note: null }];
     const refused = await closePOST(post({ tabId: TAB, method: "cash" }));
     expect(refused.status).toBe(409);
     expect((await refused.json()).noShift).toBe(true);
@@ -205,7 +211,7 @@ describe("money the owner can trust (0054)", () => {
     expect(h.state.tables.till_payments ?? []).toHaveLength(0);
     expect(tab().status).toBe("open");
     expect((await shiftPOST(post({ action: "open", floatFils: 0 }))).status).toBe(200);
-    const shift = h.state.tables.shifts[0];
+    const shift = h.state.tables.shifts.find((x: { closed_at: string | null }) => !x.closed_at);
     expect((await closePOST(post({ tabId: TAB, method: "cash" }))).status).toBe(200);
     expect(h.state.tables.till_payments[0].shift_id).toBe(shift.id);
     expect(tab().shift_id).toBe(shift.id);

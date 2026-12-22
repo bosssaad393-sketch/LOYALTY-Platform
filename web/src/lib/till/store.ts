@@ -98,6 +98,10 @@ export async function tillPaymentsOf(venueId: string, tabIds: string[]): Promise
  */
 export async function payNeedsShift(venueId: string): Promise<boolean> {
   if (!(await featureOn(venueId, "shifts")) || !(await tillReady(venueId))) return false;
+  // A venue that has never opened a shift keeps taking money as before (Roshinah, 22 Dec 2026: 22 payments, no shift yet).
+  // The rule starts the day the venue opens its first shift.
+  const ever = await db().from("shifts").select("id").eq("venue_id", venueId).limit(1);
+  if (!ever.error && !(ever.data ?? []).length) return false;
   return !(await openShiftOf(venueId));
 }
 

@@ -118,7 +118,7 @@ describe("the payment screen's money (0064)", () => {
     expect((await payPOST(post({ tabId: TAB, method: "wallet", amountFils: 1000 }))).status).toBe(403);
   });
   it("no shift open: no money is taken and the card keeps its balance", async () => {
-    h.state.tables.shifts = [];
+    h.state.tables.shifts = [{ id: SHIFT, venue_id: V, z_no: 1, opened_at: "2026-12-21T08:00:00Z", opened_by: null, float_fils: 0, closed_at: "2026-12-21T23:00:00Z", closed_by: null, counted_cash_fils: 0, note: null }];
     const r = await payPOST(post({ tabId: TAB, method: "gift", amountFils: 6000, code: "GABCD234" }));
     expect(r.status).toBe(409);
     expect((await r.json()).noShift).toBe(true);
