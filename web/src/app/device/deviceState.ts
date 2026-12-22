@@ -1,0 +1,31 @@
+import { minutesBetween } from "@/lib/table/rules";
+import type { BoardCall, BoardData, BoardOrder } from "../staff/till/tillState";
+
+/**
+ * The Staff Device app's Orders list (Saad, 22 Dec 2026: the Sunmi V2s handheld). What is waiting, oldest first, each
+ * with the table it opens. Pure functions only (no fetch, no React), so tests/device.test.ts can check them.
+ */
+
+/** Waiting this long marks a round late, as on the till and the board. */
+export const LATE_MIN = 15;
+
+export type Waiting<T> = T & { tableId: string | null; minutes: number; late: boolean };
+
+const ageOf = (at: string, now: string) => Math.max(0, Math.floor(minutesBetween(at, now)));
+
+/** Guest calls and rounds not served yet, each oldest first. `tableId` is null when the table is gone from the board. */
+export function waiting(data: Pick<BoardData, "orders" | "calls" | "tables" | "away">, now: string): { calls: Waiting<BoardCall>[]; orders: Waiting<BoardOrder>[] } {
+  const ids = new Map([...data.tables, ...(data.away ?? [])].map((t) => [t.label, t.id]));
+  const add = <T extends { table: string; at: string }>(x: T, lateAt: number): Waiting<T> => {
+    const minutes = ageOf(x.at, now);
+    return { ...x, tableId: ids.get(x.table) ?? null, minutes, late: minutes >= lateAt };
+  };
+  const oldest = (a: { at: string }, b: { at: string }) => a.at.localeCompare(b.at);
+  return {
+    calls: [...data.calls].sort(oldest).map((c) => add(c, 5)),
+    orders: [...data.orders].sort(oldest).map((o) => add(o, LATE_MIN)),
+  };
+}
+
+/** A round from the guest's own QR table page, or one staff typed in. */
+export const fromQr = (o: Pick<BoardOrder, "source">) => o.source === "guest";

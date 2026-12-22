@@ -38,8 +38,8 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(caches.open(TILL_CACHE).then(async (c) => (await c.match(req)) || fetch(req).then((res) => { if (res.ok) c.put(req, res.clone()); return res; })));
     return;
   }
-  if (req.mode === "navigate" && (url.pathname === "/staff/till" || url.pathname === "/staff/waiter")) {
-    // The page (the till, or waiter mode on a handheld): the network first (always fresh when online), the kept copy only when offline.
+  if (req.mode === "navigate" && (url.pathname === "/staff/till" || url.pathname === "/staff/waiter" || url.pathname === "/device")) {
+    // The page (the till, waiter mode or the Staff Device app on a handheld): the network first (always fresh when online), the kept copy only when offline.
     const page = url.pathname;
     event.respondWith(fetch(req).then((res) => { if (res.ok) { const copy = res.clone(); event.waitUntil(caches.open(TILL_CACHE).then((c) => c.put(page, copy))); } return res; }).catch(async () => (await caches.match(page)) || Response.error()));
   }

@@ -7,7 +7,7 @@ import { makeT } from "../src/lib/uiLang";
 // Every text on the owner and staff screens that goes through t("...") or tx("...") has an Arabic version,
 // and the {placeholders} match, so no screen shows English (or a broken value) to an Arabic venue.
 
-const ROOTS = ["src/app/owner", "src/app/staff", "src/components/PinPad.tsx", "src/lib/uiLang.tsx"];
+const ROOTS = ["src/app/owner", "src/app/staff", "src/app/device", "src/components/PinPad.tsx", "src/lib/uiLang.tsx"];
 function files(p: string): string[] {
   const full = path.join(process.cwd(), p);
   if (statSync(full).isFile()) return [full];

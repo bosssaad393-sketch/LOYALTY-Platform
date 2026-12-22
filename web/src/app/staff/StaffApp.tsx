@@ -90,7 +90,8 @@ function StaffScreen({ initialMe, brand, stampVenue = false, visitVenue = false,
   useEffect(() => {
     if (!me) return;
     const go = new URLSearchParams(window.location.search).get("go");
-    if (go === "till" || go === "kitchen" || go === "waiter" || go === "stock") window.location.replace(`/staff/${go}`);
+    if (go === "device") window.location.replace("/device");
+    else if (go === "till" || go === "kitchen" || go === "waiter" || go === "stock") window.location.replace(`/staff/${go}`);
   }, [me]);
   const [guest, setGuest] = useState<Guest | null>(null);
   const [scanning, setScanning] = useState(false);
@@ -285,6 +286,7 @@ function StaffScreen({ initialMe, brand, stampVenue = false, visitVenue = false,
           <a className="sh-tile" href="/staff?go=kitchen"><b>{t("Kitchen")}</b><small>{t("Tickets, timers, printing")}</small></a>
           <a className="sh-tile" href="/staff?go=stock"><b>{t("Supplies")}</b><small>{t("Count stock, record deliveries")}</small></a>
           <a className="sh-tile" href="/staff?go=waiter"><b>{t("Waiter handheld")}</b><small>{t("Take orders at the table")}</small></a>
+          <a className="sh-tile" href="/device"><b>{t("Staff Device")}</b><small>{t("Sunmi handheld app: orders, tables, bills, print")}</small></a>
         </nav>
         <details className="sh-more">
           <summary>{t("More")}</summary>
@@ -314,6 +316,7 @@ function StaffScreen({ initialMe, brand, stampVenue = false, visitVenue = false,
           {(tableBoard ?? (!stampVenue && !visitVenue)) && <a className="chip" href="/staff/till">{t("Till screen")}</a>}
           {(tableBoard ?? (!stampVenue && !visitVenue)) && <a className="chip" href="/staff/kitchen">{t("Kitchen screen")}</a>}
           {(tableBoard ?? (!stampVenue && !visitVenue)) && <a className="chip" href="/staff/waiter">{t("Waiter handheld")}</a>}
+          {(tableBoard ?? (!stampVenue && !visitVenue)) && <a className="chip" href="/device">{t("Staff Device")}</a>}
           <LangToggle staff />
           <button className="chip" type="button" onClick={lock}>{t("Lock")}</button>
         </div>

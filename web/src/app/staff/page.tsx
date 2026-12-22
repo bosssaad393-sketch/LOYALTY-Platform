@@ -24,6 +24,7 @@ export default async function StaffPage({ searchParams }: PageProps<"/staff">) {
   if (!(await staffDoorOpen())) notFound();
   const { look, go } = await searchParams;
   const staff = await currentStaff("staff");
+  if (staff && go === "device") redirect("/device");
   if (staff && (go === "till" || go === "kitchen" || go === "waiter" || go === "stock")) redirect(`/staff/${go}`);
   // Signed in with a PIN that has its own screen (0061): that screen, every time.
   const home = staff ? await staffHome(staff.venueId, staff.id) : null;
