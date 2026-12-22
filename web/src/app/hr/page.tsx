@@ -17,5 +17,5 @@ export const instant = false;
 export default async function HrPage(props: PageProps<"/hr">) {
   const q = await props.searchParams;
   const staff = await currentStaff("owner");
-  return <OwnerApp hr lang={await staffLang()} initialTab="hr-people" initialMe={staff ? { name: staff.name, role: staff.role, venue: staff.venueName } : null} look={loginLook("owner", q.look)} brand={brandProps()} sample={sampleNote()} />;
+  return <OwnerApp hr lang={await staffLang()} initialTab="hr-today" initialMe={staff ? { name: staff.name, role: staff.role, venue: staff.venueName } : null} look={loginLook("owner", q.look)} brand={brandProps()} sample={sampleNote()} />;
 }

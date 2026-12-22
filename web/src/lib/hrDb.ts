@@ -87,3 +87,23 @@ export async function documentLink(venueId: string, recordId: string): Promise<s
   if (link.error) throw new Error(link.error.message);
   return link.data.signedUrl;
 }
+
+/** Check-in board: the first press of the day stamps the time in, the next press stamps the time out (Bahrain clock). */
+export async function checkInOut(venueId: string, staffId: string, employeeId: string, now = new Date()): Promise<"in" | "out" | "not_found"> {
+  const own = await db().from("hr_employees").select("id").eq("venue_id", venueId).eq("id", employeeId);
+  if (own.error) throw new Error(own.error.message);
+  if (!(own.data ?? []).length) return "not_found";
+  const local = new Date(now.getTime() + 3 * 3_600_000).toISOString();
+  const day = local.slice(0, 10), time = local.slice(11, 16);
+  const open = await db().from("hr_records").select("id, time_in, time_out").eq("venue_id", venueId).eq("employee_id", employeeId).eq("kind", "attendance").eq("day", day);
+  if (open.error) throw new Error(open.error.message);
+  const row = ((open.data ?? []) as Raw[]).find((r) => r.time_in && !r.time_out);
+  if (row) {
+    const r = await db().from("hr_records").update({ time_out: time }).eq("venue_id", venueId).eq("id", String(row.id));
+    if (r.error) throw new Error(r.error.message);
+    return "out";
+  }
+  const r = await db().from("hr_records").insert({ venue_id: venueId, employee_id: employeeId, kind: "attendance", sub: "present", day, time_in: time, source: "manual", created_by: staffId });
+  if (r.error) throw new Error(r.error.message);
+  return "in";
+}

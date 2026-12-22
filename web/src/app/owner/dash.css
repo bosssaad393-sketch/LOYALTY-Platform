@@ -134,3 +134,10 @@
 .hr-area { min-height: 84px; padding-block: 10px; }
 .hr-notes { margin: 0; white-space: pre-wrap; }
 a.ow-navbtn { text-decoration: none; }
+.hr-today { grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); }
+.hr-state { margin: 0; font-weight: 600; }
+.hr-none { color: var(--bad, #e0876f); }
+.hr-in { color: var(--gold2, var(--gold)); }
+.hr-clock { display: flex; align-items: baseline; gap: 8px; }
+.hr-clock b { font: 600 30px/1 var(--sans); font-variant-numeric: tabular-nums; }
+.hr-clock small { color: var(--muted); }

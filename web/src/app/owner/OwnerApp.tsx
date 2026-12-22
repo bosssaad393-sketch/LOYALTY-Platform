@@ -25,6 +25,7 @@ import Orders from "./Orders";
 import Reports from "./Reports";
 import Hr from "./Hr";
 import HrPeople from "./HrPeople";
+import HrToday from "./HrToday";
 import HrRecords from "./HrRecords";
 import Sales from "./Sales";
 import StockOverview from "./StockOverview";
@@ -64,6 +65,7 @@ const TABS: { id: Tab; label: string; ownerOnly?: boolean; pointsOnly?: boolean;
 
 /** The HR dashboard (/hr) is its own app with its own sections. Owner only: it holds CPR numbers, contracts and wages. */
 const HR_TABS: { id: Tab; label: string }[] = [
+  { id: "hr-today", label: tx("Today") },
   { id: "hr-people", label: tx("Employees") },
   { id: "hr-attendance", label: tx("Attendance") },
   { id: "hr-leave", label: tx("Leave") },
@@ -122,7 +124,7 @@ function OwnerScreen({ initialMe, initialTab = "overview", brand, sample = null,
 
   const tabs: { id: Tab; label: string }[] = hr ? (isOwner ? HR_TABS : []) : visibleTabs(isOwner, stampVenue, visitVenue);
   // A manager cannot open owner-only sections, even through a stale tab value.
-  const current: Tab = tabs.some((x) => x.id === tab) ? tab : hr ? "hr-people" : "overview";
+  const current: Tab = tabs.some((x) => x.id === tab) ? tab : hr ? "hr-today" : "overview";
   const label = t([...TABS, ...HR_TABS].find((x) => x.id === current)?.label ?? "Overview");
 
   // After a section change, move the cursor to the new page title so keyboard and screen-reader users land on it.
@@ -185,7 +187,6 @@ function OwnerScreen({ initialMe, initialTab = "overview", brand, sample = null,
               {tabs.map((x) => (
                 <button key={x.id} type="button" className="ow-navbtn" aria-current={current === x.id ? "page" : undefined} onClick={() => { if (x.id === "hr") { window.location.href = "/hr"; return; } setCompose(0); setTab(x.id); }}>{t(x.label)}</button>
               ))}
-              {hr && <a className="ow-navbtn" href="/owner">{t("Owner dashboard")}</a>}
             </nav>
           )}
           <p className="ow-who">{t("Signed in as {name}", { name: me.name })}{brand.poweredBy && <><br />{brand.poweredBy}</>}</p>
@@ -214,6 +215,7 @@ function OwnerScreen({ initialMe, initialTab = "overview", brand, sample = null,
               {current === "team" && isOwner && <Team call={call} />}
               {current === "reports" && !stampVenue && <Reports call={call} />}
               {hr && !isOwner && <section className="ow-panel"><p className="ow-msg bad">{t("Only the owner can open this.")}</p><div className="ow-actions"><a className="ow-btn" href="/owner">{t("Owner dashboard")}</a></div></section>}
+              {hr && isOwner && current === "hr-today" && <HrToday call={call} />}
               {hr && isOwner && current === "hr-people" && <HrPeople call={call} />}
               {hr && isOwner && current === "hr-attendance" && <HrRecords key="a" call={call} kind="attendance" />}
               {hr && isOwner && current === "hr-leave" && <HrRecords key="l" call={call} kind="leave" />}
