@@ -55,6 +55,8 @@ const nextConfig: NextConfig = {
     "/staff": ["./public/venues/*/app-192.png"],
     "/owner.webmanifest": ["./public/venues/*/app-192.png"],
     "/staff.webmanifest": ["./public/venues/*/app-192.png"],
+    "/device": ["./public/venues/*/app-192.png"],
+    "/device.webmanifest": ["./public/venues/*/app-192.png"],
   },
   // The table games are a static page in public/games.
   async rewrites() {

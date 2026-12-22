@@ -12,6 +12,7 @@ import { canQueue, enqueue, flush, newRef, readOutbox, type Queued } from "../ti
 import type { BoardData, BoardMenuItem } from "../till/tillState";
 import TablesLock, { lockTables } from "../TablesLock";
 import { needsMe, waiterAreas, waiterTile, type WaiterTile } from "./waiterState";
+import { printBill as printOnDevice } from "../printBill";
 import "./waiter.css";
 import "../console.css";
 
@@ -104,16 +105,9 @@ function WaiterScreen({ venue, locked: startLocked = false }: { venue: string; l
   const areas = useMemo(() => (data ? waiterAreas(data.tables) : []), [data]);
   const urgent = needsMe(tiles);
 
-  // Prints the bill on the handheld's own 58 mm printer (Sunmi V2s) through the free RawBT print service; with no
-  // RawBT, or on another phone, the browser's print page opens instead (the same bill, sized for the paper).
   async function printBill(tabId: string) {
     setBusy(true);
-    try {
-      const res = await fetch("/api/staff/board/bill-print", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ tabId }) }).catch(() => null);
-      const j = res && res.ok ? await res.json().catch(() => null) : null;
-      if (j?.b64 && /Android/i.test(navigator.userAgent)) window.location.href = `rawbt:base64,${j.b64}`;
-      else window.open(`/staff/receipt/${tabId}?print=1`, "_blank");
-    } finally { setBusy(false); }
+    try { await printOnDevice(tabId); } finally { setBusy(false); }
   }
   const menu = useMemo(() => (data?.menu ?? []).filter((c) => c.items.length), [data]);
   const dishes = useMemo(() => new Map(menu.flatMap((c) => c.items).map((i) => [i.id, i])), [menu]);

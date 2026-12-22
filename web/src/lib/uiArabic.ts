@@ -4,6 +4,7 @@
  * where it is shown, so tests/uiArabic.test.ts finds it too. Server error messages are at the end.
  */
 import { AR_DASH } from "./uiArabicDash";
+import { AR_DEVICE } from "./uiArabicDevice";
 
 export const tx = (en: string) => en;
 
@@ -1913,4 +1914,5 @@ export const AR: Record<string, string> = {
   "Kitchen Mac": "ماك المطبخ",
   "Add hub": "إضافة جهاز",
   ...AR_DASH,
+  ...AR_DEVICE,
 };
