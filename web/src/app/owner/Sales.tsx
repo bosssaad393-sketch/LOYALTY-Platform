@@ -84,7 +84,7 @@ export default function Sales({ call, onOpen }: { call: Call; onOpen?: (tab: Tab
         <div className={`sd${fresh ? "" : " is-busy"}`} aria-busy={!fresh}>
           <p className="ow-note sd-period">
             {v.period.from === v.period.to ? dayLabel(v.period.from, t) : t("{from} to {to}", { from: dayLabel(v.period.from, t), to: dayLabel(v.period.to, t) })}
-            {" · "}{t("compared with {from} to {to}", { from: dayLabel(v.period.prevFrom, t), to: dayLabel(v.period.prevTo, t) })}
+            {" · "}{v.period.prevFrom === v.period.prevTo ? t("compared with {day}", { day: dayLabel(v.period.prevFrom, t) }) : t("compared with {from} to {to}", { from: dayLabel(v.period.prevFrom, t), to: dayLabel(v.period.prevTo, t) })}
           </p>
 
           {v.kpis.bills.value === 0 && v.kpis.bills.prev === 0 ? (
@@ -184,7 +184,7 @@ export default function Sales({ call, onOpen }: { call: Call; onOpen?: (tab: Tab
                 <section className="ow-panel" id="sd-days" aria-labelledby="sd-h-days">
                   <h2 className="ow-h" id="sd-h-days">{t("Day by day")}</h2>
                   <div className="sd-scroll">
-                    <table className="ow-table sd-table">
+                    <table className="sd-table">
                       <thead><tr><th scope="col">{t("Day")}</th><th scope="col">{t("Bills")}</th><th scope="col">{t("Sales")}</th><th scope="col">{t("Average bill")}</th><th scope="col">{t("Guests")}</th></tr></thead>
                       <tbody>
                         {v.days.map((d) => (
@@ -264,7 +264,7 @@ function Bars({ labels, values, byHour, t }: { labels: string[]; values: number[
   const W = w || 320, H = 200, L = 44, B = 24, T0 = 8;
   const max = Math.max(...values);
   const bw = (W - L) / values.length;
-  const every = Math.max(1, Math.ceil(values.length / Math.floor((W - L) / 34)));
+  const every = Math.max(1, Math.ceil(values.length / Math.floor((W - L) / (byHour ? 30 : 56))));
   const label = (s: string) => (byHour ? s.padStart(2, "0") : new Date(`${s}T12:00:00Z`).toLocaleDateString(t.locale, { day: "numeric", month: "short", timeZone: "UTC" }));
   const best = values.indexOf(max);
   return (

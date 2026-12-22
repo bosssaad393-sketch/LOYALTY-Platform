@@ -15,6 +15,7 @@ export const AR_DASH: Record<string, string> = {
   "To": "إلى",
   "Channel": "القناة",
   "All channels": "كل القنوات",
+  "compared with {day}": "مقارنة بـ {day}",
   "compared with {from} to {to}": "مقارنة بـ {from} إلى {to}",
   "No paid bill in this period yet. The figures fill in as the till closes bills.": "لا توجد فاتورة مدفوعة في هذه الفترة بعد. تظهر الأرقام عندما يغلق الكاشير الفواتير.",
   "Key figures": "الأرقام الرئيسية",
