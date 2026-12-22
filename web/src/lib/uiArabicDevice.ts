@@ -7,4 +7,8 @@ export const AR_DEVICE: Record<string, string> = {
   "Guests calling": "ضيوف ينادون",
   "Screens": "الشاشات",
   "Printing…": "جارٍ الطباعة…",
+  "Which area is this device for?": "هذا الجهاز لأي قسم؟",
+  "It will show only that area's tables and orders.": "سيعرض طاولات وطلبات هذا القسم فقط.",
+  "This device: {area}": "هذا الجهاز: {area}",
+  "Change area": "تغيير القسم",
 };

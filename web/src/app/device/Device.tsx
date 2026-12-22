@@ -15,7 +15,8 @@ import { alertIds, filterCounts, freshIds, matchesFilter, tileFor, tillGroups, t
 import TablesLock, { lockTables } from "../staff/TablesLock";
 import { awayOf, placeName } from "../staff/away";
 import { printBill } from "../staff/printBill";
-import { fromQr, waiting } from "./deviceState";
+import { AREA_KEY, forArea, fromQr, waiting, type Area } from "./deviceState";
+import { isOutside } from "../staff/till/tillState";
 import "../staff/till/till.css";
 import "../staff/console.css";
 import "./device.css";
@@ -44,7 +45,14 @@ function DeviceScreen({ venue, staffName, role, locked: startLocked = false }: {
   const [locked, setLockedState] = useState(startLocked);
   const lockedRef = useRef(startLocked);
   const setLocked = useCallback((on: boolean) => { lockedRef.current = on; setLockedState(on); }, []);
-  const [data, setData] = useState<BoardData | null>(null);
+  const [board, setData] = useState<BoardData | null>(null);
+  // This handheld's area, chosen once and kept on the device (Saad, 22 Dec 2026). Venues with no "O-" tables skip the choice.
+  const [area, setAreaState] = useState<Area | null>(null);
+  const [areaRead, setAreaRead] = useState(false);
+  useEffect(() => { const v = window.localStorage.getItem(AREA_KEY); setAreaState(v === "inside" || v === "outside" ? v : null); setAreaRead(true); }, []);
+  const setArea = (a: Area | null) => { if (a) window.localStorage.setItem(AREA_KEY, a); else window.localStorage.removeItem(AREA_KEY); setAreaState(a); };
+  const hasOutside = !!board?.tables.some((tb) => isOutside(tb.label));
+  const data = useMemo(() => (board && area && hasOutside ? forArea(board, area) : board), [board, area, hasOutside]);
   const [now, setNow] = useState("");
   const [offline, setOffline] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -214,6 +222,17 @@ function DeviceScreen({ venue, staffName, role, locked: startLocked = false }: {
 
   if (locked) return <TablesLock venue={venue} onOpen={() => { setLocked(false); void load(); }} />;
 
+  if (areaRead && board && hasOutside && !area) {
+    return (
+      <main className="tl dv dv-area" dir={t.dir} lang={t.lang}>
+        <h1>{t("Which area is this device for?")}</h1>
+        <p>{t("It will show only that area's tables and orders.")}</p>
+        <button type="button" className="dv-areabtn" onClick={() => setArea("inside")}>{t("Inside")}</button>
+        <button type="button" className="dv-areabtn" onClick={() => setArea("outside")}>{t("Outside")}</button>
+      </main>
+    );
+  }
+
   const title = view === "orders" ? t("Orders") : view === "tables" ? t("Tables") : t("More");
   const tileButton = (x: Tile) => {
     const held = x.state === "free" ? holds.get(x.id) : undefined;
@@ -338,7 +357,9 @@ function DeviceScreen({ venue, staffName, role, locked: startLocked = false }: {
                   <ul>{outbox.map((q) => <li key={q.ref}>{bahrainTime(q.at)} · {q.label}</li>)}</ul>
                 </div>
               )}
+              {hasOutside && area && <p className="dv-line"><b>{t("This device: {area}", { area: area === "outside" ? t("Outside") : t("Inside") })}</b></p>}
               <div className="dv-moregrid">
+                {hasOutside && <button type="button" className="tl-btn" onClick={() => { setOpen(null); setArea(null); }}>{t("Change area")}</button>}
                 <LangToggle className="tl-btn" staff />
                 {data.till?.features.shifts && <a className="tl-btn" href="/staff/shift">{data.till.shift ? t("Shift Z{n}", { n: data.till.shift.zNo }) : t("Open shift")}</a>}
                 <a className="tl-btn" href="/staff/till">{t("Till screen")}</a>

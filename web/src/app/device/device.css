@@ -109,3 +109,10 @@
 .dv-toast .dv-msg { pointer-events: auto; background: rgb(var(--shade-rgb)); box-shadow: 0 6px 24px rgb(0 0 0 / 0.5); }
 /* the round's quiet links (print ticket, cancel) as one tidy column of 48 px rows */
 :root .dv-sheet .tl-round > .tl-quiet { display: flex; align-items: center; justify-content: flex-start; }
+
+/* The one-time area choice (inside / outside). */
+.dv-area { display: flex; flex-direction: column; justify-content: center; gap: 18px; padding: 28px 20px; min-height: 100dvh; text-align: center; }
+.dv-area h1 { margin: 0; font-size: 26px; }
+.dv-area p { margin: 0 0 8px; color: rgb(255 255 255 / 0.8); font-size: 16px; }
+.dv-areabtn { min-height: 96px; border-radius: 20px; border: 2px solid #fff; background: rgb(0 0 0 / 0.45); color: #fff; font: 800 28px/1 var(--sans); cursor: pointer; }
+.dv-areabtn:active { background: #fff; color: #0d1a14; }
