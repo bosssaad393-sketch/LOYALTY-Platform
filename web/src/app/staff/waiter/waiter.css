@@ -130,3 +130,7 @@
 .wt-find input { width: 100%; min-height: 48px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: inherit; font: inherit; font-size: 17px; }
 .wt-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .wt-combo small { width: 100%; font-weight: 700; }
+
+/* Dish photos on the waiter's phone (Saad, 22 Dec 2026): the small version, across the top of the tile. */
+.wt-dphoto { display: block; width: calc(100% + 20px); margin: -10px -10px 2px; aspect-ratio: 4 / 3; object-fit: cover; border-radius: inherit; border-end-start-radius: 0; border-end-end-radius: 0; background: var(--surface2); }
+.wt-dish { overflow: hidden; }
