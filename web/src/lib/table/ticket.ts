@@ -3,7 +3,7 @@
 import { choiceGroup, chosenOptions, groupKey, missingGroups, unitPrice, type Choice } from "./rules";
 
 export type TicketDish = { id: string; priceFils: number; choices?: Choice[] | null };
-export type TicketLine = { key: string; id: string; opts: number[]; qty: number; note: string; seat?: number };
+export type TicketLine = { key: string; id: string; opts: number[]; qty: number; note: string; seat?: number; /** Hold & Fire: sent as a held round. */ hold?: boolean };
 
 /** One line per dish AND set of options: two "Burger, no onion" join, "Burger, extra cheese" is its own line. */
 export const lineKey = (id: string, opts: readonly number[], seat?: number) => `${id}|${[...opts].sort((a, b) => a - b).join(",")}${seat ? `|s${seat}` : ""}`;
@@ -66,7 +66,7 @@ export function ticketTotal(lines: readonly TicketLine[], dishes: ReadonlyMap<st
 
 /** What POST /api/staff/board/add (and away) take. */
 export const ticketItems = (lines: readonly TicketLine[]) =>
-  lines.map((l) => ({ id: l.id, qty: l.qty, ...(l.opts.length ? { opts: l.opts } : {}), ...(l.note.trim() ? { note: l.note.trim() } : {}), ...(l.seat ? { seat: l.seat } : {}) }));
+  lines.map((l) => ({ id: l.id, qty: l.qty, ...(l.opts.length ? { opts: l.opts } : {}), ...(l.note.trim() ? { note: l.note.trim() } : {}), ...(l.seat ? { seat: l.seat } : {}), ...(l.hold ? { hold: true } : {}) }));
 
 /** Repeat: the same dish with the same options (and seat) once more. */
 export const repeatLine = (lines: readonly TicketLine[], key: string, max = 20): TicketLine[] => bumpLine(lines, key, 1, max);

@@ -150,25 +150,41 @@ export async function placeOrder(table: { id: string; venueId: string }, cart: C
 
   const tab = await ensureTab(table.id, table.venueId);
   const row: Record<string, unknown> = { venue_id: table.venueId, tab_id: tab.id, table_id: table.id, source: by.source, created_by: by.source === "staff" ? by.staffId : null };
-  let made = await db().from("orders").insert(clientRef ? { ...row, client_ref: clientRef } : row).select("id").single();
-  if (made.error && clientRef) {
-    // Two copies of the same round at once: the unique index let one in, the other answers with it.
-    if (made.error.code === "23505") { const seen = await orderByRef(table.venueId, clientRef); if (seen) return { ok: true, orderId: seen }; }
-    // A database without 0052: placed without the reference, as before.
-    if (missingColumn(made.error)) made = await db().from("orders").insert(row).select("id").single();
+  // Hold & Fire (0063): lines marked hold go in a second round of their own, held until staff fire it.
+  const now = priced.lines.filter((l) => !l.hold);
+  const later = priced.lines.filter((l) => l.hold);
+  let first: string | null = null;
+  for (const [lines, held] of [[now, false], [later, true]] as const) {
+    if (!lines.length) continue;
+    const ref = clientRef && !first ? clientRef : null;
+    let made = await db().from("orders").insert({ ...row, ...(ref ? { client_ref: ref } : {}), ...(held ? { held: true } : {}) }).select("id").single();
+    if (made.error && ref && made.error.code === "23505") {
+      // Two copies of the same round at once: the unique index let one in, the other answers with it.
+      const seen = await orderByRef(table.venueId, ref); if (seen) return { ok: true, orderId: seen };
+    }
+    // A database without 0052 or 0063: placed without the reference or the hold, as before.
+    if (made.error && missingColumn(made.error)) made = await db().from("orders").insert(row).select("id").single();
+    const order = must(made) as { id: string };
+    const rows = lines.map(({ hold, ...l }) => { void hold; return { ...l, venue_id: table.venueId, order_id: order.id }; });
+    let { error } = await db().from("order_items").insert(rows);
+    // A database without 0063: the options are in the note already, so the round goes in without the new columns.
+    if (error && missingColumn(error)) ({ error } = await db().from("order_items").insert(rows.map(({ options, seat, ...rest }) => { void options; void seat; return rest; })));
+    if (error) {
+      // Never leave an empty round on the board.
+      await db().from("orders").delete().eq("id", order.id).eq("venue_id", table.venueId);
+      throw new Error(error.message);
+    }
+    first ??= order.id;
   }
-  const order = must(made) as { id: string };
+  return { ok: true, orderId: first! };
+}
 
-  const rows = priced.lines.map((l) => ({ ...l, venue_id: table.venueId, order_id: order.id }));
-  let { error } = await db().from("order_items").insert(rows);
-  // A database without 0063: the options are in the note already, so the round goes in without the new columns.
-  if (error && missingColumn(error)) ({ error } = await db().from("order_items").insert(rows.map(({ options, seat, ...rest }) => { void options; void seat; return rest; })));
-  if (error) {
-    // Never leave an empty round on the board.
-    await db().from("orders").delete().eq("id", order.id).eq("venue_id", table.venueId);
-    throw new Error(error.message);
-  }
-  return { ok: true, orderId: order.id };
+/** Fire a held round (Hold & Fire, 0063): it goes to the kitchen screens now. False when there is no such held round. */
+export async function fireOrder(venueId: string, orderId: string): Promise<boolean> {
+  const r = await db().from("orders").update({ held: false, created_at: new Date().toISOString() }).eq("id", orderId).eq("venue_id", venueId).eq("held", true).select("id");
+  if (r.error) { if (missingColumn(r.error)) return false; throw new Error(r.error.message); }
+  return ((r.data ?? []) as unknown[]).length > 0;
+
 }
 
 /** The round a tablet sent with this reference (0052), or null; null too on a database without 0052. */
@@ -176,7 +192,7 @@ async function orderByRef(venueId: string, clientRef: string): Promise<string | 
   const r = await db().from("orders").select("id").eq("venue_id", venueId).eq("client_ref", clientRef).maybeSingle();
   return r.error || !r.data ? null : String((r.data as { id: string }).id);
 }
-const missingColumn = (e: { code?: string; message?: string }) => e.code === "42703" || e.code === "PGRST204" || /client_ref|options|seat|schema cache/i.test(e.message ?? "");
+const missingColumn = (e: { code?: string; message?: string }) => e.code === "42703" || e.code === "PGRST204" || /client_ref|options|seat|held|schema cache/i.test(e.message ?? "");
 
 /** Coal, waiter or bill. Answers the new call's id, or null when one was already open. A second tap while the first is still open changes nothing, so the clock keeps the first time. */
 export async function addRequest(table: { id: string; venueId: string }, kind: RequestKind | typeof REWARD_KIND): Promise<string | null> {
@@ -301,7 +317,13 @@ export async function readBoard(venueId: string) {
   for (const h of hidden) labelOf.set(h.id, h.label);
   const away = await awayRows(venueId, hidden);
   const tabIds = tabs.map((t) => t.id);
-  const orders = tabIds.length ? (must(await db().from("orders").select(ORDER_COLUMNS).eq("venue_id", venueId).in("tab_id", tabIds).order("created_at")) as OrderRow[]) : [];
+  // Held rounds (Hold & Fire, 0063) come with their flag when the database has it.
+  const boardOrders = async () => {
+    const r = await db().from("orders").select(`${ORDER_COLUMNS}, held`).eq("venue_id", venueId).in("tab_id", tabIds).order("created_at");
+    if (!r.error || !missingColumn(r.error)) return must(r) as (OrderRow & { held?: boolean })[];
+    return must(await db().from("orders").select(ORDER_COLUMNS).eq("venue_id", venueId).in("tab_id", tabIds).order("created_at")) as (OrderRow & { held?: boolean })[];
+  };
+  const orders = tabIds.length ? await boardOrders() : [];
   const lines = await linesFor(orders.map((o) => o.id), venueId);
   const calls = must(await db().from("table_requests").select("id, table_id, tab_id, kind, created_at").eq("venue_id", venueId).is("handled_at", null).order("created_at")) as { id: string; table_id: string; tab_id: string; kind: string; created_at: string }[];
   const { categories, items } = await menuRows(venueId);
@@ -355,6 +377,7 @@ export async function readBoard(venueId: string) {
         at: o.created_at,
         acceptedAt: o.accepted_at,
         readyMinutes: o.ready_minutes,
+        ...(o.held ? { held: true } : {}),
         lines: lines.filter((l) => l.order_id === o.id).map((l) => ({ id: l.id ?? "", name: l.name_en, nameAr: l.name_ar, qty: l.qty, note: l.note, cat: (l.item_id && catOf.get(l.item_id)) || null, ...tillName(l.item_id) })),
       })),
     guestCancelled: orders

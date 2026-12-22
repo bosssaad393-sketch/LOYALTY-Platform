@@ -354,3 +354,8 @@
 .tl-combo small { color: var(--text); font-weight: 700; }
 .tl-stay { min-height: 56px; white-space: normal; }
 @media (min-width: 760px) and (max-width: 1099.98px) { .tl-sendbar { flex-wrap: wrap; } .tl-sendsum { width: 100%; grid-auto-flow: column; justify-content: space-between; align-items: baseline; } }
+.tl-hold { min-height: 44px; margin-inline-end: 8px; }
+.tl-hold.on { color: var(--gold2); font-weight: 700; }
+.ot-held { display: grid; gap: 6px; padding: 10px; border: 1px dashed var(--gold2); border-radius: var(--r-sm); }
+.ot-held .tl-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0; }
+.tl-fire { min-height: 48px; border-color: var(--gold2); color: var(--gold2); }

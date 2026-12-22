@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useT } from "@/lib/uiLang";
-import type { BoardMenuItem } from "./tillState";
+import type { BoardData, BoardMenuItem } from "./tillState";
 
 // Small helpers around taking an order (POS ideas 2.1, 2.3, 2.6, 2.7), shared by the till and the waiter's phone.
 // They keep their own state on this device only: nothing here goes to the server.
@@ -78,6 +78,36 @@ export function SeatPicker({ seat, setSeat, seats = 8 }: { seat: number; setSeat
       {Array.from({ length: seats }, (_, i) => i + 1).map((n) => (
         <button key={n} type="button" className={`tl-chip${seat === n ? " on" : ""}`} aria-pressed={seat === n} onClick={() => setSeat(n)}>{n}</button>
       ))}
+    </div>
+  );
+}
+
+/**
+ * This table's held rounds (Hold & Fire, 0063) with a Fire button each. The till's own poll shows the change; a failed
+ * fire says so here.
+ */
+export function HeldRounds({ data, table }: { data: BoardData; table: string | null }) {
+  const t = useT();
+  const [busy, setBusy] = useState<string | null>(null);
+  const [fired, setFired] = useState<Set<string>>(new Set());
+  const [bad, setBad] = useState(false);
+  const held = data.orders.filter((o) => o.held && o.table === table && !fired.has(o.id));
+  if (!held.length) return null;
+  async function fire(id: string) {
+    setBusy(id); setBad(false);
+    const r = await fetch("/api/staff/board/fire", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ orderId: id }) }).catch(() => null);
+    setBusy(null);
+    if (r?.ok) setFired((s) => new Set(s).add(id)); else setBad(true);
+  }
+  return (
+    <div className="ot-held" role="group" aria-label={t("Held")}>
+      {held.map((o) => (
+        <p key={o.id} className="tl-row">
+          <span>{t("Held")}: {o.lines.map((l) => `${l.qty}× ${(t.lang === "ar" && l.nameAr) || l.name}`).join(", ")}</span>
+          <button type="button" className="tl-btn tl-fire" disabled={busy === o.id} onClick={() => void fire(o.id)}>{t("Fire")}</button>
+        </p>
+      ))}
+      {bad && <p className="tl-msg bad">{t("Not fired. Try again.")}</p>}
     </div>
   );
 }

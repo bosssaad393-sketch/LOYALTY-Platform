@@ -5,6 +5,7 @@ import PracticeBar from "../PracticeBar";
 import "./kitchen.css";
 import "../console.css";
 import { LangToggle, UiLangProvider, useT, type T, type UiLang } from "@/lib/uiLang";
+import type { LineOption } from "@/lib/table/rules";
 import { cleanStation, clockText, freshRounds, kitchenView, minutesSince, waitTone, type KitchenOrder, type KitchenTicket } from "@/lib/table/kitchen";
 import TablesLock, { lockTables } from "../TablesLock";
 import { chime } from "../chime";
@@ -16,6 +17,11 @@ type KitchenData = { now: string; marks: boolean; orders: KitchenOrder[]; sectio
 const POLL_MS = 4000;
 const STATION_KEY = "orbyn-kitchen-station";
 const named = (t: T, x: { name: string; nameAr?: string | null }) => (t.lang === "ar" && x.nameAr) || x.name;
+/** One option under its dish (0063): "2× Halloumi", removals as "NO onion" (drawn in red). */
+const optLine = (t: T, o: LineOption) => {
+  const name = (t.lang === "ar" && o.ar) || o.en;
+  return `${o.qty > 1 ? `${o.qty}× ` : ""}${o.no ? t("NO {name}", { name }) : name}`;
+};
 
 export default function Kitchen({ lang = "en", venue, locked = false, sample = null }: { venue: string; lang?: UiLang; locked?: boolean; /** Practice or demo deployment (lib/practice.ts). */ sample?: "practice" | "demo" | null }) {
   return <UiLangProvider lang={lang}>{sample && <PracticeBar kind={sample} />}<KitchenScreen venue={venue} startLocked={locked} /></UiLangProvider>;
@@ -106,7 +112,7 @@ function KitchenScreen({ venue, startLocked }: { venue: string; startLocked: boo
     seen.current = null; // a new station does not ring for what was already waiting
   };
 
-  const view = useMemo(() => (data ? kitchenView(data.orders, catOrder, station, now) : { active: [], done: [] }), [data, catOrder, station, now]);
+  const view = useMemo(() => (data ? kitchenView(data.orders, catOrder, station, now) : { active: [], done: [], held: [] }), [data, catOrder, station, now]);
 
   // A new round for this station rings: chime, a buzz, and the ticket flashes.
   useEffect(() => {
@@ -167,6 +173,7 @@ function KitchenScreen({ venue, startLocked }: { venue: string; startLocked: boo
     take(d);
   }
   const start = (tk: KitchenTicket) => send({ action: "start", orderId: tk.id }, tk.id);
+  const fire = (tk: KitchenTicket) => send({ action: "fire", orderId: tk.id }, tk.id);
   const mark = (tk: KitchenTicket, lineIds: string[], done: boolean) => lineIds.length && send({ action: "mark", orderId: tk.id, lineIds, done }, tk.id);
 
   if (locked) return <TablesLock venue={venue} onOpen={() => { setLocked(false); void load(); }} />;
@@ -261,7 +268,13 @@ function KitchenScreen({ venue, startLocked }: { venue: string; startLocked: boo
                               aria-label={`${d.qty} ${named(t, d)}${d.note ? `, ${d.note}` : ""}: ${d.done ? t("made, tap to undo") : t("tap when made")}`}
                               onClick={() => mark(tk, d.ids, !d.done)}>
                               <b className={`kd-qty${d.qty > 1 ? " many" : ""}`}>{d.qty}</b>
-                              <span className="kd-name">{named(t, d)}{d.note && <small className="kd-note">{d.note}</small>}</span>
+                              <span className="kd-name">
+                                {d.seat ? <em className="kd-seat">{t("Seat {n}", { n: d.seat })}</em> : null}{named(t, d)}
+                                {d.options?.length ? (
+                                  <ul className="kd-opts">{d.options.map((o, k) => <li key={k} className={o.no ? "no" : ""}>{optLine(t, o)}</li>)}</ul>
+                                ) : null}
+                                {d.note && <small className="kd-note">{d.note}</small>}
+                              </span>
                               <span className="kd-tick" aria-hidden="true">{d.done ? "✓" : ""}</span>
                             </button>
                           </li>
@@ -280,6 +293,20 @@ function KitchenScreen({ venue, startLocked }: { venue: string; startLocked: boo
               </article>
             );
           })}
+        </section>
+      )}
+
+      {view.held.length > 0 && (
+        <section className="kd-done kd-held" aria-label={t("Held")}>
+          <p className="kd-doneh">{t("Held: not to cook yet")}</p>
+          <ul>
+            {view.held.map((tk) => (
+              <li key={tk.id}>
+                <span><b>{t("Table {label}", { label: tk.table })}</b> · {tk.sections.flatMap((x) => x.dishes).map((d) => `${d.qty}× ${named(t, d)}`).join(", ")}</span>
+                <button type="button" className="kd-undo" disabled={busy === tk.id} onClick={() => fire(tk)}>{t("Fire")}</button>
+              </li>
+            ))}
+          </ul>
         </section>
       )}
 

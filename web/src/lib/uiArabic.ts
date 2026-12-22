@@ -1936,4 +1936,12 @@ export const AR: Record<string, string> = {
   "Soy": "صويا",
   "Mustard": "خردل",
   "Celery": "كرفس",
+  "Seat {n}": "المقعد {n}",
+  "Held": "مؤجل",
+  "Held: not to cook yet": "مؤجل: لا يُطبخ بعد",
+  "Fire": "أطلق الآن",
+  "NO {name}": "بدون {name}",
+  "Held: sent when you fire": "مؤجل: يُرسل عند الإطلاق",
+  "Hold (course 2)": "أجّل (الطبق الثاني)",
+  "Not fired. Try again.": "لم يُطلق. حاول مرة أخرى.",
 };

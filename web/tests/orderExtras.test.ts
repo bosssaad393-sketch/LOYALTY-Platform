@@ -65,3 +65,31 @@ describe("order extras (0063)", () => {
     expect(ticketItems(lines)[0]).toEqual({ id: ID, qty: 1, opts: [1], seat: 2 });
   });
 });
+
+import { kitchenView } from "@/lib/table/kitchen";
+import { ownNote } from "@/lib/table/rules";
+
+describe("extras in the kitchen (0063)", () => {
+  const BAR = "bar", FOOD = "food";
+  const routedMenu = [{ id: ID, name_en: "Shakshooka", name_ar: null, price_fils: 2000, available: true, active: true,
+    choices: [{ en: "Karak", ar: "كرك", fils: 300, extra: true, cat: BAR }, { en: "Onion", ar: null, extra: true, no: true }] as Choice[] }];
+  it("an extra made at another station becomes its own priced line there; holds travel on the lines", () => {
+    const r = priceCart({ items: [{ id: ID, qty: 2, opts: [0, 1], hold: true }] }, routedMenu);
+    expect(r.ok && r.lines.map((l) => [l.name_en, l.price_fils, l.qty, l.hold])).toEqual([["Shakshooka", 2000, 2, true], ["+ Karak", 300, 2, true]]);
+    expect(r.ok && r.totalFils).toBe(4600);
+    expect(r.ok && r.lines[1].options?.[0].cat).toBe(BAR);
+  });
+  it("keeps only the staff's own note next to the option lines", () => {
+    expect(ownNote("NO Onion · well done please", [{ en: "Onion", ar: null, fils: 0, qty: 1, no: true }])).toBe("well done please");
+    expect(ownNote("NO Onion", [{ en: "Onion", ar: null, fils: 0, qty: 1, no: true }])).toBeNull();
+    expect(ownNote("hot", null)).toBe("hot");
+  });
+  it("held rounds wait apart and the same dish with other extras is its own line", () => {
+    const line = (id: string, en: string) => ({ id, name: "Burger", qty: 1, note: null, cat: FOOD, done: false, options: [{ en, ar: null, fils: 0, qty: 1 }] });
+    const order = (id: string, held: boolean) => ({ id, table: "4", status: "new" as const, source: "staff", at: "2026-12-22T10:00:00Z", acceptedAt: null, readyAt: null, no: 1, held, lines: [line(`${id}a`, "Cheese"), line(`${id}b`, "Egg")] });
+    const v = kitchenView([order("o1", false), order("o2", true)], [FOOD, BAR], [], "2026-12-22T10:01:00Z");
+    expect(v.active.map((x) => x.id)).toEqual(["o1"]);
+    expect(v.held.map((x) => x.id)).toEqual(["o2"]);
+    expect(v.active[0].sections[0].dishes).toHaveLength(2);
+  });
+});

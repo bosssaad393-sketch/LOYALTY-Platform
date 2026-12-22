@@ -1,4 +1,5 @@
 import "server-only";
+import { optionUsage, type LineOption } from "../table/rules";
 import { db } from "../supabase";
 import { featureOn, missing } from "./store";
 import { isLow, moveDelta, round3, soldOutDishes, usageOf, type MoveKind, type RecipeLine, type StockItem, type StockItemInput, type Unit } from "./stock";
@@ -147,10 +148,12 @@ async function autoSoldOut(venueId: string): Promise<void> {
 export async function serveStock(venueId: string, orderId: string, staffId: string | null): Promise<void> {
   try {
     if (!(await featureOn(venueId, "stock"))) return;
-    const recipes = rowsOr(await db().from("recipe_lines").select("item_id, stock_id, qty").eq("venue_id", venueId));
-    if (!recipes?.length) return;
-    const lines = ((await db().from("order_items").select("item_id, qty").eq("venue_id", venueId).eq("order_id", orderId)).data ?? []) as Raw[];
+    const recipes = rowsOr(await db().from("recipe_lines").select("item_id, stock_id, qty").eq("venue_id", venueId)) ?? [];
+    // With options as data (0063), extras that use stock (a Halloumi extra = 40 g) come off too.
+    const withOpts = await db().from("order_items").select("item_id, qty, options").eq("venue_id", venueId).eq("order_id", orderId);
+    const lines = ((withOpts.error ? (await db().from("order_items").select("item_id, qty").eq("venue_id", venueId).eq("order_id", orderId)).data : withOpts.data) ?? []) as Raw[];
     const use = usageOf(lines.map((l) => ({ itemId: (l.item_id as string | null) ?? null, qty: Number(l.qty) || 0 })), recipes.map(recipeOf));
+    for (const [stockId, qty] of optionUsage(lines.map((l) => ({ qty: Number(l.qty) || 0, options: (l.options as LineOption[] | null) ?? null })))) use.set(stockId, (use.get(stockId) ?? 0) + qty);
     if (!use.size) return;
     const done = new Set((((await db().from("stock_moves").select("stock_id").eq("venue_id", venueId).eq("order_id", orderId).eq("kind", "sale")).data ?? []) as Raw[]).map((m) => String(m.stock_id)));
     let ranOut = false;

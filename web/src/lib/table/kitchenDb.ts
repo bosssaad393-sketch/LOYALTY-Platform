@@ -3,13 +3,15 @@ import { must } from "../must";
 import { db } from "../supabase";
 import { actOnOrder } from "./db";
 import { recentNotices } from "./notice";
+import { missing } from "../till/store";
+import { ownNote, type LineOption } from "./rules";
 import { KITCHEN_RECALL_MIN, roundNumbers, type KitchenOrder } from "./kitchen";
 
 // The kitchen screen's reads and writes (lib/table/kitchen.ts says what it is for). Every query is filtered by the
 // signed-in person's venue. A database without 0047 has no dish ticks: the screen then marks whole rounds ready.
 
-type OrderRow = { id: string; tab_id: string; table_id: string; status: string; source: string; created_at: string; accepted_at: string | null; ready_at: string | null };
-type LineRow = { id: string; order_id: string; item_id: string | null; name_en: string; name_ar: string | null; qty: number; note: string | null; done_at?: string | null };
+type OrderRow = { id: string; tab_id: string; table_id: string; status: string; source: string; created_at: string; accepted_at: string | null; ready_at: string | null; held?: boolean | null };
+type LineRow = { id: string; order_id: string; item_id: string | null; name_en: string; name_ar: string | null; qty: number; note: string | null; done_at?: string | null; options?: LineOption[] | null; seat?: number | null };
 
 const LINE_COLUMNS = "id, order_id, item_id, name_en, name_ar, qty, note";
 const noMarks = (e: { message?: string } | null) => Boolean(e?.message?.includes("done_at") || e?.message?.includes("done_by"));
@@ -17,6 +19,9 @@ const noMarks = (e: { message?: string } | null) => Boolean(e?.message?.includes
 /** The order lines of these rounds, and whether this database can tick dishes (0047). */
 async function lines(venueId: string, orderIds: string[]): Promise<{ rows: LineRow[]; marks: boolean }> {
   if (!orderIds.length) return { rows: [], marks: true };
+  // The options as data and the seat (0063) come along when the database has them.
+  const extras = await db().from("order_items").select(`${LINE_COLUMNS}, done_at, options, seat`).eq("venue_id", venueId).in("order_id", orderIds);
+  if (!extras.error) return { rows: extras.data as LineRow[], marks: true };
   const first = await db().from("order_items").select(`${LINE_COLUMNS}, done_at`).eq("venue_id", venueId).in("order_id", orderIds);
   if (!noMarks(first.error)) return { rows: must(first) as LineRow[], marks: true };
   return { rows: must(await db().from("order_items").select(LINE_COLUMNS).eq("venue_id", venueId).in("order_id", orderIds)) as LineRow[], marks: false };
@@ -25,9 +30,14 @@ async function lines(venueId: string, orderIds: string[]): Promise<{ rows: LineR
 export async function readKitchen(venueId: string, nowMs = Date.now()) {
   const tabs = must(await db().from("tabs").select("id").eq("venue_id", venueId).eq("status", "open")) as { id: string }[];
   const tabIds = tabs.map((t) => t.id);
-  const all = tabIds.length
-    ? (must(await db().from("orders").select("id, tab_id, table_id, status, source, created_at, accepted_at, ready_at").eq("venue_id", venueId).in("tab_id", tabIds).order("created_at")) as OrderRow[])
-    : [];
+  const cols = "id, tab_id, table_id, status, source, created_at, accepted_at, ready_at";
+  // Held rounds (Hold & Fire, 0063) come along when the database has the column.
+  const readOrders = async () => {
+    const r = await db().from("orders").select(`${cols}, held`).eq("venue_id", venueId).in("tab_id", tabIds).order("created_at");
+    if (!r.error || !missing(r.error)) return must(r) as OrderRow[];
+    return must(await db().from("orders").select(cols).eq("venue_id", venueId).in("tab_id", tabIds).order("created_at")) as OrderRow[];
+  };
+  const all = tabIds.length ? await readOrders() : [];
   const since = new Date(nowMs - KITCHEN_RECALL_MIN * 60_000).toISOString();
   // Being made, and rounds made in the last few minutes (for Undo). Served and cancelled ones are the waiters' business.
   const shown = all.filter((o) => o.status === "new" || o.status === "accepted" || (o.status === "ready" && (o.ready_at ?? "") >= since));
@@ -50,9 +60,13 @@ export async function readKitchen(venueId: string, nowMs = Date.now()) {
     acceptedAt: o.accepted_at,
     readyAt: o.ready_at,
     no: nos.get(o.id) ?? 1,
+    ...(o.held ? { held: true } : {}),
     lines: rows.filter((l) => l.order_id === o.id).map((l) => ({
-      id: l.id, name: l.name_en, nameAr: l.name_ar, qty: l.qty, note: l.note,
-      cat: (l.item_id && catOf.get(l.item_id)) || null,
+      id: l.id, name: l.name_en, nameAr: l.name_ar, qty: l.qty,
+      // With options as data (0063) the note keeps only what staff typed; the options are drawn on their own lines.
+      note: ownNote(l.note, l.options), ...(l.options?.length ? { options: l.options } : {}), ...(l.seat ? { seat: l.seat } : {}),
+      // An extra made at another station is its own line there (rules.priceCart).
+      cat: (l.item_id && catOf.get(l.item_id)) || l.options?.find((x) => x.cat)?.cat || null,
       // Without dish ticks, a ready round counts as all made.
       done: marks ? Boolean(l.done_at) : o.status === "ready",
     })),

@@ -21,6 +21,8 @@ export const CartInput = z.object({
       opts: z.array(z.number().int().min(0).max(199)).max(40).optional(),
       /** 0063: the seat at the table (staff), and the course (1 now, 2 later: Hold & Fire). */
       seat: z.number().int().min(1).max(30).optional(),
+      /** Hold & Fire (0063): kept back in its own round until staff fire it (mains while starters go). Staff only. */
+      hold: z.boolean().optional(),
     }))
     .min(1)
     .max(30),
@@ -107,6 +109,17 @@ export function missingGroups(choices: Choice[] | null | undefined, opts: readon
   const chosen = chosenOptions(choices, opts);
   return groupRules(choices).filter((r) => chosen.filter((c) => groupKey(c) === r.key).length < r.min);
 }
+/** A saved line's options as words, the same way as optionWords. */
+export const savedOptionWords = (options: LineOption[] | null | undefined, ar = true): string[] =>
+  (options ?? []).map((o) => `${o.qty > 1 ? `${o.qty}× ` : ""}${o.no ? (ar && o.ar ? `بدون ${o.ar}` : `NO ${o.en}`) : (ar && o.ar) || o.en}`);
+/** The note staff typed, without the option words written in front of it for older screens. */
+export function ownNote(note: string | null | undefined, options: LineOption[] | null | undefined): string | null {
+  const n = (note ?? "").trim();
+  if (!options?.length) return n || null;
+  const words = savedOptionWords(options).join(" · ");
+  if (!n.startsWith(words)) return n || null;
+  return n.slice(words.length).replace(/^\s*·\s*/, "").trim() || null;
+}
 /** "2× Halloumi", "NO onion": the chosen options as words, the same option counted once. */
 export function optionWords(chosen: Choice[], ar = true): string[] {
   const seen = new Map<Choice, number>();
@@ -126,23 +139,33 @@ export function lineOptions(chosen: Choice[]): LineOption[] {
     ...(c.no ? { no: true } : {}), ...(c.size ? { size: true } : {}), ...(c.cat ? { cat: c.cat } : {}), ...(c.use?.length ? { use: c.use } : {}), ...(c.q?.en ? { group: c.q.en } : {}),
   }));
 }
-export type PricedLine = { item_id: string | null; name_en: string; name_ar: string | null; price_fils: number; qty: number; note: string | null; options?: LineOption[]; seat?: number };
+export type PricedLine = { item_id: string | null; name_en: string; name_ar: string | null; price_fils: number; qty: number; note: string | null; options?: LineOption[]; seat?: number; hold?: boolean };
 
 /** Turns a cart into order lines using the server's own menu. Anything missing, removed or sold out stops the whole order. */
 export function priceCart(cart: Cart, menu: MenuRow[]): { ok: true; lines: PricedLine[]; totalFils: number } | { ok: false; unavailable: string[] } {
   const byId = new Map(menu.map((m) => [m.id, m]));
   const unavailable = [...new Set(cart.items.map((i) => i.id).filter((id) => { const m = byId.get(id); return !m || !m.active || !m.available; }))];
   if (unavailable.length) return { ok: false, unavailable };
-  const lines = cart.items.map((i): PricedLine => {
+  const lines = cart.items.flatMap((i): PricedLine[] => {
     const m = byId.get(i.id)!;
     // The options are priced here, from the server's menu. They are saved as data (0063) and written into the
     // kitchen note too, so screens that only read the note still show them.
-    const chosen = chosenOptions(m.choices, i.opts);
+    const all = chosenOptions(m.choices, i.opts);
+    // An extra made at another station (a karak with a breakfast) becomes its own line there, with its own price and tick.
+    const routed = all.filter((c) => c.cat && !c.size);
+    const chosen = all.filter((c) => !routed.includes(c));
     const note = [...optionWords(chosen), i.note ?? ""].filter(Boolean).join(" · ").slice(0, 120);
-    return {
-      item_id: m.id, name_en: m.name_en, name_ar: m.name_ar, price_fils: unitPrice(m.price_fils, chosen), qty: i.qty, note: note || null,
-      ...(chosen.length ? { options: lineOptions(chosen) } : {}), ...(i.seat ? { seat: i.seat } : {}),
-    };
+    const seat = { ...(i.seat ? { seat: i.seat } : {}), ...(i.hold ? { hold: true } : {}) };
+    return [
+      {
+        item_id: m.id, name_en: m.name_en, name_ar: m.name_ar, price_fils: unitPrice(m.price_fils, chosen), qty: i.qty, note: note || null,
+        ...(chosen.length ? { options: lineOptions(chosen) } : {}), ...seat,
+      },
+      ...lineOptions(routed).map((o): PricedLine => ({
+        item_id: null, name_en: `+ ${o.en}`, name_ar: o.ar ? `+ ${o.ar}` : null, price_fils: o.fils, qty: i.qty * o.qty,
+        note: `${m.name_ar || m.name_en}`.slice(0, 120), options: [{ ...o, qty: 1 }], ...seat,
+      })),
+    ];
   });
   return { ok: true, lines, totalFils: linesTotal(lines) };
 }

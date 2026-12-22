@@ -8,7 +8,7 @@ import type { BoardData, BoardMenuItem } from "./tillState";
 import { chosenOptions, optionWords } from "@/lib/table/rules";
 import { addLine, bumpLine, fromFils, ticketItems, ticketTotal, unitFils, type TicketLine } from "@/lib/table/ticket";
 import ExtrasSheet from "../ExtrasSheet";
-import OrderTools, { QuickRow, SeatPicker, useQuick, usePhotoTiles } from "./OrderTools";
+import OrderTools, { HeldRounds, QuickRow, SeatPicker, useQuick, usePhotoTiles } from "./OrderTools";
 import { CHANNEL, CHANNELS, isApp, placeName, type AwayChannel } from "../away";
 
 const MAX = 20;
@@ -214,6 +214,7 @@ export default function OrderSheet({ data, tableId: startTable, error, send, sen
                   </ul>
                 </details>
               )}
+              <HeldRounds data={data} table={table?.label ?? null} />
               <p className="tl-row tl-ticketcap"><span>{t("New round")}</span>{count > 0 && <button type="button" className="tl-quiet" onClick={() => setTicket([])}>{t("Clear")}</button>}</p>
               {table && <SeatPicker seat={seat} setSeat={setSeat} />}
               {prompt?.prompt && (
@@ -242,6 +243,9 @@ export default function OrderSheet({ data, tableId: startTable, error, send, sen
                           </span>
                           <span className="tl-amt">{filsMoney(unitFils(i, l.opts) * l.qty)}</span>
                         </div>
+                        <button type="button" className={`tl-quiet tl-hold${l.hold ? " on" : ""}`} aria-pressed={Boolean(l.hold)} onClick={() => setTicket((x) => x.map((y) => (y.key === l.key ? { ...y, hold: !y.hold } : y)))}>
+                          {l.hold ? t("Held: sent when you fire") : t("Hold (course 2)")}
+                        </button>
                         {noteFor === l.key || l.note ? (
                           <input className="tl-tnote" autoFocus={noteFor === l.key} maxLength={120} dir="auto" placeholder={t("Note for the kitchen")} aria-label={t("Note for the kitchen")} value={l.note} onChange={(e) => setTicket((x) => x.map((y) => (y.key === l.key ? { ...y, note: e.target.value } : y)))} />
                         ) : (
