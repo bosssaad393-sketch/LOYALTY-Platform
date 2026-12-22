@@ -9,7 +9,7 @@ import { staffLang } from "@/lib/staffLang";
 import Stock from "./Stock";
 
 export function generateMetadata(): Metadata {
-  return { title: `${brandName()} Stock` };
+  return { title: `${brandName()} Supplies` };
 }
 
 export const instant = false;

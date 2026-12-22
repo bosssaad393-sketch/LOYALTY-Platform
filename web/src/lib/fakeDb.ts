@@ -262,7 +262,9 @@ function seedStore(): Record<string, Row[]> {
   offer_schedules: [],
   message_log: [],
   // Sample reservations for the till's diary (0050), relative to now so the demo always has today's bookings.
-  stock_items: OWN_MENU ? SAMPLE_STOCK.map(([n, name, unit, onHand, lowAt]) => ({ id: fakeId(n), venue_id: VENUE, name, unit, on_hand: onHand, low_at: lowAt, auto_sold_out: true, active: true, created_at: new Date().toISOString() })) : [],
+  // Sample only: sections, supplier names and costs are made up for the test copy, never shown on a real venue.
+  stock_items: OWN_MENU ? SAMPLE_STOCK.map(([n, name, unit, onHand, lowAt], i) => ({ id: fakeId(n), venue_id: VENUE, name, unit, on_hand: onHand, low_at: lowAt, auto_sold_out: true, active: true, created_at: new Date().toISOString(),
+    category: i === 3 ? "drinks" : "kitchen", supplier: i % 2 ? "Sample supplier B" : "Sample supplier A", cost_fils: i === 0 ? 60 : null, par: lowAt === null ? null : lowAt * 2 })) : [],
   recipe_lines: OWN_MENU ? SAMPLE_RECIPES.flatMap(([dish, stock, qty], i) => { const item = ownItemId(dish); return item ? [{ id: fakeId(46_000 + i), venue_id: VENUE, item_id: item, stock_id: fakeId(stock), qty }] : []; }) : [],
   stock_moves: OWN_MENU ? [[45_001, "sale", -6, 2], [45_003, "receive", 4000, 20], [45_004, "waste", -20, 26], [45_001, "count", -2, 30]].map(([stock, kind, delta, hoursAgo], i) => ({ id: fakeId(47_000 + i), venue_id: VENUE, stock_id: fakeId(stock as number), kind, delta, order_id: null, note: kind === "waste" ? "Sample: spilled" : null, staff_id: fakeId(902), created_at: new Date(Date.now() - (hoursAgo as number) * 3_600_000).toISOString() })) : [],
   bookings: [

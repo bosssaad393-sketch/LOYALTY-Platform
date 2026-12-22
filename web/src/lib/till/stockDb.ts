@@ -14,7 +14,10 @@ const num = (v: unknown) => round3(Number(v ?? 0) || 0);
 const itemOf = (r: Raw): StockItem => ({
   id: String(r.id), name: String(r.name), unit: String(r.unit) as Unit, onHand: num(r.on_hand), lowAt: r.low_at === null || r.low_at === undefined ? null : num(r.low_at),
   autoSoldOut: r.auto_sold_out !== false, active: r.active !== false,
+  category: (r.category as StockItem["category"]) ?? null, supplier: (r.supplier as string | null) ?? null,
+  costFils: r.cost_fils === null || r.cost_fils === undefined ? null : Number(r.cost_fils), par: r.par === null || r.par === undefined ? null : num(r.par),
 });
+const BASE_COLS = "id, name, unit, on_hand, low_at, auto_sold_out, active";
 const recipeOf = (r: Raw): RecipeLine => ({ itemId: String(r.item_id), stockId: String(r.stock_id), qty: num(r.qty) });
 
 function rowsOr(r: { data: unknown; error: DbError }): Raw[] | null {
@@ -27,7 +30,9 @@ function rowsOr(r: { data: unknown; error: DbError }): Raw[] | null {
 
 /** The venue's stock and every dish's recipe, or null on a database without 0051. */
 export async function listStock(venueId: string): Promise<{ items: StockItem[]; recipes: RecipeLine[] } | null> {
-  const items = rowsOr(await db().from("stock_items").select("id, name, unit, on_hand, low_at, auto_sold_out, active").eq("venue_id", venueId).order("name"));
+  // 0065's columns when the database has them, else the 0051 ones.
+  const full = await db().from("stock_items").select(`${BASE_COLS}, category, supplier, cost_fils, par`).eq("venue_id", venueId).order("name");
+  const items = full.error && missing(full.error) ? rowsOr(await db().from("stock_items").select(BASE_COLS).eq("venue_id", venueId).order("name")) : rowsOr(full);
   if (!items) return null;
   const recipes = rowsOr(await db().from("recipe_lines").select("item_id, stock_id, qty").eq("venue_id", venueId)) ?? [];
   return { items: items.map(itemOf), recipes: recipes.map(recipeOf) };
@@ -50,6 +55,10 @@ export async function saveStockItem(venueId: string, input: StockItemInput): Pro
   if (input.lowAt !== undefined) fields.low_at = input.lowAt;
   if (input.autoSoldOut !== undefined) fields.auto_sold_out = input.autoSoldOut;
   if (input.active !== undefined) fields.active = input.active;
+  if (input.category !== undefined) fields.category = input.category;
+  if (input.supplier !== undefined) fields.supplier = input.supplier;
+  if (input.costFils !== undefined) fields.cost_fils = input.costFils;
+  if (input.par !== undefined) fields.par = input.par;
   const r = input.id
     ? await db().from("stock_items").update(fields).eq("id", input.id).eq("venue_id", venueId).select("id")
     : await db().from("stock_items").insert({ ...fields, venue_id: venueId }).select("id");
@@ -181,5 +190,12 @@ export type StockMoveView = { id: string; stockId: string; kind: MoveKind; delta
 /** The last changes, newest first, for the stock page. */
 export async function recentMoves(venueId: string, limit = 60): Promise<StockMoveView[]> {
   const r = rowsOr(await db().from("stock_moves").select("id, stock_id, kind, delta, note, created_at").eq("venue_id", venueId).order("created_at", { ascending: false }).limit(limit)) ?? [];
+  return r.map((m) => ({ id: String(m.id), stockId: String(m.stock_id), kind: m.kind as MoveKind, delta: num(m.delta), note: (m.note as string | null) ?? null, at: String(m.created_at) }));
+}
+
+/** Every stock change since midnight in Bahrain (UTC+3, no summer time): the supplies overview adds them up. */
+export async function todaysMoves(venueId: string, now = new Date()): Promise<StockMoveView[]> {
+  const day = now.toLocaleDateString("en-CA", { timeZone: "Asia/Bahrain" });
+  const r = rowsOr(await db().from("stock_moves").select("id, stock_id, kind, delta, note, created_at").eq("venue_id", venueId).gte("created_at", `${day}T00:00:00+03:00`).order("created_at", { ascending: false }).limit(5000)) ?? [];
   return r.map((m) => ({ id: String(m.id), stockId: String(m.stock_id), kind: m.kind as MoveKind, delta: num(m.delta), note: (m.note as string | null) ?? null, at: String(m.created_at) }));
 }

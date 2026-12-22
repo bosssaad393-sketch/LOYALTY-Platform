@@ -4,14 +4,14 @@ import { db } from "@/lib/supabase";
 import { featureOn } from "@/lib/till/store";
 import { managerApproval } from "@/lib/till/manager";
 import { StockAction } from "@/lib/till/stock";
-import { listStock, moveStock, recentMoves, saveRecipe, saveStockItem } from "@/lib/till/stockDb";
+import { listStock, moveStock, recentMoves, saveRecipe, saveStockItem, todaysMoves } from "@/lib/till/stockDb";
 
 /** The stock page's data: items, recipes, the venue's dishes to give recipes to, and the last changes. */
 async function view(venueId: string) {
   const stock = await listStock(venueId);
-  if (!stock) return { ready: false, items: [], recipes: [], dishes: [], moves: [] };
+  if (!stock) return { ready: false, items: [], recipes: [], dishes: [], moves: [], today: [] };
   const dishes = ((await db().from("menu_items").select("id, name_en, name_ar, available").eq("venue_id", venueId).eq("active", true).order("sort")).data ?? []) as { id: string; name_en: string; name_ar: string | null; available: boolean }[];
-  return { ready: true, ...stock, dishes: dishes.map((d) => ({ id: d.id, name: d.name_en, nameAr: d.name_ar, available: d.available })), moves: await recentMoves(venueId) };
+  return { ready: true, ...stock, dishes: dishes.map((d) => ({ id: d.id, name: d.name_en, nameAr: d.name_ar, available: d.available })), moves: await recentMoves(venueId), today: await todaysMoves(venueId) };
 }
 
 export async function GET() {
