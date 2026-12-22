@@ -3,7 +3,7 @@ import { z } from "zod";
 // HR files (Saad, 22 Dec 2026): one file per employee and dated records under it. Pure: shapes, checks and sums.
 
 export const DEPARTMENTS = ["kitchen", "waiter", "reception", "cashier", "hr", "it", "supplies", "drivers", "cleaning", "management", "other"] as const;
-export const CONTRACTS = ["full_time", "part_time", "temporary", "trial"] as const;
+export const CONTRACTS = ["permanent", "full_time", "part_time", "temporary", "trial"] as const;
 export const STATUSES = ["active", "on_leave", "left"] as const;
 export const KINDS = ["leave", "warning", "wage", "attendance", "document", "note"] as const;
 export type Kind = (typeof KINDS)[number];
@@ -25,7 +25,10 @@ export const EmployeeInput = z.object({
   staffId: z.uuid().nullable().optional(),
   name: z.string().trim().min(1).max(80),
   cpr: z.string().trim().regex(/^\d{9}$/).nullable().optional(),
-  nationality: text(40), phone: text(20),
+  nationality: text(40), phone: text(20), nickname: text(40), location: text(60),
+  email: z.string().trim().max(120).regex(/^$|^[^@\s]+@[^@\s]+\.[^@\s]+$/).transform((s) => s || null).nullable().optional(),
+  /** Experience before joining, in months. */
+  priorMonths: z.number().int().min(0).max(720).nullable().optional(),
   department: z.enum(DEPARTMENTS),
   position: text(60), inCharge: text(80), hireSource: text(80), interviewedBy: text(80),
   hiredOn: day.nullable().optional(),
@@ -51,10 +54,15 @@ export const RecordInput = z.object({
 }).refine((r) => !r.sub || SUBS[r.kind].includes(r.sub), "Check the type.").refine((r) => !r.dayTo || r.dayTo >= r.day, "The end date is before the start.");
 export type RecordInput = z.infer<typeof RecordInput>;
 
-export type Employee = { id: string; staffId: string | null; empNo: number; name: string; cpr: string | null; nationality: string | null; phone: string | null; department: string; position: string | null; inCharge: string | null; hireSource: string | null; interviewedBy: string | null; hiredOn: string | null; contractType: string | null; contractEnd: string | null; wageFils: number | null; status: string; leftOn: string | null; notes: string | null; login: { name: string; role: string; active: boolean } | null };
+export type Employee = { id: string; staffId: string | null; empNo: number; name: string; cpr: string | null; nationality: string | null; phone: string | null; nickname: string | null; email: string | null; location: string | null; priorMonths: number | null; department: string; position: string | null; inCharge: string | null; hireSource: string | null; interviewedBy: string | null; hiredOn: string | null; contractType: string | null; contractEnd: string | null; wageFils: number | null; status: string; leftOn: string | null; notes: string | null; login: { name: string; role: string; active: boolean } | null };
 export type HrRecord = { id: string; employeeId: string; kind: Kind; sub: string | null; day: string; dayTo: string | null; timeIn: string | null; timeOut: string | null; amountFils: number | null; title: string | null; detail: string | null; hasFile: boolean; source: string; at: string };
 
 const DAY = 86_400_000;
+/** Whole months between two days (YYYY-MM-DD), never below zero. */
+export function monthsBetween(from: string, to: string): number {
+  const [y1, m1, d1] = from.split("-").map(Number), [y2, m2, d2] = to.split("-").map(Number);
+  return Math.max(0, (y2 - y1) * 12 + (m2 - m1) - (d2 < d1 ? 1 : 0));
+}
 export const daysBetween = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / DAY) + 1;
 const mins = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
 /** Hours between in and out; a shift that ends after midnight counts into the next day. */

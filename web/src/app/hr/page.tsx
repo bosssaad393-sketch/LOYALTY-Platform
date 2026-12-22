@@ -3,7 +3,6 @@ import { brandName, brandProps } from "@/lib/brand";
 import { sampleNote } from "@/lib/demo";
 import { loginLook } from "@/lib/loginStyle";
 import { currentStaff } from "@/lib/staffAuth";
-import { staffLang } from "@/lib/staffLang";
 import OwnerApp from "../owner/OwnerApp";
 
 export function generateMetadata(): Metadata {
@@ -13,9 +12,9 @@ export function generateMetadata(): Metadata {
 // Reads the session cookie on every request.
 export const instant = false;
 
-/** The HR dashboard: employee files, attendance, leave, warnings and wages. Signs in with the owner PIN; owner only. */
+/** The HR dashboard: employee files, attendance, leave, warnings and wages. Signs in with the owner PIN; owner only. Always in English (Saad, 22 Dec 2026). */
 export default async function HrPage(props: PageProps<"/hr">) {
   const q = await props.searchParams;
   const staff = await currentStaff("owner");
-  return <OwnerApp hr lang={await staffLang()} initialTab="hr-today" initialMe={staff ? { name: staff.name, role: staff.role, venue: staff.venueName } : null} look={loginLook("owner", q.look)} brand={brandProps()} sample={sampleNote()} />;
+  return <OwnerApp hr lang="en" initialTab="hr-today" initialMe={staff ? { name: staff.name, role: staff.role, venue: staff.venueName } : null} look={loginLook("owner", q.look)} brand={brandProps()} sample={sampleNote()} />;
 }

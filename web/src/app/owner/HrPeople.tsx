@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { bhd } from "@/lib/format";
-import { CONTRACTS, DEPARTMENTS, STATUSES, SUBS, hoursOf, summaryOf, type Employee, type HrRecord, type Kind } from "@/lib/hr";
+import { CONTRACTS, DEPARTMENTS, STATUSES, SUBS, hoursOf, monthsBetween, summaryOf, type Employee, type HrRecord, type Kind } from "@/lib/hr";
 import { tx } from "@/lib/uiArabic";
 import { useT, type T } from "@/lib/uiLang";
 import { ROLE } from "./Reports";
@@ -11,7 +11,7 @@ import type { Call, Note } from "./types";
 import "./dash.css";
 
 export const DEPT: Record<string, string> = { kitchen: tx("Kitchen"), waiter: tx("Waiters"), reception: tx("Reception"), cashier: tx("Cashier"), hr: tx("HR"), it: tx("IT"), supplies: tx("Supplies"), drivers: tx("Drivers"), cleaning: tx("Cleaning"), management: tx("Management"), other: tx("Other") };
-const CONTRACT: Record<string, string> = { full_time: tx("Full time"), part_time: tx("Part time"), temporary: tx("Temporary"), trial: tx("Trial period") };
+const CONTRACT: Record<string, string> = { permanent: tx("Permanent"), full_time: tx("Full time"), part_time: tx("Part time"), temporary: tx("Temporary"), trial: tx("Trial period") };
 const STATUS: Record<string, string> = { active: tx("Working"), on_leave: tx("On leave"), left: tx("Left") };
 export const KIND: Record<Kind, string> = { attendance: tx("Attendance"), leave: tx("Leave"), warning: tx("Warnings"), wage: tx("Wages"), document: tx("Documents"), note: tx("Notes") };
 export const SUB: Record<string, string> = { annual: tx("Annual"), sick: tx("Sick"), unpaid: tx("Unpaid"), emergency: tx("Emergency"), maternity: tx("Maternity"), other: tx("Other"), verbal: tx("Verbal"), written: tx("Written"), final: tx("Final"), salary: tx("Salary"), advance: tx("Advance"), bonus: tx("Bonus"), deduction: tx("Deduction"), overtime: tx("Overtime"), present: tx("Present"), absent: tx("Absent"), late: tx("Late"), day_off: tx("Day off"), contract: tx("Contract"), cpr: tx("CPR card"), passport: tx("Passport"), visa: tx("Visa"), certificate: tx("Certificate") };
@@ -97,12 +97,15 @@ function Profile({ call, e, today, onBack, onEdit, form }: { call: Call; e: Empl
   const records = res.data?.records ?? [];
   const s = summaryOf(e, records, `${today.slice(0, 4)}-01-01`, today);
   const month = summaryOf(e, records, `${today.slice(0, 8)}01`, today);
-  const facts: [string, string | null][] = [
-    [t("ID number"), `#${e.empNo}`], [t("CPR"), e.cpr], [t("Nationality"), e.nationality], [t("Phone"), e.phone],
-    [t("Department"), t(DEPT[e.department] ?? e.department)], [t("Position"), e.position], [t("In charge"), e.inCharge],
-    [t("Hired on"), e.hiredOn && dateText(e.hiredOn, t)], [t("Source of hiring"), e.hireSource], [t("Interviewed by"), e.interviewedBy],
-    [t("Contract"), e.contractType && t(CONTRACT[e.contractType] ?? e.contractType)], [t("Contract ends"), e.contractEnd && dateText(e.contractEnd, t)],
-    [t("Monthly wage"), e.wageFils == null ? null : money(e.wageFils)], [t("Status"), t(STATUS[e.status] ?? e.status)], [t("Left on"), e.leftOn && dateText(e.leftOn, t)],
+  const span = (m: number) => [Math.floor(m / 12) ? t("{n} years", { n: Math.floor(m / 12) }) : "", m % 12 || !m ? t("{n} months", { n: m % 12 }) : ""].filter(Boolean).join(" ");
+  const here = e.hiredOn ? monthsBetween(e.hiredOn, e.leftOn ?? today) : null;
+  const basic: [string, string | null][] = [[t("Employee ID"), `#${e.empNo}`], [t("Full name"), e.name], [t("Nickname"), e.nickname], [t("CPR"), e.cpr], [t("Nationality"), e.nationality], [t("Phone"), e.phone], [t("Email"), e.email]];
+  const work: [string, string | null][] = [
+    [t("Department"), t(DEPT[e.department] ?? e.department)], [t("Position"), e.position], [t("Location"), e.location], [t("In charge"), e.inCharge],
+    [t("Employment type"), e.contractType && t(CONTRACT[e.contractType] ?? e.contractType)], [t("Status"), t(STATUS[e.status] ?? e.status)],
+    [t("Source of hiring"), e.hireSource], [t("Interviewed by"), e.interviewedBy], [t("Date of joining"), e.hiredOn && dateText(e.hiredOn, t)],
+    [t("Experience here"), here === null ? null : span(here)], [t("Total experience"), here === null || e.priorMonths == null ? null : span(here + e.priorMonths)],
+    [t("Contract ends"), e.contractEnd && dateText(e.contractEnd, t)], [t("Monthly wage"), e.wageFils == null ? null : money(e.wageFils)], [t("Left on"), e.leftOn && dateText(e.leftOn, t)],
   ];
   const list = records.filter((r) => r.kind === kind);
   return (
@@ -118,7 +121,8 @@ function Profile({ call, e, today, onBack, onEdit, form }: { call: Call; e: Empl
         {([[t("Days present this month"), String(month.daysPresent)], [t("Hours this month"), String(month.hours)], [t("Absent this year"), String(s.daysAbsent)], [t("Late this year"), String(s.daysLate)], [t("Leave days this year"), String(s.leaveDays)], [t("Warnings this year"), String(s.warnings)], [t("Paid this year"), money(s.paidFils)], [t("Documents"), String(s.documents)]] as [string, string][]).map(([k, val]) => <li key={k}><small>{k}</small><b dir="ltr">{val}</b></li>)}
       </ul>
       <section className="oo-card rp-card oo-calm rp-wide">
-        <div className="rp-sec"><h4>{t("Details")}</h4><dl className="rp-sum">{facts.filter(([, val]) => val).map(([k, val]) => <div key={k}><dt>{k}</dt><dd>{val}</dd></div>)}</dl></div>
+        <div className="rp-sec"><h4>{t("Basic information")}</h4><dl className="rp-sum">{basic.map(([k, val]) => <div key={k}><dt>{k}</dt><dd>{val ?? "—"}</dd></div>)}</dl></div>
+        <div className="rp-sec"><h4>{t("Work information")}</h4><dl className="rp-sum">{work.map(([k, val]) => <div key={k}><dt>{k}</dt><dd>{val ?? "—"}</dd></div>)}</dl></div>
         <div className="rp-sec"><h4>{t("Till login and permissions")}</h4>
           {e.login ? <dl className="rp-sum"><div><dt>{t("Login")}</dt><dd>{e.login.name}{e.login.active ? "" : ` · ${t("deactivated")}`}</dd></div><div><dt>{t("Role")}</dt><dd>{t(ROLE[e.login.role] ?? e.login.role)}</dd></div><div><dt>{t("Can open")}</dt><dd>{t(CAN[e.login.role] ?? "")}</dd></div></dl> : <p className="rp-who">{t("No till login linked. This person cannot sign in to the till.")}</p>}
         </div>
@@ -218,7 +222,7 @@ function EmployeeForm({ call, e, logins, onClose, onSaved }: { call: Call; e: Em
     ev.preventDefault();
     const f = new FormData(ev.currentTarget);
     setBusy(true);
-    const r = await call("/api/owner/hr/people", "POST", { id: e?.id, staffId: val(f.get("staffId")), name: String(f.get("name")), cpr: val(f.get("cpr")), nationality: val(f.get("nationality")), phone: val(f.get("phone")), department: String(f.get("department")), position: val(f.get("position")), inCharge: val(f.get("inCharge")), hireSource: val(f.get("hireSource")), interviewedBy: val(f.get("interviewedBy")), hiredOn: val(f.get("hiredOn")), contractType: val(f.get("contractType")), contractEnd: val(f.get("contractEnd")), wageFils: fils(f.get("wage")), status: String(f.get("status")), leftOn: val(f.get("leftOn")), notes: val(f.get("notes")) });
+    const r = await call("/api/owner/hr/people", "POST", { id: e?.id, staffId: val(f.get("staffId")), name: String(f.get("name")), cpr: val(f.get("cpr")), nationality: val(f.get("nationality")), phone: val(f.get("phone")), nickname: val(f.get("nickname")), email: val(f.get("email")), location: val(f.get("location")), priorMonths: f.get("priorYears") && String(f.get("priorYears")).trim() ? Math.round(Number(f.get("priorYears")) * 12) : null, department: String(f.get("department")), position: val(f.get("position")), inCharge: val(f.get("inCharge")), hireSource: val(f.get("hireSource")), interviewedBy: val(f.get("interviewedBy")), hiredOn: val(f.get("hiredOn")), contractType: val(f.get("contractType")), contractEnd: val(f.get("contractEnd")), wageFils: fils(f.get("wage")), status: String(f.get("status")), leftOn: val(f.get("leftOn")), notes: val(f.get("notes")) });
     setBusy(false);
     if (r.ok) onSaved(); else setNote({ kind: "bad", text: t(r.error) });
   }
@@ -226,16 +230,20 @@ function EmployeeForm({ call, e, logins, onClose, onSaved }: { call: Call; e: Em
     <Sheet eyebrow={t("HR")} title={e ? t("Change details") : t("Add an employee")} onClose={onClose}>
       <form className="hr-form" onSubmit={submit}>
         <In name="name" label={t("Full name")} value={e?.name} required maxLength={80} />
+        <In name="nickname" label={t("Nickname")} value={e?.nickname} maxLength={40} />
         <In name="cpr" label={t("CPR number (9 digits)")} value={e?.cpr} inputMode="numeric" pattern="[0-9]{9}" maxLength={9} dir="ltr" />
         <In name="nationality" label={t("Nationality")} value={e?.nationality} maxLength={40} />
         <In name="phone" label={t("Phone")} value={e?.phone} type="tel" maxLength={20} dir="ltr" />
+        <In name="email" label={t("Email")} value={e?.email} type="email" maxLength={120} dir="ltr" />
         <Sel name="department" label={t("Department")} value={e?.department ?? "other"} options={DEPARTMENTS.map((d) => [d, t(DEPT[d])])} />
         <In name="position" label={t("Position")} value={e?.position} maxLength={60} />
+        <In name="location" label={t("Location")} value={e?.location} maxLength={60} />
         <In name="inCharge" label={t("In charge (reports to)")} value={e?.inCharge} maxLength={80} />
-        <In name="hiredOn" label={t("Hired on")} value={e?.hiredOn} type="date" />
+        <In name="hiredOn" label={t("Date of joining")} value={e?.hiredOn} type="date" />
+        <In name="priorYears" label={t("Experience before joining (years)")} value={e?.priorMonths == null ? "" : String(Math.round((e.priorMonths / 12) * 10) / 10)} type="number" min="0" max="60" step="0.5" inputMode="decimal" dir="ltr" />
         <In name="hireSource" label={t("Source of hiring")} value={e?.hireSource} maxLength={80} placeholder={t("Agency, referral, walk-in…")} />
         <In name="interviewedBy" label={t("Interviewed by")} value={e?.interviewedBy} maxLength={80} />
-        <Sel name="contractType" label={t("Contract")} value={e?.contractType} blank="—" options={CONTRACTS.map((c) => [c, t(CONTRACT[c])])} />
+        <Sel name="contractType" label={t("Employment type")} value={e?.contractType} blank="—" options={CONTRACTS.map((c) => [c, t(CONTRACT[c])])} />
         <In name="contractEnd" label={t("Contract ends")} value={e?.contractEnd} type="date" />
         <In name="wage" label={t("Monthly wage (BHD)")} value={e?.wageFils == null ? "" : String(e.wageFils / 1000)} type="number" min="0" step="0.001" inputMode="decimal" dir="ltr" />
         <Sel name="status" label={t("Status")} value={e?.status ?? "active"} options={STATUSES.map((s) => [s, t(STATUS[s])])} />
