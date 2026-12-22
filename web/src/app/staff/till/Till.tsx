@@ -292,6 +292,8 @@ function TillScreen({ venue, role, locked: startLocked = false }: { venue: strin
     return tillGroups(data.tables, data.away ?? []).map((g) => ({ key: g.key, label: null as string | null, tiles: g.tables.map((tb) => tileFor(tb, data)) }));
   }, [data, zoned, zones, zone]);
   const tiles = useMemo(() => groups.flatMap((g) => g.tiles), [groups]);
+  // Dish name -> its photo, for the small pictures on the order cards (Saad, 22 Dec 2026).
+  const photoOf = useMemo(() => new Map((data?.menu ?? []).flatMap((sec) => sec.items.filter((it) => it.imageUrl).map((it) => [it.name, it.imageUrl as string] as const))), [data?.menu]);
   const counts = filterCounts(tiles);
   const closeScan = useCallback(() => setScan(false), []);
   const closePanel = useCallback(() => setSelected(null), []);
@@ -452,13 +454,13 @@ function TillScreen({ venue, role, locked: startLocked = false }: { venue: strin
                       {c.rounds.map((r) => (
                         <div key={r.id} className={`oo-round${waited(r.at, now) >= 20 ? " oo-round-late" : ""}`}>
                           <p className="oo-round-meta"><span>{t("New")}{r.source === "guest" ? ` · ${t("QR")}` : ""}</span><span>{t("sent {n} min ago", { n: waited(r.at, now) })}</span></p>
-                          <ul className="oo-dishes">{r.lines.map((l, i) => <li key={i}><b dir="ltr">{l.qty} ×</b> <span>{dish(t, l)}{l.note ? ` · ${l.note}` : ""}</span></li>)}</ul>
+                          <ul className="oo-dishes">{r.lines.map((l, i) => <li key={i}>{photoOf.get(l.name) ? <img className="tl-othumb" src={photoOf.get(l.name)} alt="" loading="lazy" /> : <i className="tl-othumb" />}<b dir="ltr">{l.qty} ×</b> <span>{dish(t, l)}{l.note ? ` · ${l.note}` : ""}</span></li>)}</ul>
                         </div>
                       ))}
                       {c.served.length > 0 && (
                         <div className="oo-round oo-served">
                           <p className="oo-round-meta"><span>{t("Served")}</span></p>
-                          <ul className="oo-dishes">{c.served.map((l, i) => <li key={i}><b dir="ltr">{l.qty} ×</b> <span>{dish(t, l)}</span></li>)}</ul>
+                          <ul className="oo-dishes">{c.served.map((l, i) => <li key={i}>{photoOf.get(l.name) ? <img className="tl-othumb" src={photoOf.get(l.name)} alt="" loading="lazy" /> : <i className="tl-othumb" />}<b dir="ltr">{l.qty} ×</b> <span>{dish(t, l)}</span></li>)}</ul>
                         </div>
                       )}
                       {c.totalFils !== null && <p className="oo-total"><span>{t("Bill so far")}</span><b>{money(c.totalFils)}</b></p>}

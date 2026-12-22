@@ -103,3 +103,7 @@
 /* From the extras build: the order screen is worked on for minutes, so the till behind must not show through; the demo strip sits under open sheets. */
 :root .tl-order { background: rgb(var(--shade-rgb) / 0.94); backdrop-filter: blur(26px) saturate(1.2); -webkit-backdrop-filter: blur(26px) saturate(1.2); }
 :root body:has(:is(.tl-scrim, .wt-sheet, [role=dialog])) .practice-bar { z-index: 25; }
+/* Small dish pictures on the order cards. */
+:root .tl-cards .oo-dishes li { display: flex; align-items: center; gap: 8px; }
+:root .tl-cards .tl-othumb { flex: none; width: 34px; height: 34px; border-radius: 6px; object-fit: cover; background: rgb(255 255 255 / 0.06); }
+:root .tl-cards .oo-dishes b { min-width: 2.2em; }
