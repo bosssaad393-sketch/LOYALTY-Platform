@@ -20,6 +20,8 @@ export async function readGames(venueId: string, days = 14): Promise<GamesView> 
 
 /* ===== friend play rooms (migration 0062) ===== */
 
+export class RoomsNotReady extends Error {}
+
 export type RoomRow = { code: string; venue_id: string; state: RoomState; version: number };
 
 export async function createRoom(venueId: string, n: 3 | 4): Promise<{ code: string; token: string; row: RoomRow }> {
@@ -30,6 +32,8 @@ export async function createRoom(venueId: string, n: 3 | 4): Promise<{ code: str
     const row = { code, venue_id: venueId, game: "xo", state: newRoomState(n, token), version: 1 };
     const { error } = await db().from("game_rooms").insert(row);
     if (!error) return { code, token, row };
+    // A missing table (migration 0062 not applied yet) is "not ready", not "no free code": say so instead of failing 8 times.
+    if (error.code === "42P01" || error.code === "PGRST205" || /game_rooms/.test(error.message ?? "") && /does not exist|schema cache/.test(error.message ?? "")) throw new RoomsNotReady();
   }
   throw new Error("no free room code");
 }
