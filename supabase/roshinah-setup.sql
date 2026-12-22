@@ -1,5 +1,5 @@
 -- Al Roshinah: the whole database in one file.
--- Made by web/scripts/make-roshinah-setup.py, run from the repository root (do not edit by hand): migrations 0001 to 0066 in order, then the two seeds.
+-- Made by web/scripts/make-roshinah-setup.py, run from the repository root (do not edit by hand): migrations 0001 to 0067 in order, then the two seeds.
 -- Run ONCE on Al Roshinah's OWN new, EMPTY Supabase project (SQL editor, or as one migration). Not a second time:
 -- the earliest parts stop with "already exists" on a database that has them.
 -- Checked by web/tests/roshinahSetup.test.ts, which runs this exact file on a real Postgres engine and walks a guest
@@ -3006,6 +3006,14 @@ drop policy if exists no_client_access on public.hr_records;
 create policy no_client_access on public.hr_records as restrictive for all to anon, authenticated using (false) with check (false);
 
 insert into storage.buckets (id, name, public, file_size_limit) values ('hr', 'hr', false, 4194304) on conflict (id) do nothing;
+
+-- ===================================================================================================
+-- 0067_hr_role.sql
+-- ===================================================================================================
+-- 0067: an HR login (Al Roshinah, 22 Dec 2026). The HR department signs in with its own 6-digit PIN and sees the HR
+-- dashboard only: no sales, no menu, no team, no till. The owner adds it under Team like any other login.
+-- Additive only. Safe to run twice. Run after 0066.
+alter type staff_role add value if not exists 'hr';
 
 -- ===================================================================================================
 -- roshinah.sql

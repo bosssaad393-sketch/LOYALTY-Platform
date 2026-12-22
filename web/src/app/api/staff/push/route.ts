@@ -5,7 +5,8 @@ import { isSubscribed, pushKeys, subscribe, unsubscribe } from "@/lib/staffPush"
 
 /** Whoever is signed in on this device: at the till, or in the owner's dashboard. */
 async function who(): Promise<Staff | null> {
-  return (await currentStaff("staff")) ?? (await currentStaff("owner"));
+  const staff = (await currentStaff("staff")) ?? (await currentStaff("owner"));
+  return staff?.role === "hr" ? null : staff; // an HR login gets no floor alerts
 }
 
 /** The public key a device needs to ask for alerts, and whether this device (its address in ?endpoint=) already has them. */

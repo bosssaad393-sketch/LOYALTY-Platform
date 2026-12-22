@@ -38,6 +38,7 @@ export async function POST(request: Request) {
   if (r.staff.role === "developer") return fail("That PIN is not right.", 401);
   // A staff login with a longer PIN (not issued by this app) is held to the same rule, without saying the PIN was right.
   if (r.staff.role === "staff" && !(await staffPinAllowed(r.staff.venueId, cookieHeader).catch(() => true))) return fail("That PIN is not right.", 401);
+  if (r.staff.role === "hr" && parsed.data.area === "staff") return fail("That PIN is not right.", 401);
   const area = areaFor(r.staff.role, parsed.data.area);
   if (area === "staff" && !door) return fail("That PIN is not right.", 401);
   const session = makeSessionValue(r.staff.id, area);

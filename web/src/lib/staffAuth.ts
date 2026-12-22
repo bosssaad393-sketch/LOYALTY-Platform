@@ -23,7 +23,7 @@ export const STAFF_COOKIE = "loyalty_staff";
 export const COOKIE_NAMES: Record<Area, string> = { staff: STAFF_COOKIE, owner: "loyalty_owner", dev: "loyalty_dev" };
 const SESSION_HOURS = 12;
 
-export type Staff = { id: string; name: string; role: "staff" | "manager" | "owner" | "developer"; venueId: string; venueSlug: string; venueName: string; /** The one branch this person works at (0022); null = any branch. */ branchId?: string | null };
+export type Staff = { id: string; name: string; role: "staff" | "manager" | "owner" | "developer" | "hr"; venueId: string; venueSlug: string; venueName: string; /** The one branch this person works at (0022); null = any branch. */ branchId?: string | null };
 
 function secret(): string {
   const base = serverSecret();
@@ -92,6 +92,7 @@ export async function currentStaff(area: Area = "staff"): Promise<Staff | null> 
 /** Which screen a sign-in belongs to. An explicit choice wins; otherwise the role decides (developer, owner/manager, staff). */
 export function areaFor(role: Staff["role"], asked?: string | null): Area {
   if (role === "developer") return "dev";
+  if (role === "hr") return "owner"; // the HR dashboard lives on the owner screen's session; an HR login never gets a till session
   if (asked === "owner" || asked === "staff") return asked;
   return role === "owner" || role === "manager" ? "owner" : "staff";
 }

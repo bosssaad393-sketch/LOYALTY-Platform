@@ -17,7 +17,7 @@ export async function GET() {
   }, true);
 }
 
-const Invite = z.object({ name: z.string().trim().min(1).max(60), role: z.enum(["staff", "manager"]), pin: z.string().max(8).optional(), branchId: z.uuid().nullable().optional(), home: z.enum(HOME_SCREENS).nullable().optional() });
+const Invite = z.object({ name: z.string().trim().min(1).max(60), role: z.enum(["staff", "manager", "hr"]), pin: z.string().max(8).optional(), branchId: z.uuid().nullable().optional(), home: z.enum(HOME_SCREENS).nullable().optional() });
 
 /** Adds a team member and returns a one-time PIN to hand over in person. No email or password. */
 export async function POST(request: Request) {

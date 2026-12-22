@@ -116,7 +116,7 @@ function Card({ card, face }: { card: KitCard; face: Face }) {
  */
 export default async function QrKitPage(props: PageProps<"/owner/qr-kit">) {
   const staff = await currentStaff("owner");
-  if (!staff) redirect("/owner");
+  if (!staff || staff.role === "hr") redirect("/owner");
   const q = await props.searchParams;
   const look = kitLook(q.look);
   const large = kitSize(q.size) === "a5";

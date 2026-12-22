@@ -15,7 +15,7 @@ type Perk = { id: string; staffId: string; staffName: string; title: string; not
 
 const IDEAS = [tx("Free meal after your shift"), tx("20% off your next visit"), tx("Early finish on your next shift"), tx("A voucher to spend with us")];
 const STATUS: Record<string, string> = { ready: tx("Waiting for them"), claimed: tx("Used"), cancelled: tx("Taken back") };
-const ROLE: Record<string, string> = { owner: tx("owner"), manager: tx("manager"), staff: tx("staff"), developer: tx("developer") };
+const ROLE: Record<string, string> = { owner: tx("owner"), manager: tx("manager"), staff: tx("staff"), developer: tx("developer"), hr: tx("HR") };
 const day = bahrainDay;
 // 0061: the screen a PIN opens straight after sign-in. "" = the device decides (its own link or the chooser).
 const HOMES: [string, string][] = [["", tx("Device decides")], ["waiter", tx("Waiter handheld (Sunmi)")], ["till", tx("Till and cashier")], ["kitchen", tx("Kitchen")], ["stock", tx("Supplies")]];
@@ -169,7 +169,7 @@ export default function Team({ call }: { call: Call }) {
         <form className="ow-panel" onSubmit={invite} aria-labelledby="ow-h-add">
           <h2 className="ow-h" id="ow-h-add">{t("Add someone yourself")}</h2>
           <div className="ow-field"><label className="ow-lbl" htmlFor="ow-t-name">{t("Name")}</label><input className="ow-in" id="ow-t-name" name="name" required maxLength={60} autoComplete="off" /></div>
-          <div className="ow-field"><label className="ow-lbl" htmlFor="ow-t-role">{t("Role")}</label><select className="ow-in ow-select" id="ow-t-role" name="role" defaultValue="staff"><option value="staff">{t("Staff (4-digit PIN)")}</option><option value="manager">{t("Manager (6-digit PIN)")}</option></select></div>
+          <div className="ow-field"><label className="ow-lbl" htmlFor="ow-t-role">{t("Role")}</label><select className="ow-in ow-select" id="ow-t-role" name="role" defaultValue="staff"><option value="staff">{t("Staff (4-digit PIN)")}</option><option value="manager">{t("Manager (6-digit PIN)")}</option><option value="hr">{t("HR (6-digit PIN, HR dashboard only)")}</option></select></div>
           {branches.length > 0 && (
             <div className="ow-field"><label className="ow-lbl" htmlFor="ow-t-branch">{t("Works at")}</label><BranchSelect id="ow-t-branch" name="branchId" branches={branches} value={null} /></div>
           )}

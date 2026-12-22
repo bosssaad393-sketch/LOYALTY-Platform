@@ -122,7 +122,8 @@ function OwnerScreen({ initialMe, initialTab = "overview", brand, sample = null,
   const [compose, setCompose] = useState(0);
 
   const isOwner = me?.role === "owner";
-  const canSee = me?.role === "owner" || me?.role === "manager";
+  const canHr = isOwner || me?.role === "hr";
+  const canSee = hr ? canHr : me?.role === "owner" || me?.role === "manager";
   const out = useCallback(() => setMe(null), []);
   const call: Call = useCallback(
     <T,>(path: string, method?: string, body?: unknown) =>
@@ -133,7 +134,7 @@ function OwnerScreen({ initialMe, initialTab = "overview", brand, sample = null,
     [out],
   );
 
-  const tabs: { id: Tab; label: string }[] = hr ? (isOwner ? HR_TABS : []) : visibleTabs(isOwner, stampVenue, visitVenue);
+  const tabs: { id: Tab; label: string }[] = hr ? (isOwner ? HR_TABS : canHr ? HR_TABS.filter((x) => x.id !== "hr-cost") : []) : visibleTabs(isOwner, stampVenue, visitVenue);
   // A manager cannot open owner-only sections, even through a stale tab value.
   const current: Tab = tabs.some((x) => x.id === tab) ? tab : hr ? "hr-today" : "overview";
   const label = t([...TABS, ...HR_TABS].find((x) => x.id === current)?.label ?? "Overview");
@@ -208,7 +209,7 @@ function OwnerScreen({ initialMe, initialTab = "overview", brand, sample = null,
           {!canSee ? (
             <section className="ow-panel">
               <p className="ow-msg bad">{t("This login is for staff. The owner dashboard needs an owner or manager login.")}</p>
-              <div className="ow-actions"><a className="ow-btn" href="/staff">{t("Open the staff app")}</a></div>
+              <div className="ow-actions">{me?.role === "hr" ? <a className="ow-btn" href="/hr">{t("HR dashboard")}</a> : <a className="ow-btn" href="/staff">{t("Open the staff app")}</a>}</div>
             </section>
           ) : (
             <>
@@ -225,20 +226,20 @@ function OwnerScreen({ initialMe, initialTab = "overview", brand, sample = null,
               {current === "assistant" && isOwner && !stampVenue && <Assistant call={call} />}
               {current === "team" && isOwner && <Team call={call} />}
               {current === "reports" && !stampVenue && <Reports call={call} />}
-              {hr && !isOwner && <section className="ow-panel"><p className="ow-msg bad">{t("Only the owner can open this.")}</p><div className="ow-actions"><a className="ow-btn" href="/owner">{t("Owner dashboard")}</a></div></section>}
-              {hr && isOwner && current === "hr-today" && <HrToday call={call} />}
-              {hr && isOwner && current === "hr-people" && <HrPeople call={call} />}
-              {hr && isOwner && current === "hr-attendance" && <><HrRecords key="a" call={call} kind="attendance" /><HrDevice call={call} /></>}
-              {hr && isOwner && current === "hr-leave" && <HrRecords key="l" call={call} kind="leave" />}
-              {hr && isOwner && current === "hr-warnings" && <HrRecords key="w" call={call} kind="warning" />}
-              {hr && isOwner && current === "hr-payroll" && <HrRecords key="p" call={call} kind="wage" />}
-              {hr && isOwner && current === "hr-onboarding" && <HrOnboarding call={call} />}
-              {hr && isOwner && current === "hr-rota" && <HrRota call={call} />}
+              {hr && !canHr && <section className="ow-panel"><p className="ow-msg bad">{t("Only the owner can open this.")}</p><div className="ow-actions"><a className="ow-btn" href="/owner">{t("Owner dashboard")}</a></div></section>}
+              {hr && canHr && current === "hr-today" && <HrToday call={call} />}
+              {hr && canHr && current === "hr-people" && <HrPeople call={call} />}
+              {hr && canHr && current === "hr-attendance" && <><HrRecords key="a" call={call} kind="attendance" /><HrDevice call={call} /></>}
+              {hr && canHr && current === "hr-leave" && <HrRecords key="l" call={call} kind="leave" />}
+              {hr && canHr && current === "hr-warnings" && <HrRecords key="w" call={call} kind="warning" />}
+              {hr && canHr && current === "hr-payroll" && <HrRecords key="p" call={call} kind="wage" />}
+              {hr && canHr && current === "hr-onboarding" && <HrOnboarding call={call} />}
+              {hr && canHr && current === "hr-rota" && <HrRota call={call} />}
               {hr && isOwner && current === "hr-cost" && <HrCost call={call} />}
-              {hr && isOwner && current === "hr-payslips" && <HrPayslips call={call} venue={me?.venue ?? ""} />}
-              {hr && isOwner && current === "hr-performance" && <HrRecords key="r" call={call} kind="review" />}
-              {hr && isOwner && current === "hr-training" && <HrRecords key="t" call={call} kind="training" />}
-              {hr && isOwner && current === "hr-activity" && <Hr call={call} />}
+              {hr && canHr && current === "hr-payslips" && <HrPayslips call={call} venue={me?.venue ?? ""} />}
+              {hr && canHr && current === "hr-performance" && <HrRecords key="r" call={call} kind="review" />}
+              {hr && canHr && current === "hr-training" && <HrRecords key="t" call={call} kind="training" />}
+              {hr && canHr && current === "hr-activity" && <Hr call={call} />}
               {current === "privacy" && isOwner && <Privacy call={call} venue={venue} visitVenue={visitVenue} />}
               {current === "branches" && visitVenue && <Branches call={call} isOwner={isOwner} />}
               {current === "gifts" && visitVenue && <Gifts call={call} isOwner={isOwner} />}

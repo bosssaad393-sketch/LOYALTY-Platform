@@ -7,6 +7,6 @@ import { alertFor } from "@/lib/staffPush";
  */
 export async function GET() {
   const staff = (await currentStaff("staff")) ?? (await currentStaff("owner"));
-  if (!staff) return new Response(null, { status: 401 });
+  if (!staff || staff.role === "hr") return new Response(null, { status: 401 }); // an HR login learns nothing about the floor
   return Response.json(await alertFor(staff), { headers: { "cache-control": "no-store" } });
 }
