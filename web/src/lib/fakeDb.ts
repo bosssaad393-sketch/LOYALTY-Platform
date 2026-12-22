@@ -76,6 +76,24 @@ const sampleItems: [number, number, string, string, number, string][] = [
   [211, 104, "Strawberry cheesecake", "تشيز كيك بالفراولة", 2800, "cheesecake"],
 ];
 
+// Sample extras (0063) so the extras sheet can be seen in the demo. Sample prices only: a venue enters its own.
+const SAMPLE_GROUPS = [
+  { id: fakeId(47_001), venue_id: VENUE, name_en: "Sample add-ons", name_ar: "إضافات للتجربة", multi: true, min_pick: 0, max_pick: 3, sort: 1, active: true, options: [
+    { en: "Halloumi", ar: "حلوم", fils: 300, max: 2 }, { en: "Cheddar", ar: "شيدر", fils: 250 }, { en: "Honey", ar: "عسل", fils: 200 }, { en: "Onion", ar: "بصل", no: true },
+  ] },
+  { id: fakeId(47_002), venue_id: VENUE, name_en: "Sample dips: choose 2", name_ar: "صلصات للتجربة: اختر 2", multi: true, min_pick: 2, max_pick: 2, sort: 2, active: true, options: [
+    { en: "Garlic", ar: "ثوم" }, { en: "Tahini", ar: "طحينة" }, { en: "Chilli", ar: "شطة" },
+  ] },
+];
+const SAMPLE_EXTRAS: Record<number, { choices?: unknown[]; setup?: unknown }> = {
+  201: { choices: [
+    { en: "Cup", ar: "كوب", fils: 800, size: true }, { en: "Pot", ar: "إبريق", fils: 2500, size: true },
+    { en: "No sugar", ar: "بدون سكر", g: 1, q: { en: "Sugar", ar: "السكر", min: 0 } }, { en: "Less sugar", ar: "سكر قليل", g: 1 }, { en: "Extra sugar", ar: "سكر زيادة", g: 1 },
+  ] },
+  208: { choices: [{ en: "Karak with it", ar: "كرك معه", fils: 800, extra: true, cat: fakeId(101) }], setup: { groups: [fakeId(47_002)], allergens: ["dairy"] } },
+  210: { choices: [{ en: "Tomato", ar: "طماطم", extra: true, no: true }], setup: { groups: [fakeId(47_001)], allergens: ["gluten", "egg", "dairy"], prompt: { en: "Add a drink?", ar: "تضيف مشروباً؟", ids: [fakeId(201), fakeId(205)] } } },
+};
+
 // Two months of invented guests and visits (fakeSeed.ts), so the owner's screens have something to show.
 const guests = sampleGuests(Date.now(), VENUE, { pointsPerBhd: 2, rewardGoal: 500, staffId: fakeId(902) });
 
@@ -260,7 +278,8 @@ function seedStore(): Record<string, Row[]> {
     : sampleCategories.map((c, i) => ({ id: fakeId(c.n), venue_id: VENUE, name_en: c.en, name_ar: c.ar, sort: i, active: true })),
   menu_items: OWN_MENU
     ? OWN_MENU.categories.flatMap((c, ci) => c.items.map((it, i) => ({ id: fakeId(41_000 + ci * 100 + i), venue_id: VENUE, category_id: fakeId(40_000 + ci), name_en: it.en, name_ar: it.ar, note_en: it.noteEn, note_ar: it.noteAr, image_url: it.photo ? `/venues/${OWN_MENU_NAME}/menu/${it.photo}.webp` : null, price_fils: it.fils, available: true, active: true, sort: i, choices: SAMPLE_CHOICES[it.en] ?? null })))
-    : sampleItems.map(([n, cat, en, ar, fils, photo], i) => ({ id: fakeId(n), venue_id: VENUE, category_id: fakeId(cat), name_en: en, name_ar: ar, note_en: null, note_ar: null, image_url: `/menu-photos/${photo}.webp`, price_fils: fils, available: true, active: true, sort: i })),
+    : sampleItems.map(([n, cat, en, ar, fils, photo], i) => ({ id: fakeId(n), venue_id: VENUE, category_id: fakeId(cat), name_en: en, name_ar: ar, note_en: null, note_ar: null, image_url: `/menu-photos/${photo}.webp`, price_fils: fils, available: true, active: true, sort: i, ...SAMPLE_EXTRAS[n] })),
+  option_groups: OWN_MENU ? [] : SAMPLE_GROUPS,
   ...sampleRounds(),
   table_requests: [],
   payments: [],

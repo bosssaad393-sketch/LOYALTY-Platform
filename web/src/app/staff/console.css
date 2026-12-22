@@ -99,3 +99,7 @@
 :root .tl-boardsw { display: inline-flex; gap: 4px; }
 :root .tl-boardsw button { min-height: 40px; padding: 0 14px; border: 1px solid rgb(255 255 255 / 0.3); border-radius: 999px; background: transparent; color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
 :root .tl-boardsw button.on { background: #fff; color: #0d1a14; border-color: #fff; }
+
+/* From the extras build: the order screen is worked on for minutes, so the till behind must not show through; the demo strip sits under open sheets. */
+:root .tl-order { background: rgb(var(--shade-rgb) / 0.94); backdrop-filter: blur(26px) saturate(1.2); -webkit-backdrop-filter: blur(26px) saturate(1.2); }
+:root body:has(:is(.tl-scrim, .wt-sheet, [role=dialog])) .practice-bar { z-index: 25; }

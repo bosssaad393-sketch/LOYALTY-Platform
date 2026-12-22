@@ -2,6 +2,7 @@ import { z } from "zod";
 import { fail } from "@/lib/staffApi";
 import { withBoard } from "@/lib/boardLock";
 import { kitchenMark, kitchenStart, readKitchen } from "@/lib/table/kitchenDb";
+import { fireOrder } from "@/lib/table/db";
 
 // The kitchen screen (/staff/kitchen). Behind the same sign-in and tables PIN as the board; every answer renews the unlock.
 
@@ -11,6 +12,7 @@ export async function GET() {
 
 const Input = z.discriminatedUnion("action", [
   z.object({ action: z.literal("start"), orderId: z.uuid() }),
+  z.object({ action: z.literal("fire"), orderId: z.uuid() }),
   z.object({ action: z.literal("mark"), orderId: z.uuid(), lineIds: z.array(z.uuid()).min(1).max(60), done: z.boolean() }),
 ]);
 
@@ -19,6 +21,10 @@ export async function POST(request: Request) {
     const parsed = Input.safeParse(await request.json().catch(() => null));
     if (!parsed.success) return fail("Check the action.");
     const p = parsed.data;
+    if (p.action === "fire") {
+      if (!(await fireOrder(staff.venueId, p.orderId))) return fail("That round is not held any more.", 409);
+      return Response.json(await readKitchen(staff.venueId), { headers: { "cache-control": "no-store" } });
+    }
     const r = p.action === "start"
       ? await kitchenStart(staff.venueId, p.orderId, staff.id)
       : await kitchenMark(staff.venueId, p.orderId, p.lineIds, p.done, staff.id);

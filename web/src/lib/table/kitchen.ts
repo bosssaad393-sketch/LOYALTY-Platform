@@ -9,7 +9,11 @@
  * Pure: the screen's data in, what to draw out.
  */
 
-export type KitchenLine = { id: string; name: string; nameAr?: string | null; qty: number; note: string | null; /** Menu section id. */ cat: string | null; done: boolean };
+import type { LineOption } from "./rules";
+
+export type KitchenLine = { id: string; name: string; nameAr?: string | null; qty: number; note: string | null; /** Menu section id. */ cat: string | null; done: boolean;
+  /** 0063: the options as data (each drawn on its own line, removals marked) and the seat. */
+  options?: LineOption[]; seat?: number };
 export type KitchenOrder = {
   id: string;
   table: string;
@@ -20,10 +24,12 @@ export type KitchenOrder = {
   readyAt: string | null;
   /** 1 for the table's first round of the visit. */
   no: number;
+  /** Kept back until staff press Fire (Hold & Fire, 0063). */
+  held?: boolean;
   lines: KitchenLine[];
 };
 /** One dish line as drawn: the same dish with the same note is one line, `ids` are every order line behind it. */
-export type KitchenDish = { ids: string[]; name: string; nameAr: string | null; qty: number; note: string | null; done: boolean };
+export type KitchenDish = { ids: string[]; name: string; nameAr: string | null; qty: number; note: string | null; done: boolean; options?: LineOption[]; seat?: number };
 export type KitchenSection = { cat: string | null; dishes: KitchenDish[] };
 export type KitchenTicket = {
   id: string;
@@ -40,6 +46,7 @@ export type KitchenTicket = {
   open: string[];
   /** Every order line this screen made: what "Undo" unticks. */
   mine: string[];
+  held?: boolean;
 };
 
 /** How long a round has waited before its timer turns amber, then red (minutes). */
@@ -74,15 +81,18 @@ export function kitchenSections(lines: KitchenLine[], catOrder: string[]): Kitch
     const note = l.note?.trim() || null;
     const cat = l.cat && catOrder.includes(l.cat) ? l.cat : null;
     // Done and not-done halves of the same dish stay apart, so a half-made pair is not shown as all made or none.
-    const key = `${cat ?? ""}|${l.name}|${note ?? ""}|${l.done ? 1 : 0}`;
+    const opts = l.options?.length ? JSON.stringify(l.options.map((o) => [o.en, o.qty, o.no ? 1 : 0])) : "";
+    const key = `${cat ?? ""}|${l.name}|${note ?? ""}|${opts}|${l.seat ?? ""}|${l.done ? 1 : 0}`;
     const had = dishes.get(key);
     if (had) { had.ids.push(l.id); had.qty += l.qty; }
-    else dishes.set(key, { ids: [l.id], name: l.name, nameAr: l.nameAr ?? null, qty: l.qty, note, done: l.done, cat });
+    else dishes.set(key, { ids: [l.id], name: l.name, nameAr: l.nameAr ?? null, qty: l.qty, note, done: l.done, cat, ...(l.options?.length ? { options: l.options } : {}), ...(l.seat ? { seat: l.seat } : {}) });
   }
   const out = new Map<string, KitchenSection>();
   for (const d of dishes.values()) {
     const sec = out.get(d.cat ?? "") ?? { cat: d.cat, dishes: [] };
-    sec.dishes.push({ ids: d.ids, name: d.name, nameAr: d.nameAr, qty: d.qty, note: d.note, done: d.done });
+    const { cat: _cat, ...dish } = d;
+    void _cat;
+    sec.dishes.push(dish);
     out.set(d.cat ?? "", sec);
   }
   for (const s of out.values()) s.dishes.sort((a, b) => Number(a.done) - Number(b.done));
@@ -91,7 +101,7 @@ export function kitchenSections(lines: KitchenLine[], catOrder: string[]): Kitch
 
 function ticketOf(o: KitchenOrder, lines: KitchenLine[], catOrder: string[]): KitchenTicket {
   return {
-    id: o.id, table: o.table, no: o.no, status: o.status, source: o.source, at: o.at,
+    id: o.id, table: o.table, no: o.no, status: o.status, source: o.source, at: o.at, ...(o.held ? { held: true } : {}),
     sections: kitchenSections(lines, catOrder),
     items: lines.reduce((n, l) => n + l.qty, 0),
     left: lines.filter((l) => !l.done).reduce((n, l) => n + l.qty, 0),
@@ -105,13 +115,16 @@ function ticketOf(o: KitchenOrder, lines: KitchenLine[], catOrder: string[]): Ki
  * being made alike: the oldest is always the next to cook). `done` = rounds this station finished in the last
  * KITCHEN_RECALL_MIN minutes, newest first, for Undo. Rounds with nothing for this station are left out.
  */
-export function kitchenView(orders: KitchenOrder[], catOrder: string[], station: string[], now: string): { active: KitchenTicket[]; done: KitchenTicket[] } {
+export function kitchenView(orders: KitchenOrder[], catOrder: string[], station: string[], now: string): { active: KitchenTicket[]; done: KitchenTicket[]; held: KitchenTicket[] } {
   const active: KitchenTicket[] = [];
+  const held: KitchenTicket[] = [];
   const done: (KitchenTicket & { finished: string })[] = [];
   for (const o of orders) {
     const mine = o.lines.filter((l) => onStation(l.cat, station));
     if (!mine.length) continue;
     const t = ticketOf(o, mine, catOrder);
+    // Held (Hold & Fire): shown greyed apart, not cooked until staff fire it.
+    if (o.held && o.status !== "ready") { held.push(t); continue; }
     if (o.status !== "ready" && t.left > 0) { active.push(t); continue; }
     // Finished here: the round is ready, or this station's part is (the rest is still being made elsewhere).
     const finished = o.readyAt ?? o.acceptedAt ?? o.at;
@@ -119,7 +132,8 @@ export function kitchenView(orders: KitchenOrder[], catOrder: string[], station:
   }
   active.sort((a, b) => a.at.localeCompare(b.at) || a.table.localeCompare(b.table));
   done.sort((a, b) => b.finished.localeCompare(a.finished));
-  return { active, done: done.slice(0, 8).map((t) => { const { finished, ...rest } = t; void finished; return rest; }) };
+  held.sort((a, b) => a.at.localeCompare(b.at));
+  return { active, held, done: done.slice(0, 8).map((t) => { const { finished, ...rest } = t; void finished; return rest; }) };
 }
 
 /** Round numbers per table: each open bill's rounds in the order they came, cancelled ones not counted. */

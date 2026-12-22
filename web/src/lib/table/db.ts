@@ -14,11 +14,12 @@ import { cardNames, guestBriefs, linkCard, pointsFor, rewardFor, shareOf, tabCar
 import { rewardPaidTab } from "./visitOnPay";
 import { closeMethodAllowed } from "./away";
 import { awayChannelOfTab, awayRows } from "./awayDb";
+import { selectItems, withOptions } from "./optionsDb";
 import { mealNow, readMealTimes, showsAt, type Meal, type MealTimes } from "./meals";
 export type { MealTimes } from "./meals";
 import {
   linesTotal, ORDER_STAFF_COLUMNS, orderPatch, priceCart, REWARD_KIND, salesReport, staffTable, tabCanClose, waitTable,
-  type Cart, type Choice, type MenuRow, type OrderAction, type OrderStatus, type RequestKind,
+  type Cart, type Choice, type DishSetup, type MenuRow, type OrderAction, type OrderStatus, type RequestKind,
 } from "./rules";
 
 // Every read and write here filters by venue. The venue comes from the table token (guests) or the signed-in person (staff, owner),
@@ -39,11 +40,12 @@ export async function findTable(token: string): Promise<TableRef | null> {
 // ---- menu ---------------------------------------------------------------------------------------------------------
 
 type CategoryRow = { id: string; name_en: string; name_ar: string | null; sort: number; meal?: Meal | null };
-type ItemRow = MenuRow & { category_id: string; note_en: string | null; note_ar: string | null; image_url: string | null; sort: number; pos_name?: string | null; pos_group?: string | null };
+type ItemRow = MenuRow & { setup?: unknown; category_id: string; note_en: string | null; note_ar: string | null; image_url: string | null; sort: number; pos_name?: string | null; pos_group?: string | null };
 
 async function menuRows(venueId: string) {
   const categories = must(await db().from("menu_categories").select("id, name_en, name_ar, sort, meal").eq("venue_id", venueId).eq("active", true).order("sort")) as CategoryRow[];
-  const items = must(await db().from("menu_items").select("id, category_id, name_en, name_ar, note_en, note_ar, image_url, price_fils, available, active, sort, choices, pos_name, pos_group").eq("venue_id", venueId).eq("active", true).order("sort")) as ItemRow[];
+  // Each dish's options: its own and its shared groups (0063), as one list every screen and the pricing agree on.
+  const items = await withOptions(venueId, await selectItems<ItemRow>("id, category_id, name_en, name_ar, note_en, note_ar, image_url, price_fils, available, active, sort, choices, pos_name, pos_group", (cols) => db().from("menu_items").select(cols).eq("venue_id", venueId).eq("active", true).order("sort")));
   return { categories, items };
 }
 
@@ -53,7 +55,7 @@ export async function venueMealTimes(venueId: string): Promise<MealTimes | null>
   return readMealTimes(row?.meal_times);
 }
 
-export type MenuView = { id: string; nameEn: string; nameAr: string | null; meal?: Meal; items: { id: string; nameEn: string; nameAr: string | null; noteEn: string | null; noteAr: string | null; imageUrl: string | null; priceFils: number; available: boolean; choices?: Choice[] | null; posName?: string | null; posGroup?: string | null }[] }[];
+export type MenuView = { id: string; nameEn: string; nameAr: string | null; meal?: Meal; items: { id: string; nameEn: string; nameAr: string | null; noteEn: string | null; noteAr: string | null; imageUrl: string | null; priceFils: number; available: boolean; choices?: Choice[] | null; posName?: string | null; posGroup?: string | null; /** 0063: the options typed on the dish itself (the owner's editor), and its set-up. */ ownChoices?: Choice[] | null; setup?: DishSetup }[] }[];
 
 /** The venue's meal times and the meal being served now, for the guest's Breakfast / Lunch / Both switch. */
 export async function menuMeals(venueId: string, now?: Date): Promise<{ times: MealTimes | null; now: "breakfast" | "lunch" | null }> {
@@ -73,7 +75,7 @@ export async function readMenu(venueId: string, opts: { all?: boolean; meal?: "b
     nameEn: c.name_en,
     nameAr: c.name_ar,
     meal: c.meal ?? "all",
-    items: items.filter((i) => i.category_id === c.id).map((i) => ({ id: i.id, nameEn: i.name_en, nameAr: i.name_ar, noteEn: i.note_en, noteAr: i.note_ar, imageUrl: i.image_url, priceFils: i.price_fils, available: i.available, choices: i.choices ?? null, posName: i.pos_name ?? null, posGroup: i.pos_group ?? null })),
+    items: items.filter((i) => i.category_id === c.id).map((i) => ({ id: i.id, nameEn: i.name_en, nameAr: i.name_ar, noteEn: i.note_en, noteAr: i.note_ar, imageUrl: i.image_url, priceFils: i.price_fils, available: i.available, choices: i.choices ?? null, posName: i.pos_name ?? null, posGroup: i.pos_group ?? null, ownChoices: i.own_choices, setup: i.dishSetup })),
   }));
 }
 
@@ -123,10 +125,14 @@ const liveTotal = (orders: { id: string; status: string }[], lines: LineRow[]) =
 
 export type OrderOutcome = { ok: true; orderId: string } | { ok: false; unavailable: string[] };
 
+/** The dishes a cart names, with their full option list (own + shared groups, 0063), for pricing on the server. */
+const pricingMenu = async (venueId: string, ids: string[]): Promise<MenuRow[]> =>
+  withOptions(venueId, await selectItems<MenuRow & { setup?: unknown }>("id, name_en, name_ar, price_fils, available, active, choices", (cols) => db().from("menu_items").select(cols).eq("venue_id", venueId).in("id", ids)));
+
 /** Can this cart be ordered now (every dish on this venue's menu and not sold out)? Checked before opening a pick-up or delivery order. */
 export async function cartOrderable(venueId: string, cart: Cart): Promise<boolean> {
   const ids = [...new Set(cart.items.map((i) => i.id))];
-  const menu = must(await db().from("menu_items").select("id, name_en, name_ar, price_fils, available, active, choices").eq("venue_id", venueId).in("id", ids)) as MenuRow[];
+  const menu = await pricingMenu(venueId, ids);
   return priceCart(cart, menu).ok;
 }
 
@@ -138,28 +144,47 @@ export async function placeOrder(table: { id: string; venueId: string }, cart: C
     if (seen) return { ok: true, orderId: seen };
   }
   const ids = [...new Set(cart.items.map((i) => i.id))];
-  const menu = must(await db().from("menu_items").select("id, name_en, name_ar, price_fils, available, active, choices").eq("venue_id", table.venueId).in("id", ids)) as MenuRow[];
+  const menu = await pricingMenu(table.venueId, ids);
   const priced = priceCart(cart, menu);
   if (!priced.ok) return priced;
 
   const tab = await ensureTab(table.id, table.venueId);
   const row: Record<string, unknown> = { venue_id: table.venueId, tab_id: tab.id, table_id: table.id, source: by.source, created_by: by.source === "staff" ? by.staffId : null };
-  let made = await db().from("orders").insert(clientRef ? { ...row, client_ref: clientRef } : row).select("id").single();
-  if (made.error && clientRef) {
-    // Two copies of the same round at once: the unique index let one in, the other answers with it.
-    if (made.error.code === "23505") { const seen = await orderByRef(table.venueId, clientRef); if (seen) return { ok: true, orderId: seen }; }
-    // A database without 0052: placed without the reference, as before.
-    if (missingColumn(made.error)) made = await db().from("orders").insert(row).select("id").single();
+  // Hold & Fire (0063): lines marked hold go in a second round of their own, held until staff fire it.
+  const now = priced.lines.filter((l) => !l.hold);
+  const later = priced.lines.filter((l) => l.hold);
+  let first: string | null = null;
+  for (const [lines, held] of [[now, false], [later, true]] as const) {
+    if (!lines.length) continue;
+    const ref = clientRef && !first ? clientRef : null;
+    let made = await db().from("orders").insert({ ...row, ...(ref ? { client_ref: ref } : {}), ...(held ? { held: true } : {}) }).select("id").single();
+    if (made.error && ref && made.error.code === "23505") {
+      // Two copies of the same round at once: the unique index let one in, the other answers with it.
+      const seen = await orderByRef(table.venueId, ref); if (seen) return { ok: true, orderId: seen };
+    }
+    // A database without 0052 or 0063: placed without the reference or the hold, as before.
+    if (made.error && missingColumn(made.error)) made = await db().from("orders").insert(row).select("id").single();
+    const order = must(made) as { id: string };
+    const rows = lines.map(({ hold, ...l }) => { void hold; return { ...l, venue_id: table.venueId, order_id: order.id }; });
+    let { error } = await db().from("order_items").insert(rows);
+    // A database without 0063: the options are in the note already, so the round goes in without the new columns.
+    if (error && missingColumn(error)) ({ error } = await db().from("order_items").insert(rows.map(({ options, seat, ...rest }) => { void options; void seat; return rest; })));
+    if (error) {
+      // Never leave an empty round on the board.
+      await db().from("orders").delete().eq("id", order.id).eq("venue_id", table.venueId);
+      throw new Error(error.message);
+    }
+    first ??= order.id;
   }
-  const order = must(made) as { id: string };
+  return { ok: true, orderId: first! };
+}
 
-  const { error } = await db().from("order_items").insert(priced.lines.map((l) => ({ ...l, venue_id: table.venueId, order_id: order.id })));
-  if (error) {
-    // Never leave an empty round on the board.
-    await db().from("orders").delete().eq("id", order.id).eq("venue_id", table.venueId);
-    throw new Error(error.message);
-  }
-  return { ok: true, orderId: order.id };
+/** Fire a held round (Hold & Fire, 0063): it goes to the kitchen screens now. False when there is no such held round. */
+export async function fireOrder(venueId: string, orderId: string): Promise<boolean> {
+  const r = await db().from("orders").update({ held: false, created_at: new Date().toISOString() }).eq("id", orderId).eq("venue_id", venueId).eq("held", true).select("id");
+  if (r.error) { if (missingColumn(r.error)) return false; throw new Error(r.error.message); }
+  return ((r.data ?? []) as unknown[]).length > 0;
+
 }
 
 /** The round a tablet sent with this reference (0052), or null; null too on a database without 0052. */
@@ -167,7 +192,7 @@ async function orderByRef(venueId: string, clientRef: string): Promise<string | 
   const r = await db().from("orders").select("id").eq("venue_id", venueId).eq("client_ref", clientRef).maybeSingle();
   return r.error || !r.data ? null : String((r.data as { id: string }).id);
 }
-const missingColumn = (e: { code?: string; message?: string }) => e.code === "42703" || e.code === "PGRST204" || /client_ref|schema cache/i.test(e.message ?? "");
+const missingColumn = (e: { code?: string; message?: string }) => e.code === "42703" || e.code === "PGRST204" || /client_ref|options|seat|held|schema cache/i.test(e.message ?? "");
 
 /** Coal, waiter or bill. Answers the new call's id, or null when one was already open. A second tap while the first is still open changes nothing, so the clock keeps the first time. */
 export async function addRequest(table: { id: string; venueId: string }, kind: RequestKind | typeof REWARD_KIND): Promise<string | null> {
@@ -292,7 +317,13 @@ export async function readBoard(venueId: string) {
   for (const h of hidden) labelOf.set(h.id, h.label);
   const away = await awayRows(venueId, hidden);
   const tabIds = tabs.map((t) => t.id);
-  const orders = tabIds.length ? (must(await db().from("orders").select(ORDER_COLUMNS).eq("venue_id", venueId).in("tab_id", tabIds).order("created_at")) as OrderRow[]) : [];
+  // Held rounds (Hold & Fire, 0063) come with their flag when the database has it.
+  const boardOrders = async () => {
+    const r = await db().from("orders").select(`${ORDER_COLUMNS}, held`).eq("venue_id", venueId).in("tab_id", tabIds).order("created_at");
+    if (!r.error || !missingColumn(r.error)) return must(r) as (OrderRow & { held?: boolean })[];
+    return must(await db().from("orders").select(ORDER_COLUMNS).eq("venue_id", venueId).in("tab_id", tabIds).order("created_at")) as (OrderRow & { held?: boolean })[];
+  };
+  const orders = tabIds.length ? await boardOrders() : [];
   const lines = await linesFor(orders.map((o) => o.id), venueId);
   const calls = must(await db().from("table_requests").select("id, table_id, tab_id, kind, created_at").eq("venue_id", venueId).is("handled_at", null).order("created_at")) as { id: string; table_id: string; tab_id: string; kind: string; created_at: string }[];
   const { categories, items } = await menuRows(venueId);
@@ -346,6 +377,7 @@ export async function readBoard(venueId: string) {
         at: o.created_at,
         acceptedAt: o.accepted_at,
         readyMinutes: o.ready_minutes,
+        ...(o.held ? { held: true } : {}),
         lines: lines.filter((l) => l.order_id === o.id).map((l) => ({ id: l.id ?? "", name: l.name_en, nameAr: l.name_ar, qty: l.qty, note: l.note, cat: (l.item_id && catOf.get(l.item_id)) || null, ...tillName(l.item_id) })),
       })),
     guestCancelled: orders
@@ -384,7 +416,9 @@ export async function readBoard(venueId: string) {
       id: c.id,
       name: c.name_en,
       nameAr: c.name_ar,
-      items: items.filter((i) => i.category_id === c.id).map((i) => ({ id: i.id, name: i.name_en, nameAr: i.name_ar, priceFils: i.price_fils, available: i.available, ...(i.choices?.length ? { choices: i.choices } : {}) })),
+      items: items.filter((i) => i.category_id === c.id).map((i) => ({ id: i.id, name: i.name_en, nameAr: i.name_ar, priceFils: i.price_fils, available: i.available, ...(i.choices?.length ? { choices: i.choices } : {}),
+        // 0063: photo tiles, the "add a drink?" prompt and allergens on the till and the waiter's phone.
+        ...(i.image_url ? { imageUrl: i.image_url } : {}), ...(i.dishSetup.prompt ? { prompt: i.dishSetup.prompt } : {}), ...(i.dishSetup.allergens?.length ? { allergens: i.dishSetup.allergens } : {}) })),
     })),
   };
 }
@@ -522,6 +556,12 @@ export async function addItem(venueId: string, categoryId: string, fields: ItemF
   if (!category) return false;
   must(await db().from("menu_items").insert({ venue_id: venueId, category_id: categoryId, ...itemColumns(fields), sort: Date.now() % 2_000_000_000 }).select("id"));
   return true;
+}
+
+/** The newest dish of this name in this section (the one just added), for saving its set-up. */
+export async function addedItemId(venueId: string, categoryId: string, nameEn: string): Promise<string | null> {
+  const rows = must(await db().from("menu_items").select("id, sort").eq("venue_id", venueId).eq("category_id", categoryId).eq("name_en", nameEn).eq("active", true).order("sort", { ascending: false }).limit(1)) as { id: string }[];
+  return rows[0]?.id ?? null;
 }
 
 export async function editItem(venueId: string, itemId: string, fields: ItemFields): Promise<boolean> {

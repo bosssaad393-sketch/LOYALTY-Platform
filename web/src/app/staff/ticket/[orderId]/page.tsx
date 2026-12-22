@@ -46,8 +46,11 @@ export default async function TicketPage({ params, searchParams }: PageProps<"/s
             <li key={i}>
               <b className="kt-q">{l.qty}×</b>
               <span>
-                {l.name}
+                {l.seat ? <span className="kt-seat">S{l.seat} </span> : null}{l.name}
                 {l.nameAr && <span className="kt-ar" dir="rtl">{l.nameAr}</span>}
+                {l.options?.map((o, k) => (
+                  <span key={k} className={`kt-opt${o.no ? " no" : ""}`} dir="auto">{o.qty > 1 ? `${o.qty}× ` : ""}{o.no ? `NO ${o.en}` : o.en}{o.ar ? ` / ${o.no ? "بدون " : ""}${o.ar}` : ""}</span>
+                ))}
                 {l.note && <span className="kt-note" dir="auto">» {l.note}</span>}
               </span>
             </li>

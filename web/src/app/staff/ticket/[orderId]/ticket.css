@@ -16,3 +16,7 @@
 .kt .kt-alert span { display: block; font-size: 18px; }
 .kt-del { text-decoration: none; }
 .kt-del span { text-decoration: line-through; }
+/* 0063: each option on its own indented line; removals in capitals and bold (thermal printers print one colour) */
+.kt-opt { display: block; padding-inline-start: 12px; font-size: 15px; }
+.kt-opt.no { font-weight: 800; text-decoration: underline; }
+.kt-seat { font-weight: 800; }

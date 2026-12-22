@@ -8,7 +8,7 @@ import type { Choice } from "@/lib/table/rules";
  */
 
 export type BoardLine = { id?: string; name: string; nameAr?: string | null; qty: number; note: string | null; pos?: string; posGroup?: string | null };
-export type BoardOrder = { id: string; table: string; status: "new" | "accepted" | "ready"; source: string; at: string; acceptedAt: string | null; readyMinutes: number | null; lines: BoardLine[] };
+export type BoardOrder = { id: string; table: string; status: "new" | "accepted" | "ready"; source: string; at: string; acceptedAt: string | null; readyMinutes: number | null; lines: BoardLine[]; /** Kept back until staff press Fire (0063). */ held?: boolean };
 export type BoardCall = { id: string; table: string; kind: string; at: string; reward?: string; guest?: string | null };
 export type BoardTab = { id: string; table: string; openedAt: string; name?: string | null; covers?: number | null; totalFils: number; paidFils: number; balanceFils: number; paying: boolean; pointsTo: string | null; /** Every guest card on the bill (0053): first name, visits, usual dish, labels. */ guests?: { name: string; visits: number; favourite: string | null; tags: string[] }[]; canClose: boolean; lines?: { name: string; nameAr?: string | null; qty: number; priceFils: number }[];
   /** The bill after voids, discounts and VAT (0048); older servers leave these out. */
@@ -43,7 +43,9 @@ export type BoardData = {
   reservations?: Reservation[];
 };
 /** `choices`: the dish's options and combo picks (0043), the same the guest sees on the table page. */
-export type BoardMenuItem = { id: string; name: string; nameAr?: string | null; priceFils: number; available: boolean; choices?: Choice[] | null };
+export type BoardMenuItem = { id: string; name: string; nameAr?: string | null; priceFils: number; available: boolean; choices?: Choice[] | null;
+  /** 0063: the dish photo, the "add a drink?" prompt after it, its allergens. */
+  imageUrl?: string; prompt?: { en: string; ar?: string | null; ids: string[] }; allergens?: string[] };
 export type BoardMenuSection = { id: string; name: string; nameAr?: string | null; items: BoardMenuItem[] };
 
 /** A label starting with "O-" is an outside table (Al Roshinah: "O-1".."O-30"). */

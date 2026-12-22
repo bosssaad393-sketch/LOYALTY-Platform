@@ -15,43 +15,157 @@ export type OrderAction = "accept" | "ready" | "serve" | "cancel";
 
 export const CartInput = z.object({
   items: z
-    .array(z.object({ id: z.uuid(), qty: z.number().int().min(1).max(20), note: z.string().trim().max(120).optional(), opts: z.array(z.number().int().min(0).max(19)).max(20).optional() }))
+    .array(z.object({
+      id: z.uuid(), qty: z.number().int().min(1).max(20), note: z.string().trim().max(120).optional(),
+      // Indexes into the dish's options (its own, then its shared groups, 0063). An index twice = that extra twice.
+      opts: z.array(z.number().int().min(0).max(199)).max(40).optional(),
+      /** 0063: the seat at the table (staff), and the course (1 now, 2 later: Hold & Fire). */
+      seat: z.number().int().min(1).max(30).optional(),
+      /** Hold & Fire (0063): kept back in its own round until staff fire it (mains while starters go). Staff only. */
+      hold: z.boolean().optional(),
+    }))
     .min(1)
     .max(30),
 });
 export type Cart = z.infer<typeof CartInput>;
 
-/** One option the owner put on a dish. `extra` = the guest may add any number of these; otherwise it is one of the "choose one" set. `fils` = added to the dish price. */
-export type Choice = { en: string; ar: string | null; fils?: number; extra?: boolean; g?: number };
+/**
+ * One option the owner put on a dish (0043, grown in 0063). `extra` = an add-on the guest may add (any number of
+ * them, up to the group's limit); otherwise it is one answer to a "choose one" question (`g` numbers the questions).
+ * `fils` = added to the dish price; for a `size` it IS the dish price (Small 0.800 / Medium 1.200).
+ */
+export type Choice = {
+  en: string; ar: string | null; fils?: number; extra?: boolean; g?: number;
+  /** A size: its fils replaces the dish price. */
+  size?: boolean;
+  /** A free removal ("No onion"): printed as NO for the kitchen. */
+  no?: boolean;
+  /** An extra can be had up to this many times (double cheese = 2). Default 1. */
+  max?: number;
+  /** The question this option belongs to and its rules, carried on its options. min 0 = optional, max = most picks (extras). */
+  q?: { en: string; ar?: string | null; min?: number; max?: number };
+  /** The menu section (station) that makes this extra, when not the dish's own (a drink add-on goes to the bar). */
+  cat?: string;
+  /** Stock it uses each time (stock item id, amount). */
+  use?: { s: string; q: number }[];
+  /** Sold out now (its stock ran out): set when the menu is read, never stored. */
+  out?: boolean;
+  /** The shared group it came from (0063). */
+  sg?: string;
+};
 /** Which "choose one" question an option belongs to (a dish can ask two: how spicy, and how the egg is done). */
 export const choiceGroup = (c: Choice) => c.g ?? 0;
+/** A question or extras group: choose-one questions and extra groups never share a key. */
+export const groupKey = (c: Choice) => `${c.extra ? "x" : "o"}${choiceGroup(c)}`;
+export type GroupRule = { key: string; multi: boolean; min: number; max: number; en: string | null; ar: string | null };
+/** The rules of every group a dish has, in the order its options come: choose-one = exactly one (or none when optional). */
+export function groupRules(choices: Choice[] | null | undefined): GroupRule[] {
+  const out = new Map<string, GroupRule>();
+  for (const c of choices ?? []) {
+    const key = groupKey(c);
+    const had = out.get(key);
+    if (had) { if (!had.en && c.q) Object.assign(had, ruleOf(c, key)); continue; }
+    out.set(key, ruleOf(c, key));
+  }
+  return [...out.values()];
+}
+function ruleOf(c: Choice, key: string): GroupRule {
+  const multi = Boolean(c.extra);
+  const min = Math.max(0, c.q?.min ?? (multi ? 0 : 1));
+  const max = multi ? Math.max(min, c.q?.max ?? 99) : 1;
+  return { key, multi, min: multi ? min : Math.min(min, 1), max, en: c.q?.en ?? null, ar: c.q?.ar ?? null };
+}
 export type MenuRow = { id: string; name_en: string; name_ar: string | null; price_fils: number; available: boolean; active: boolean; choices?: Choice[] | null };
 
-/** The options a line asked for, checked against the dish: every extra once, and at most one answer to each "choose one" question. */
-export function chosenOptions(choices: Choice[] | null | undefined, opts: number[] | undefined): Choice[] {
-  const answered = new Set<number>();
-  return [...new Set(opts ?? [])].map((k) => choices?.[k]).filter((c): c is Choice => {
-    if (!c) return false;
-    if (c.extra) return true;
-    if (answered.has(choiceGroup(c))) return false;
-    answered.add(choiceGroup(c));
-    return true;
+/**
+ * The options a line asked for, checked against the dish: an extra up to its own limit and its group's, at most one
+ * answer to each "choose one" question, nothing sold out. An extra taken twice is in the list twice.
+ */
+export function chosenOptions(choices: Choice[] | null | undefined, opts: readonly number[] | undefined): Choice[] {
+  const rules = new Map(groupRules(choices).map((r) => [r.key, r]));
+  const perGroup = new Map<string, number>();
+  const perOpt = new Map<number, number>();
+  const out: Choice[] = [];
+  for (const k of opts ?? []) {
+    const c = choices?.[k];
+    if (!c || c.out) continue;
+    const key = groupKey(c);
+    const inGroup = perGroup.get(key) ?? 0;
+    if (inGroup >= (rules.get(key)?.max ?? 1)) continue;
+    const mine = perOpt.get(k) ?? 0;
+    if (mine >= (c.extra ? Math.max(1, c.max ?? 1) : 1)) continue;
+    perGroup.set(key, inGroup + 1);
+    perOpt.set(k, mine + 1);
+    out.push(c);
+  }
+  return out;
+}
+/** What the options add to the dish (a size counts as the dish price, so it is not added here). */
+export const optionsFils = (chosen: Choice[]) => chosen.reduce((sum, c) => sum + (c.size ? 0 : (c.fils ?? 0)), 0);
+/** One dish with its options: the size's price (or the dish's), plus every extra. */
+export const unitPrice = (base: number, chosen: Choice[]) => (chosen.find((c) => c.size)?.fils ?? base) + optionsFils(chosen);
+/** The groups that still need a pick (a required question with no answer, or "choose 2 dips" with one). */
+export function missingGroups(choices: Choice[] | null | undefined, opts: readonly number[] | undefined): GroupRule[] {
+  const chosen = chosenOptions(choices, opts);
+  return groupRules(choices).filter((r) => chosen.filter((c) => groupKey(c) === r.key).length < r.min);
+}
+/** A saved line's options as words, the same way as optionWords. */
+export const savedOptionWords = (options: LineOption[] | null | undefined, ar = true): string[] =>
+  (options ?? []).map((o) => `${o.qty > 1 ? `${o.qty}× ` : ""}${o.no ? (ar && o.ar ? `بدون ${o.ar}` : `NO ${o.en}`) : (ar && o.ar) || o.en}`);
+/** The note staff typed, without the option words written in front of it for older screens. */
+export function ownNote(note: string | null | undefined, options: LineOption[] | null | undefined): string | null {
+  const n = (note ?? "").trim();
+  if (!options?.length) return n || null;
+  const words = savedOptionWords(options).join(" · ");
+  if (!n.startsWith(words)) return n || null;
+  return n.slice(words.length).replace(/^\s*·\s*/, "").trim() || null;
+}
+/** "2× Halloumi", "NO onion": the chosen options as words, the same option counted once. */
+export function optionWords(chosen: Choice[], ar = true): string[] {
+  const seen = new Map<Choice, number>();
+  for (const c of chosen) seen.set(c, (seen.get(c) ?? 0) + 1);
+  return [...seen].map(([c, n]) => {
+    const word = c.no ? (ar && c.ar ? `بدون ${c.ar}` : `NO ${c.en}`) : (ar && c.ar) || c.en;
+    return `${n > 1 ? `${n}× ` : ""}${word}`;
   });
 }
-export const optionsFils = (chosen: Choice[]) => chosen.reduce((sum, c) => sum + (c.fils ?? 0), 0);
-export type PricedLine = { item_id: string; name_en: string; name_ar: string | null; price_fils: number; qty: number; note: string | null };
+/** An option as saved on the order line (0063): what reports, receipts, stock and the kitchen read. */
+export type LineOption = { en: string; ar: string | null; fils: number; qty: number; no?: boolean; size?: boolean; cat?: string; use?: { s: string; q: number }[]; group?: string };
+export function lineOptions(chosen: Choice[]): LineOption[] {
+  const seen = new Map<Choice, number>();
+  for (const c of chosen) seen.set(c, (seen.get(c) ?? 0) + 1);
+  return [...seen].map(([c, qty]) => ({
+    en: c.en, ar: c.ar, fils: c.size ? 0 : (c.fils ?? 0), qty,
+    ...(c.no ? { no: true } : {}), ...(c.size ? { size: true } : {}), ...(c.cat ? { cat: c.cat } : {}), ...(c.use?.length ? { use: c.use } : {}), ...(c.q?.en ? { group: c.q.en } : {}),
+  }));
+}
+export type PricedLine = { item_id: string | null; name_en: string; name_ar: string | null; price_fils: number; qty: number; note: string | null; options?: LineOption[]; seat?: number; hold?: boolean };
 
 /** Turns a cart into order lines using the server's own menu. Anything missing, removed or sold out stops the whole order. */
 export function priceCart(cart: Cart, menu: MenuRow[]): { ok: true; lines: PricedLine[]; totalFils: number } | { ok: false; unavailable: string[] } {
   const byId = new Map(menu.map((m) => [m.id, m]));
   const unavailable = [...new Set(cart.items.map((i) => i.id).filter((id) => { const m = byId.get(id); return !m || !m.active || !m.available; }))];
   if (unavailable.length) return { ok: false, unavailable };
-  const lines = cart.items.map((i): PricedLine => {
+  const lines = cart.items.flatMap((i): PricedLine[] => {
     const m = byId.get(i.id)!;
-    // The options are priced here, from the server's menu, and written into the kitchen note so every screen shows them.
-    const chosen = chosenOptions(m.choices, i.opts);
-    const note = [...chosen.map((c) => c.ar || c.en), i.note ?? ""].filter(Boolean).join(" · ").slice(0, 120);
-    return { item_id: m.id, name_en: m.name_en, name_ar: m.name_ar, price_fils: m.price_fils + optionsFils(chosen), qty: i.qty, note: note || null };
+    // The options are priced here, from the server's menu. They are saved as data (0063) and written into the
+    // kitchen note too, so screens that only read the note still show them.
+    const all = chosenOptions(m.choices, i.opts);
+    // An extra made at another station (a karak with a breakfast) becomes its own line there, with its own price and tick.
+    const routed = all.filter((c) => c.cat && !c.size);
+    const chosen = all.filter((c) => !routed.includes(c));
+    const note = [...optionWords(chosen), i.note ?? ""].filter(Boolean).join(" · ").slice(0, 120);
+    const seat = { ...(i.seat ? { seat: i.seat } : {}), ...(i.hold ? { hold: true } : {}) };
+    return [
+      {
+        item_id: m.id, name_en: m.name_en, name_ar: m.name_ar, price_fils: unitPrice(m.price_fils, chosen), qty: i.qty, note: note || null,
+        ...(chosen.length ? { options: lineOptions(chosen) } : {}), ...seat,
+      },
+      ...lineOptions(routed).map((o): PricedLine => ({
+        item_id: null, name_en: `+ ${o.en}`, name_ar: o.ar ? `+ ${o.ar}` : null, price_fils: o.fils, qty: i.qty * o.qty,
+        note: `${m.name_ar || m.name_en}`.slice(0, 120), options: [{ ...o, qty: 1 }], ...seat,
+      })),
+    ];
   });
   return { ok: true, lines, totalFils: linesTotal(lines) };
 }
@@ -202,4 +316,49 @@ export function salesReport(lines: SaleLine[], cancelledOrderIds: Set<string>) {
     items.set(l.name_en, it);
   }
   return { totalFils: linesTotal(live), perHour, items: [...items.values()].sort((a, b) => b.fils - a.fils) };
+}
+
+// ---- shared extra groups and the dish's set-up (0063) ---------------------------------------------------------
+
+/** A group of options the owner builds once ("Breakfast add-ons") and puts on many dishes. */
+export type SharedGroup = { id: string; name_en: string; name_ar: string | null; multi: boolean; min_pick: number; max_pick: number | null; options: Choice[]; active?: boolean };
+/** A dish's extra set-up (menu_items.setup, 0063): its shared groups, the "add a drink?" prompt, its allergens. */
+export type DishSetup = { groups?: string[]; prompt?: { en: string; ar?: string | null; ids: string[] }; allergens?: string[] };
+export const ALLERGENS = ["gluten", "dairy", "egg", "nuts", "peanuts", "sesame", "fish", "shellfish", "soy", "mustard", "celery"] as const;
+/** First shared group's question number: the dish's own questions are 0 to 3. */
+export const SHARED_G = 100;
+
+/**
+ * The dish's own options followed by its shared groups' options, each stamped with its group's question and rules,
+ * and anything whose stock ran out marked `out`. Every screen and the pricing use this list, so indexes agree.
+ */
+export function expandChoices(own: Choice[] | null | undefined, setup: DishSetup | null | undefined, shared: ReadonlyMap<string, SharedGroup>, outStock: ReadonlySet<string> = new Set()): Choice[] | null {
+  const groups = (setup?.groups ?? []).map((id) => shared.get(id)).filter((g): g is SharedGroup => Boolean(g && g.active !== false));
+  const list: Choice[] = [
+    ...(own ?? []),
+    ...groups.flatMap((sg, i) => (sg.options ?? []).map((o): Choice => ({
+      ...o, extra: sg.multi, g: SHARED_G + i, sg: sg.id,
+      q: { en: sg.name_en, ar: sg.name_ar, min: sg.min_pick, ...(sg.multi && sg.max_pick ? { max: sg.max_pick } : {}) },
+    }))),
+  ].map((c) => (c.use?.some((u) => outStock.has(u.s)) ? { ...c, out: true } : c));
+  return list.length ? list : null;
+}
+
+/** Reads menu_items.setup as stored; anything malformed is dropped. */
+export function readSetup(raw: unknown): DishSetup {
+  const s = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const ids = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && /^[0-9a-f-]{36}$/i.test(x)).slice(0, 12) : []);
+  const p = s.prompt as Record<string, unknown> | undefined;
+  return {
+    ...(ids(s.groups).length ? { groups: ids(s.groups) } : {}),
+    ...(p && typeof p.en === "string" && p.en.trim() && ids(p.ids).length ? { prompt: { en: p.en.trim().slice(0, 60), ar: typeof p.ar === "string" ? p.ar.trim().slice(0, 60) || null : null, ids: ids(p.ids).slice(0, 8) } } : {}),
+    ...(Array.isArray(s.allergens) ? { allergens: (s.allergens as unknown[]).filter((a): a is string => (ALLERGENS as readonly string[]).includes(a as string)) } : {}),
+  };
+}
+
+/** Stock each option of the lines uses (amount × option count × line quantity), added up per stock item. */
+export function optionUsage(lines: { qty: number; options?: LineOption[] | null }[]): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const l of lines) for (const o of l.options ?? []) for (const u of o.use ?? []) out.set(u.s, (out.get(u.s) ?? 0) + u.q * o.qty * l.qty);
+  return out;
 }

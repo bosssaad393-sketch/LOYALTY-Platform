@@ -11,7 +11,8 @@ import { forMeal, hasBothMeals, type MealPick } from "@/lib/table/meals";
 import "./table.css";
 import { UUID_RE as UUID } from "@/lib/ids";
 import TalkRow, { type TalkOrder, type TalkWords } from "@/components/TalkRow";
-import { choiceGroup, chosenOptions, optionsFils } from "@/lib/table/rules";
+import { chosenOptions, groupKey, groupRules, missingGroups, unitPrice, type Choice, type GroupRule } from "@/lib/table/rules";
+import { bumpOpt, fromFils, optCount, toggleOpt } from "@/lib/table/ticket";
 import { voiceBrief, voiceLines, voiceNumbers, voiceSummary, voiceUpdate } from "@/lib/table/voiceOrder";
 import PoweredBy from "@/components/PoweredBy";
 
@@ -157,16 +158,11 @@ export default function TableApp({ token, label, venueName, venueSlug, menu: ini
   const picked = allItems.filter((i) => i.available && (qty[i.id] ?? 0) > 0);
   const count = picked.reduce((n, i) => n + qty[i.id], 0);
   /** One dish with the options the guest picked on it. The server prices the order again from its own menu. */
-  const unit = (i: (typeof picked)[number]) => i.priceFils + optionsFils(chosenOptions(i.choices, opt[i.id]));
-  function choose(i: (typeof picked)[number], k: number) {
+  const unit = (i: (typeof picked)[number]) => unitPrice(i.priceFils, chosenOptions(i.choices, opt[i.id]));
+  /** The same rules as the till (0063): sizes, one answer per question, extras up to their limits. */
+  function choose(i: (typeof picked)[number], k: number, by?: 1 | -1) {
     setError(null);
-    const extra = Boolean(i.choices?.[k]?.extra);
-    setOpt((x) => {
-      const now = x[i.id] ?? [];
-      if (extra) return { ...x, [i.id]: now.includes(k) ? now.filter((n) => n !== k) : [...now, k] };
-      const group = choiceGroup(i.choices![k]);
-      return { ...x, [i.id]: [...now.filter((n) => { const c = i.choices?.[n]; return c && (c.extra || choiceGroup(c) !== group); }), k] };
-    });
+    setOpt((x) => ({ ...x, [i.id]: by ? bumpOpt(i.choices, x[i.id] ?? [], k, by) : toggleOpt(i.choices, x[i.id] ?? [], k) }));
   }
   const total = linesTotal(picked.map((i) => ({ price_fils: unit(i), qty: qty[i.id] })));
 
@@ -193,11 +189,7 @@ export default function TableApp({ token, label, venueName, venueSlug, menu: ini
   }
 
   /** A dish that asks for a choice ("Crispy" / "Not crispy") and has none picked yet. */
-  const missing = (i: (typeof picked)[number]) => {
-    const asked = new Set((i.choices ?? []).filter((c) => !c.extra).map(choiceGroup));
-    for (const k of opt[i.id] ?? []) { const c = i.choices?.[k]; if (c && !c.extra) asked.delete(choiceGroup(c)); }
-    return asked.size > 0;
-  };
+  const missing = (i: (typeof picked)[number]) => missingGroups(i.choices, opt[i.id]).length > 0;
 
   function openLook(id: string) {
     setError(null);
@@ -215,18 +207,39 @@ export default function TableApp({ token, label, venueName, venueSlug, menu: ini
   }
 
   /** The option rows of one dish: "Choose one" groups first, then the extras. Used in the dish preview and the order sheet. */
+  /** What a group asks for, in plain words (the same rules as the till). */
+  const hint = (r: GroupRule) => !r.multi ? (r.min ? t("required") : t("optional"))
+    : r.min && r.min === r.max ? t("chooseN", { n: r.min }) : r.max < 99 ? t("upTo", { n: r.max }) : t("optional");
+  const optName = (c: Choice) => { const n = (ar && c.ar) || c.en; return c.no ? t("without", { name: n }) : n; };
+  /** The option rows of one dish: each question, then each extras group, in the order the owner set them. */
   const choiceRows = (i: (typeof picked)[number]) => i.choices && i.choices.length > 0 && (
     <>
-      {[...new Set(i.choices.filter((c) => !c.extra).map(choiceGroup))].sort().map(String).concat(i.choices.some((c) => c.extra) ? ["extra"] : []).map((row) => (
-        <div key={row} className="tb-choices" role="group" aria-label={t(row === "extra" ? "extras" : "choose")}>
-          <small className="tb-choicecap">{t(row === "extra" ? "extras" : "choose")}</small>
-          {i.choices!.map((c, k) => (c.extra ? "extra" : String(choiceGroup(c))) === row && (
-            <button key={k} type="button" className={`tb-choice${(opt[i.id] ?? []).includes(k) ? " on" : ""}`} aria-pressed={(opt[i.id] ?? []).includes(k)} onClick={() => { setLookError(false); choose(i, k); }}>
-              {(ar && c.ar) || c.en}{c.fils ? <span dir="ltr"> +{money(c.fils)}</span> : null}
-            </button>
-          ))}
-        </div>
-      ))}
+      {groupRules(i.choices).map((r) => {
+        const mine = opt[i.id] ?? [];
+        const picks = chosenOptions(i.choices, mine).filter((c) => groupKey(c) === r.key).length;
+        return (
+          <div key={r.key} className="tb-choices" role="group" aria-label={(ar && r.ar) || r.en || t(r.multi ? "extras" : "choose")}>
+            <small className="tb-choicecap">{(ar && r.ar) || r.en || t(r.multi ? "extras" : i.choices!.some((c) => c.size && groupKey(c) === r.key) ? "size" : "choose")} · {hint(r)}</small>
+            {i.choices!.map((c, k) => {
+              if (groupKey(c) !== r.key) return null;
+              const n = optCount(mine, k);
+              const price = c.size ? money(c.fils ?? 0) : c.fils ? `+${money(c.fils)}` : "";
+              if (r.multi && (c.max ?? 1) > 1 && n > 0) return (
+                <span key={k} className="tb-choice on tb-choicestep">
+                  <button type="button" aria-label={t("less", { item: optName(c) })} onClick={() => choose(i, k, -1)}>−</button>
+                  <span>{n}× {optName(c)}{price && <span dir="ltr"> {price}</span>}</span>
+                  <button type="button" aria-label={t("more", { item: optName(c) })} disabled={n >= (c.max ?? 1) || picks >= r.max} onClick={() => choose(i, k, 1)}>+</button>
+                </span>
+              );
+              return (
+                <button key={k} type="button" className={`tb-choice${n ? " on" : ""}`} aria-pressed={n > 0} disabled={c.out || (!n && r.multi && picks >= r.max)} onClick={() => { setLookError(false); choose(i, k); }}>
+                  {optName(c)}{c.out ? ` · ${t("soldOutShort")}` : price ? <span dir="ltr"> {price}</span> : null}
+                </button>
+              );
+            })}
+          </div>
+        );
+      })}
     </>
   );
 
@@ -523,7 +536,7 @@ export default function TableApp({ token, label, venueName, venueSlug, menu: ini
                   <button type="button" className="tb-item-main" aria-haspopup="dialog" onClick={() => openLook(i.id)}>
                     <b>{name(i)}</b>
                     {note && <small>{note}</small>}
-                    <span className="tb-price">{i.available ? money(i.priceFils) : t("soldOut")}</span>
+                    <span className="tb-price">{i.available ? (i.choices?.some((c) => c.size) ? t("from", { price: money(fromFils(i)) }) : money(i.priceFils)) : t("soldOut")}</span>
                   </button>
                   {(i.imageUrl || i.available) && (
                     <div className={`tb-media${i.imageUrl ? "" : " bare"}`}>
@@ -579,7 +592,8 @@ export default function TableApp({ token, label, venueName, venueSlug, menu: ini
               <h2 className="tb-h" id="tb-h-look">{name(looked)}</h2>
               {other && other !== name(looked) && <p className="tb-lookother" dir="auto">{other}</p>}
               {about && <p className="tb-lookabout" dir="auto">{about}</p>}
-              <p className="tb-lookprice">{looked.available ? money(looked.priceFils) : t("soldOut")}</p>
+              <p className="tb-lookprice">{looked.available ? money(unit(looked)) : t("soldOut")}</p>
+              {looked.setup?.allergens?.length ? <p className="tb-allergens">{t("contains", { list: looked.setup.allergens.map((a) => t(`allergen.${a}`)).join(", ") })}</p> : null}
               {looked.available && (
                 <>
                   <div className="tb-lineextra">

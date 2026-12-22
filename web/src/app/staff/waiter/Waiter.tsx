@@ -6,8 +6,9 @@ import { suggestFor } from "@/lib/till/upsell";
 import { useUpsell } from "../till/useUpsell";
 import { filsMoney } from "@/lib/format";
 import { LangToggle, UiLangProvider, useT, type UiLang } from "@/lib/uiLang";
-import { chosenOptions, choiceGroup } from "@/lib/table/rules";
-import { addLine, bumpLine, groupsOf, lineKey, ticketItems, ticketTotal, toggleOpt, unanswered, type TicketLine } from "@/lib/table/ticket";
+import { chosenOptions, optionWords } from "@/lib/table/rules";
+import { addLine, bumpLine, fromFils, lineKey, ticketItems, ticketTotal, type TicketLine } from "@/lib/table/ticket";
+import ExtrasSheet from "../ExtrasSheet";
 import { canQueue, enqueue, flush, newRef, readOutbox, type Queued } from "../till/outbox";
 import type { BoardData, BoardMenuItem } from "../till/tillState";
 import TablesLock, { lockTables } from "../TablesLock";
@@ -48,6 +49,9 @@ function WaiterScreen({ venue, locked: startLocked = false }: { venue: string; l
   const [showTicket, setShowTicket] = useState(false);
   const [showBill, setShowBill] = useState(false);
   const [choosing, setChoosing] = useState<{ item: BoardMenuItem; opts: number[]; qty?: number; note?: string } | null>(null);
+  /** POS idea 2.2: search the menu on the handheld; idea 7: the dish's "add a drink?" prompt. */
+  const [find, setFind] = useState("");
+  const [prompt, setPrompt] = useState<BoardMenuItem | null>(null);
   const [busy, setBusy] = useState(false);
   const [outbox, setOutbox] = useState<Queued[]>([]);
   const flushing = useRef(false);
@@ -123,6 +127,8 @@ function WaiterScreen({ venue, locked: startLocked = false }: { venue: string; l
   const total = ticketTotal(ticket, dishes);
   const onTicket = (id: string) => ticket.filter((l) => l.id === id).reduce((n, l) => n + l.qty, 0);
   const shownCat = cat && menu.some((c) => c.id === cat) ? cat : menu[0]?.id ?? "";
+  const q = find.trim().toLowerCase();
+  const found = q ? menu.flatMap((c) => c.items).filter((i) => i.name.toLowerCase().includes(q) || (i.nameAr ?? "").includes(find.trim())) : null;
 
   async function post(path: string, body: Record<string, unknown>, label: string): Promise<"sent" | "kept" | false> {
     setError(null);
@@ -158,12 +164,18 @@ function WaiterScreen({ venue, locked: startLocked = false }: { venue: string; l
     setTableId(null);
   }
 
-  // The dish price with the options picked (extras and paid choices add their price), as on the guest menu.
-  const choiceUnit = (i: BoardMenuItem, opts: readonly number[]) => i.priceFils + opts.reduce((n, k) => n + (i.choices?.[k]?.fils ?? 0), 0);
+  const added = (i: BoardMenuItem, opts: number[], n: number, note = "") => {
+    setTicket((x) => {
+      const next = addLine(x, i.id, opts, n, MAX);
+      const key = lineKey(i.id, opts);
+      return note ? next.map((l) => (l.key === key ? { ...l, note } : l)) : next;
+    });
+    setPrompt(i.prompt?.ids.some((id) => dishes.get(id)?.available) ? i : null);
+  };
   const tapDish = (i: BoardMenuItem) => {
     if (!i.available) return;
     if (i.choices?.length) setChoosing({ item: i, opts: [] });
-    else setTicket((x) => addLine(x, i.id, [], 1, MAX));
+    else added(i, [], 1);
   };
   const leaveTable = () => {
     if (count && !window.confirm(t("Leave this table? The {n} items not sent yet will be dropped.", { n: count }))) return;
@@ -282,17 +294,22 @@ function WaiterScreen({ venue, locked: startLocked = false }: { venue: string; l
         </section>
       ) : (
         <>
-          <nav className="wt-cats" aria-label={t("Menu sections")}>
+          <label className="wt-find">
+            <span className="wt-sr">{t("Search the menu")}</span>
+            <input type="search" value={find} onChange={(e) => setFind(e.target.value)} placeholder={t("Search the menu")} autoComplete="off" dir="auto" />
+          </label>
+          {!found && <nav className="wt-cats" aria-label={t("Menu sections")}>
             {menu.map((c) => (
               <button key={c.id} type="button" className={`wt-cat${c.id === shownCat ? " on" : ""}`} aria-pressed={c.id === shownCat} onClick={() => setCat(c.id)}>{nm(c)}</button>
             ))}
-          </nav>
+          </nav>}
+          {found && found.length === 0 && <p className="wt-empty">{t("Nothing on the menu matches.")}</p>}
           <ul className="wt-dishes">
-            {(section?.items ?? []).map((i) => (
+            {(found ?? section?.items ?? []).map((i) => (
               <li key={i.id}>
                 <button type="button" className="wt-dish" disabled={!i.available} onClick={() => tapDish(i)}>
                   <span className="wt-dname">{nm(i)}</span>
-                  <span className="wt-dprice">{i.available ? filsMoney(i.priceFils) : t("Sold out")}{i.available && i.choices?.length ? <em className="wt-hasopts">{t("Options")}</em> : null}</span>
+                  <span className="wt-dprice">{i.available ? filsMoney(fromFils(i)) : t("Sold out")}{i.available && i.choices?.length ? <em className="wt-hasopts">{t("Options")}</em> : null}</span>
                   {onTicket(i.id) > 0 && <b className="wt-count">{onTicket(i.id)}</b>}
                 </button>
               </li>
@@ -306,7 +323,7 @@ function WaiterScreen({ venue, locked: startLocked = false }: { venue: string; l
           <ul>
             {ticket.map((l) => {
               const d = dishes.get(l.id);
-              const opts = chosenOptions(d?.choices, l.opts).map((c) => (t.lang === "ar" && c.ar) || c.en).join(" · ");
+              const opts = optionWords(chosenOptions(d?.choices, l.opts), t.lang === "ar").join(" · ");
               return (
                 <li key={l.key}>
                   <span className="wt-lname">{d ? nm(d) : "?"}{opts && <small>{opts}</small>}{l.note && <small>“{l.note}”</small>}</span>
@@ -322,7 +339,14 @@ function WaiterScreen({ venue, locked: startLocked = false }: { venue: string; l
         </section>
       )}
 
-      {suggest.length > 0 && !showTicket && (
+      {prompt?.prompt && !showTicket && (
+        <div className="wt-upsell wt-combo" aria-label={(t.lang === "ar" && prompt.prompt.ar) || prompt.prompt.en}>
+          <small>{(t.lang === "ar" && prompt.prompt.ar) || prompt.prompt.en}</small>
+          {prompt.prompt.ids.map((id) => dishes.get(id)).filter((d): d is BoardMenuItem => Boolean(d?.available)).map((d) => <button key={d.id} type="button" onClick={() => { setPrompt(null); tapDish(d); }}>+ {nm(d)}</button>)}
+          <button type="button" onClick={() => setPrompt(null)}>{t("No, thanks")}</button>
+        </div>
+      )}
+      {suggest.length > 0 && !showTicket && !prompt && (
         <div className="wt-upsell" aria-label={t("Often ordered with this")}>
           {suggest.map((i) => <button key={i.id} type="button" onClick={() => tapDish(i)}>+ {nm(i)}</button>)}
         </div>
@@ -335,53 +359,8 @@ function WaiterScreen({ venue, locked: startLocked = false }: { venue: string; l
       </footer>
 
       {choosing && (
-        <div className="wt-scrim" onClick={(e) => { if (e.target === e.currentTarget) setChoosing(null); }}>
-          <form className="wt-sheet" role="dialog" aria-modal="true" aria-label={nm(choosing.item)}
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (unanswered(choosing.item.choices, choosing.opts).length) return;
-              const n = choosing.qty ?? 1, note = (choosing.note ?? "").trim();
-              setTicket((x) => {
-                const next = addLine(x, choosing.item.id, choosing.opts, n, MAX);
-                const key = lineKey(choosing.item.id, choosing.opts);
-                return note ? next.map((l) => (l.key === key ? { ...l, note } : l)) : next;
-              });
-              setChoosing(null);
-            }}>
-            <h2>{nm(choosing.item)}</h2>
-            <p className="wt-sheetprice">{filsMoney(choiceUnit(choosing.item, choosing.opts))}</p>
-            {groupsOf(choosing.item.choices).map((g) => (
-              <fieldset key={g}>
-                <legend>{t("Pick one")}</legend>
-                {(choosing.item.choices ?? []).map((c, k) => !c.extra && choiceGroup(c) === g && (
-                  <button key={k} type="button" className={`wt-opt${choosing.opts.includes(k) ? " on" : ""}`} aria-pressed={choosing.opts.includes(k)} onClick={() => setChoosing({ ...choosing, opts: toggleOpt(choosing.item.choices, choosing.opts, k) })}>
-                    {(t.lang === "ar" && c.ar) || c.en}{c.fils ? ` +${filsMoney(c.fils)}` : ""}
-                  </button>
-                ))}
-              </fieldset>
-            ))}
-            {(choosing.item.choices ?? []).some((c) => c.extra) && (
-              <fieldset>
-                <legend>{t("Extras (any)")}</legend>
-                {(choosing.item.choices ?? []).map((c, k) => c.extra && (
-                  <button key={k} type="button" className={`wt-opt${choosing.opts.includes(k) ? " on" : ""}`} aria-pressed={choosing.opts.includes(k)} onClick={() => setChoosing({ ...choosing, opts: toggleOpt(choosing.item.choices, choosing.opts, k) })}>
-                    {(t.lang === "ar" && c.ar) || c.en}{c.fils ? ` +${filsMoney(c.fils)}` : ""}
-                  </button>
-                ))}
-              </fieldset>
-            )}
-            <input className="wt-note" type="text" dir="auto" maxLength={120} placeholder={t("Note for the kitchen")} aria-label={t("Note for the kitchen")} value={choosing.note ?? ""} onChange={(e) => setChoosing({ ...choosing, note: e.target.value })} />
-            <div className="wt-sheetgo">
-              <button type="button" onClick={() => setChoosing(null)}>{t("Close")}</button>
-              <span className="wt-step wt-sheetqty">
-                <button type="button" aria-label={t("One less")} disabled={(choosing.qty ?? 1) <= 1} onClick={() => setChoosing({ ...choosing, qty: Math.max(1, (choosing.qty ?? 1) - 1) })}>−</button>
-                <b>{choosing.qty ?? 1}</b>
-                <button type="button" aria-label={t("One more")} disabled={(choosing.qty ?? 1) >= MAX} onClick={() => setChoosing({ ...choosing, qty: Math.min(MAX, (choosing.qty ?? 1) + 1) })}>+</button>
-              </span>
-              <button type="submit" className="wt-go" disabled={unanswered(choosing.item.choices, choosing.opts).length > 0}>{t("Add")} · {filsMoney(choiceUnit(choosing.item, choosing.opts) * (choosing.qty ?? 1))}</button>
-            </div>
-          </form>
-        </div>
+        <ExtrasSheet dish={choosing.item} max={MAX} withNote onClose={() => setChoosing(null)}
+          onAdd={(opts, n, note) => { added(choosing.item, opts, n, note); setChoosing(null); }} />
       )}
     </main>
   );

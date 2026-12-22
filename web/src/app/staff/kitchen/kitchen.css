@@ -92,3 +92,12 @@
 .kd-alert b { font-size: 22px; }
 .kd-alert span { flex: 1; min-width: 200px; }
 .kd-alert .kd-btn { border-color: #fff; color: #fff; }
+/* 0063: options as their own lines under the dish, removals in red, the seat, held rounds */
+.kd-opts { list-style: none; margin: 4px 0 0; padding-inline-start: 14px; border-inline-start: 2px solid var(--line); font-size: var(--fs-lg); font-weight: 600; }
+.kd-opts li { margin-block: 1px; }
+.kd-opts li.no { color: var(--bad); font-weight: 800; }
+.kd-dish.done .kd-opts li { color: var(--dim); }
+.kd-seat { margin-inline-end: 8px; padding: 1px 6px; border: 1px solid var(--line); border-radius: 6px; font-style: normal; font-size: 0.8em; font-weight: 700; }
+.kd-held { opacity: 0.85; }
+.kd-held li > span { color: var(--muted); }
+.kd-held .kd-undo { min-height: 44px; min-width: 64px; }

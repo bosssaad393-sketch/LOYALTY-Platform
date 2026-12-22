@@ -10,6 +10,7 @@ import { Confirm, LoadError, Loading, Msg, Sheet, useGet } from "../ui";
 import type { Call, Note } from "../types";
 import { shrinkPhoto } from "../shrinkPhoto";
 import DishSheet, { type DishTarget } from "./DishSheet";
+import GroupsPanel, { type GroupsData } from "./GroupsPanel";
 
 type Named = { nameEn: string; nameAr: string | null };
 
@@ -21,6 +22,8 @@ type Named = { nameEn: string; nameAr: string | null };
 export default function MenuEditor({ call }: { call: Call }) {
   const t = useT();
   const menu = useGet<{ menu: MenuView }>(call, "/api/owner/menu");
+  // Shared extra groups and stock items (0063), for the groups panel and each dish's sheet.
+  const groups = useGet<GroupsData>(call, "/api/owner/menu/groups");
   const [open, setOpen] = useState<string | null>(null);
   const [folded, setFolded] = useState<string[]>([]);
   const [query, setQuery] = useState("");
@@ -179,6 +182,7 @@ export default function MenuEditor({ call }: { call: Call }) {
           })}
         </ul>
       )}
+      {!narrowed && <GroupsPanel call={call} menu={all} data={groups.data} onData={(d) => { groups.setData(d); menu.reload(); }} />}
       {!narrowed && (
         <div className="ow-actions me-foot">
           <button type="button" className="ow-btn" onClick={() => { setNote(null); setAddingCategory(true); }}>{t("Add a category")}</button>
@@ -186,7 +190,7 @@ export default function MenuEditor({ call }: { call: Call }) {
       )}
 
       {sheet && (
-        <DishSheet call={call} menu={all} target={sheet} onMenu={setMenu} onClose={() => setSheet(null)}
+        <DishSheet call={call} menu={all} target={sheet} groups={groups.data} onMenu={setMenu} onClose={() => setSheet(null)}
           onSaved={(n) => { setSheet(null); setNote(n); }}
           onRemove={(d) => { setSheet(null); setDropping(d); }} />
       )}

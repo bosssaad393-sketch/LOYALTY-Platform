@@ -2,7 +2,10 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import type { MenuView } from "@/lib/table/db";
-import { filsText } from "@/lib/table/rules";
+import { ALLERGENS, expandChoices, filsText, parsePriceFils, type SharedGroup } from "@/lib/table/rules";
+import ExtrasSheet, { ALLERGEN_WORDS } from "../../staff/ExtrasSheet";
+import OptionRows, { draftOf, previewChoice, sendOption, type OptionDraft } from "./OptionRows";
+import type { GroupsData } from "./GroupsPanel";
 import { addedDish, findDish, type MenuDish } from "@/lib/menuEditor";
 import { useT } from "@/lib/uiLang";
 import { tx } from "@/lib/uiArabic";
@@ -19,8 +22,10 @@ const PHOTO_TYPES = "image/jpeg,image/png,image/webp";
  * Every field of one dish in one place: category (new dish), names, descriptions, price, photo, and whether it is
  * sold out. Photo changes on a dish already on the menu save straight away; a new dish's photo is saved with it.
  */
-export default function DishSheet({ call, menu, target, onMenu, onClose, onSaved, onRemove }: {
+export default function DishSheet({ call, menu, target, onMenu, onClose, onSaved, onRemove, groups }: {
   call: Call;
+  /** The venue's shared extra groups and stock items (0063); null while loading or before the update. */
+  groups: GroupsData | null;
   menu: MenuView;
   target: DishTarget;
   onMenu: (menu: MenuView) => void;
@@ -36,9 +41,17 @@ export default function DishSheet({ call, menu, target, onMenu, onClose, onSaved
   const [busy, setBusy] = useState<"save" | "photo" | null>(null);
   const [note, setNote] = useState<Note | null>(null);
   /** The dish's options as the owner types them: "choose one" (crispy or not) or an extra (cheese), with an optional extra price. */
-  const [options, setOptions] = useState<{ en: string; ar: string; price: string; extra: boolean; group: number }[]>(() =>
-    (dish?.choices ?? []).map((c) => ({ en: c.en, ar: c.ar ?? "", price: c.fils ? filsText(c.fils) : "", extra: Boolean(c.extra), group: c.extra ? 0 : (c.g ?? 0) })));
-  const setOption = (k: number, change: Partial<{ en: string; ar: string; price: string; extra: boolean; group: number }>) => setOptions((list) => list.map((o, j) => (j === k ? { ...o, ...change } : o)));
+  // The dish's OWN options (not the shared groups it shows, 0063): sizes, questions, add-ons, removals.
+  const own = dish ? (dish.ownChoices !== undefined ? dish.ownChoices : dish.choices) ?? [] : [];
+  const [options, setOptions] = useState<OptionDraft[]>(() => own.map((c) => draftOf(c, own.some((x) => x.size))));
+  const [linked, setLinked] = useState<string[]>(dish?.setup?.groups ?? []);
+  const [allergens, setAllergens] = useState<string[]>(dish?.setup?.allergens ?? []);
+  const [prompt, setPrompt] = useState<{ en: string; ar: string; ids: string[] }>({ en: dish?.setup?.prompt?.en ?? "", ar: dish?.setup?.prompt?.ar ?? "", ids: dish?.setup?.prompt?.ids ?? [] });
+  const [priceText, setPriceText] = useState(dish ? filsText(dish.priceFils) : "");
+  const sized = options.some((o) => o.kind === "size" && o.en.trim());
+  const sharedMap = new Map((groups?.groups ?? []).map((g): [string, SharedGroup] => [g.id, g]));
+  const previewChoices = expandChoices(options.filter((o) => o.en.trim()).map((o) => previewChoice(o, sized)), { groups: linked }, sharedMap);
+  const dishes = menu.flatMap((c) => c.items).filter((i) => i.id !== dish?.id);
   const name = (x: { nameEn: string; nameAr: string | null }) => (t.lang === "ar" && x.nameAr) || x.nameEn;
 
   // The dish was removed while the sheet was open (another device): nothing left to edit.
@@ -79,7 +92,8 @@ export default function DishSheet({ call, menu, target, onMenu, onClose, onSaved
     e.preventDefault();
     const f = new FormData(e.currentTarget);
     const text = (k: string) => String(f.get(k) ?? "").trim();
-    const fields = { nameEn: text("nameEn"), nameAr: text("nameAr"), noteEn: text("noteEn"), noteAr: text("noteAr"), price: text("price"), posName: text("posName"), posGroup: text("posGroup"), choices: options.filter((o) => o.en.trim()).map((o) => ({ en: o.en.trim(), ar: o.ar.trim(), price: o.price.trim(), extra: o.extra, group: o.group })) };
+    const fields = { nameEn: text("nameEn"), nameAr: text("nameAr"), noteEn: text("noteEn"), noteAr: text("noteAr"), price: text("price"), posName: text("posName"), posGroup: text("posGroup"), choices: options.filter((o) => o.en.trim()).map(sendOption),
+      setup: { groups: linked.filter((g) => sharedMap.has(g)), allergens, prompt: prompt.en.trim() && prompt.ids.length ? { en: prompt.en.trim(), ar: prompt.ar.trim(), ids: prompt.ids } : null } };
     setNote(null);
     if (dish) {
       setBusy("save");
@@ -140,7 +154,8 @@ export default function DishSheet({ call, menu, target, onMenu, onClose, onSaved
           </label>
           <label className="ow-field me-price-in">
             <span className="ow-lbl">{t("Price in BHD")}</span>
-            <input className="ow-in" name="price" required inputMode="decimal" dir="ltr" placeholder="1.500" defaultValue={dish ? filsText(dish.priceFils) : ""} autoComplete="off" />
+            <input className="ow-in" name="price" required inputMode="decimal" dir="ltr" placeholder="1.500" value={priceText} onChange={(e) => setPriceText(e.target.value)} autoComplete="off" />
+            {sized && <small className="ow-note">{t("This dish has sizes: each size's own price is what the guest pays.")}</small>}
           </label>
         </div>
 
@@ -158,24 +173,63 @@ export default function DishSheet({ call, menu, target, onMenu, onClose, onSaved
 
         <div className="ow-sheet-sec">
           <span className="ow-lbl" id="me-opt-l">{t("Options")}</span>
-          <p className="ow-note">{t("What the guest can pick when ordering this dish. \"Choose one\" options are asked every time (crispy or not crispy). \"Extra\" options are optional add-ons (cheese, spicy). An extra price is added to the dish.")}</p>
-          <div className="me-opts" role="group" aria-labelledby="me-opt-l">
-            {options.map((o, k) => (
-              <div className="me-opt" key={k}>
-                <input className="ow-in" aria-label={t("Option name (English)")} placeholder={t("Option name (English)")} maxLength={40} dir="ltr" lang="en" value={o.en} onChange={(e) => setOption(k, { en: e.target.value })} autoComplete="off" />
-                <input className="ow-in" aria-label={t("Option name (Arabic)")} placeholder={t("Option name (Arabic)")} maxLength={40} dir="rtl" lang="ar" value={o.ar} onChange={(e) => setOption(k, { ar: e.target.value })} autoComplete="off" />
-                <select className="ow-in ow-select" aria-label={t("Kind of option")} value={o.extra ? "extra" : o.group ? "two" : "one"} onChange={(e) => setOption(k, { extra: e.target.value === "extra", group: e.target.value === "two" ? 1 : 0 })}>
-                  <option value="one">{t("Choose one")}</option>
-                  <option value="two">{t("Choose one (second question)")}</option>
-                  <option value="extra">{t("Extra")}</option>
-                </select>
-                <input className="ow-in" aria-label={t("Extra price in BHD (optional)")} placeholder={t("Extra price")} inputMode="decimal" dir="ltr" maxLength={12} value={o.price} onChange={(e) => setOption(k, { price: e.target.value })} autoComplete="off" />
-                <button className="ow-btn small" type="button" aria-label={t("Remove this option")} onClick={() => setOptions((list) => list.filter((_, j) => j !== k))}>{t("Remove")}</button>
-              </div>
+          <p className="ow-note">{t("What staff and guests pick when ordering this dish. Sizes each have their own price. \"Choose one\" is asked every time. Add-ons are optional and add their price. Removals (no onion) are free and print clearly for the kitchen.")}</p>
+          <OptionRows options={options} setOptions={setOptions} kinds={["size", "one", "two", "extra", "no"]} max={24} label={t("Options")}
+            sections={menu.map((c) => ({ id: c.id, name: name(c) }))} stock={groups?.stock ?? []} />
+        </div>
+
+        <div className="ow-sheet-sec">
+          <span className="ow-lbl" id="me-grp-l">{t("Shared extra groups")}</span>
+          {groups && groups.groups.length > 0 ? (
+            <div className="xe-checks" role="group" aria-labelledby="me-grp-l">
+              {groups.groups.map((g) => (
+                <label key={g.id} className="xe-check">
+                  <input type="checkbox" checked={linked.includes(g.id)} onChange={(e) => setLinked((l) => (e.target.checked ? [...l, g.id] : l.filter((x) => x !== g.id)))} />
+                  <span>{(t.lang === "ar" && g.name_ar) || g.name_en}</span>
+                </label>
+              ))}
+            </div>
+          ) : <p className="ow-note">{t("No shared groups yet. Build one under Shared extra groups on the menu page.")}</p>}
+        </div>
+
+        <div className="ow-sheet-sec">
+          <span className="ow-lbl" id="me-prompt-l">{t("After this dish, suggest")}</span>
+          <p className="ow-note">{t("The till and the waiter's phone ask this right after the dish is added, for example \"Add a drink?\". Leave it empty for no question.")}</p>
+          <div className="me-sheet-grid">
+            <input className="ow-in" aria-label={t("Question (English)")} placeholder={t("e.g. Add a drink?")} maxLength={60} dir="ltr" lang="en" value={prompt.en} onChange={(e) => setPrompt({ ...prompt, en: e.target.value })} />
+            <input className="ow-in" aria-label={t("Question (Arabic)")} placeholder={t("Question (Arabic)")} maxLength={60} dir="rtl" lang="ar" value={prompt.ar} onChange={(e) => setPrompt({ ...prompt, ar: e.target.value })} />
+          </div>
+          {prompt.en.trim() && (
+            <div className="xe-checks xe-dishpick" role="group" aria-labelledby="me-prompt-l">
+              {dishes.map((d) => (
+                <label key={d.id} className="xe-check">
+                  <input type="checkbox" checked={prompt.ids.includes(d.id)} disabled={!prompt.ids.includes(d.id) && prompt.ids.length >= 8}
+                    onChange={(e) => setPrompt({ ...prompt, ids: e.target.checked ? [...prompt.ids, d.id] : prompt.ids.filter((x) => x !== d.id) })} />
+                  <span>{name(d)}</span>
+                </label>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="ow-sheet-sec">
+          <span className="ow-lbl" id="me-all-l">{t("Allergens")}</span>
+          <div className="xe-checks" role="group" aria-labelledby="me-all-l">
+            {ALLERGENS.map((a) => (
+              <label key={a} className="xe-check">
+                <input type="checkbox" checked={allergens.includes(a)} onChange={(e) => setAllergens((l) => (e.target.checked ? [...l, a] : l.filter((x) => x !== a)))} />
+                <span>{t(ALLERGEN_WORDS[a])}</span>
+              </label>
             ))}
-            {options.length < 12 && <button className="ow-btn small" type="button" onClick={() => setOptions((list) => [...list, { en: "", ar: "", price: "", extra: false, group: 0 }])}>{t("Add an option")}</button>}
           </div>
         </div>
+
+        {previewChoices && (
+          <div className="ow-sheet-sec">
+            <span className="ow-lbl">{t("How the till shows it")}</span>
+            <ExtrasSheet key={JSON.stringify(previewChoices)} preview dish={{ id: dish?.id ?? "new", name: dish?.nameEn ?? t("the new dish"), nameAr: dish?.nameAr, priceFils: parsePriceFils(priceText) ?? 0, choices: previewChoices, allergens }} onAdd={() => {}} onClose={() => {}} />
+          </div>
+        )}
 
         <div className="ow-sheet-sec">
           <span className="ow-lbl" id="me-photo-l">{t("Photo")}</span>

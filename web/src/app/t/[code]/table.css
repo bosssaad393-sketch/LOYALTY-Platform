@@ -160,3 +160,8 @@ button.tb-card.tb-quick { inline-size: 100%; text-align: start; background: none
 .tb-dial > span { color: var(--text); }
 .tb-quickform .tb-check { display: flex; align-items: center; gap: 8px; color: var(--text); }
 .tb-quickerr { margin: 0; color: var(--bad, #e06464); font-size: var(--fs-sm); }
+/* 0063: an extra taken more than once, allergens */
+.tb-choicestep { display: inline-flex; align-items: center; gap: 6px; padding: 0 4px; cursor: default; }
+.tb-choicestep button { width: 40px; height: 40px; border: 0; border-radius: var(--r-pill); background: transparent; color: inherit; font-size: 20px; cursor: pointer; }
+.tb-choicestep button:disabled { opacity: 0.4; }
+.tb-allergens { margin: 6px 0 0; color: var(--bad, #b3261e); font-weight: 600; font-size: var(--fs-sm, 14px); }
