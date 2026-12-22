@@ -1242,6 +1242,8 @@ export const AR: Record<string, string> = {
   "On the clock: Menu, Comm., Cloud Server Setting. Turn Enable Domain Name on, type {host} as the server address, set the port to 443 and turn HTTPS on. Each person's user ID on the clock must be their employee ID number here.": "في الجهاز: القائمة، الاتصال، إعداد الخادم السحابي. فعّل اسم النطاق، اكتب {host} كعنوان الخادم، اجعل المنفذ 443 وفعّل HTTPS. رقم المستخدم لكل شخص في الجهاز يجب أن يساوي رقم الموظف هنا.",
   "HR (6-digit PIN, HR dashboard only)": "الموارد البشرية (رمز من 6 أرقام، لوحة الموارد البشرية فقط)",
   "HR dashboard": "لوحة الموارد البشرية",
+  "Back to the menu": "رجوع إلى القائمة",
+  "View the order": "عرض الطلب",
   "Supplies": "المستلزمات",
   "TABLE MOVED: {a} to {b}": "تغيير الطاولة: {a} إلى {b}",
   "ORDER CHANGED: table {a}": "تم تعديل الطلب: طاولة {a}",

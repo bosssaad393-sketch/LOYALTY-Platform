@@ -402,3 +402,16 @@
 .ot-held { display: grid; gap: 6px; padding: 10px; border: 1px dashed var(--gold2); border-radius: var(--r-sm); }
 .ot-held .tl-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0; }
 .tl-fire { min-height: 48px; border-color: var(--gold2); color: var(--gold2); }
+
+/* Order sheet: the menu sections stay in reach while scrolling; on phones and the Sunmi the round is a cart behind a bottom bar. */
+.tl-cats { position: sticky; inset-block-start: 0; z-index: 2; margin-inline: -16px; padding-inline: 16px; padding-block: 8px; background: rgb(var(--shade-rgb, 10 20 15) / 0.96); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+.tl-cartbar, .tl-cartback { display: none; }
+@media (max-width: 759.98px) {
+  .tl-orderbody:not(.cart) .tl-ticket, .tl-orderbody.cart .tl-ordermenu { display: none; }
+  .tl-orderbody.cart .tl-ticket { border-block-start: 0; min-height: 100%; }
+  .tl-cartback { display: block; align-self: flex-start; }
+  .tl-cartbar { display: flex; align-items: center; gap: 12px; margin: 8px 12px max(10px, env(safe-area-inset-bottom)); padding: 14px 16px; border: 0; border-radius: 14px; background: var(--text); color: var(--bg); font: 700 16px/1.2 var(--sans); cursor: pointer; }
+  .tl-cartbar span:first-of-type { flex: 1; text-align: start; }
+  .tl-cartbar:disabled { opacity: 0.45; }
+  .tl-cartn { min-width: 26px; padding: 3px 7px; border-radius: 8px; background: rgb(0 0 0 / 0.16); text-align: center; font-variant-numeric: tabular-nums; }
+}

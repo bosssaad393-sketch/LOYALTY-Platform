@@ -50,6 +50,8 @@ export default function OrderSheet({ data, tableId: startTable, error, send, sen
   const [cat, setCat] = useState("");
   const [find, setFind] = useState("");
   const [busy, setBusy] = useState(false);
+  /** Phones and the Sunmi: the round is a cart behind a bar at the bottom, not a list under the whole menu (Saad, 22 Dec 2026). */
+  const [cart, setCart] = useState(false);
   /** A new pick-up or delivery order: its details, then `ready` once staff go on to the dishes. */
   const [draft, setDraft] = useState<AwayDraft | null>(null);
   const [ready, setReady] = useState(false);
@@ -99,7 +101,7 @@ export default function OrderSheet({ data, tableId: startTable, error, send, sen
     const items = ticketItems(ticket);
     const ok = tableId ? await send(tableId, items) : sendAway && draft ? await sendAway(draft, items) : false;
     setBusy(false);
-    if (ok && stay && tableId) { setTicket([]); setPrompt(null); return; }
+    if (ok && stay && tableId) { setTicket([]); setPrompt(null); setCart(false); return; }
     if (ok) onClose();
   }
 
@@ -169,7 +171,8 @@ export default function OrderSheet({ data, tableId: startTable, error, send, sen
             </div>
           </div>
         ) : (
-          <div className="tl-orderbody">
+          <>
+          <div className={`tl-orderbody${cart ? " cart" : ""}`}>
             <div className="tl-ordermenu">
               <label className="tl-whyfield tl-find">
                 <span className="tl-sr">{t("Search the menu")}</span>
@@ -207,6 +210,7 @@ export default function OrderSheet({ data, tableId: startTable, error, send, sen
             </div>
 
             <aside className="tl-ticket" aria-label={t("New round")}>
+              <button type="button" className="tl-btn tl-cartback" onClick={() => setCart(false)}>{t("Back to the menu")}</button>
               {tab && (tab.lines ?? []).length > 0 && (
                 <details className="tl-ontab">
                   <summary><span>{t("Already on the bill")}</span><b>{filsMoney(tab.totalFils)}</b></summary>
@@ -274,6 +278,12 @@ export default function OrderSheet({ data, tableId: startTable, error, send, sen
               </div>
             </aside>
           </div>
+          {!cart && (
+            <button type="button" className="tl-cartbar" disabled={!count} onClick={() => setCart(true)}>
+              <b className="tl-cartn">{count}</b><span>{t("View the order")}</span><span dir="ltr">{filsMoney(total)}</span>
+            </button>
+          )}
+          </>
         )}
         {choosing && (
           <ExtrasSheet dish={choosing.item} max={MAX} start={{ opts: choosing.opts, qty: choosing.qty }} addLabel={t("Add to the round")}
