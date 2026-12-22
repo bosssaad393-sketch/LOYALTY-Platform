@@ -377,7 +377,7 @@ function TillScreen({ venue, role, locked: startLocked = false }: { venue: strin
                   return (
                     <li key={o.id}>
                       <button type="button" className={`tl-qrow s-${o.status}${tb && selected === tb.id ? " picked" : ""}`} disabled={!tb} onClick={() => tb && setSelected(tb.id)}>
-                        <span className="tl-qhead"><b>{data.away && awayOf(data.away, o.table) ? placeName(t, o.table, data.away) : o.table}</b><small>{o.source === "guest" ? t("QR") : t("Staff")} · {t("{n} min", { n: waited(o.at, now) })}</small></span>
+                        <span className="tl-qhead"><b>{data.away && awayOf(data.away, o.table) ? placeName(t, o.table, data.away) : o.table}</b><small>{o.source === "guest" ? t("From the table QR") : t("From the till")} · {t("{n} min", { n: waited(o.at, now) })}</small></span>
                         <span className="tl-qlines">{o.lines.map((l) => `${l.qty}× ${dish(t, l)}`).join(" · ")}</span>
                       </button>
                     </li>

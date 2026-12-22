@@ -889,7 +889,7 @@ export const AR: Record<string, string> = {
   "Change this order": "تعديل هذا الطلب",
   "Add or change": "إضافة أو تعديل",
   "Incoming orders": "الطلبات الواردة",
-  "QR": "رمز QR",
+  "From the table QR": "من رمز الطاولة",
   "No orders waiting.": "لا توجد طلبات بانتظار.",
   "Add or take off. The kitchen gets a CHANGED slip.": "أضف أو احذف. يصل المطبخ إيصال تعديل.",
   "Add other dishes": "إضافة أصناف أخرى",
