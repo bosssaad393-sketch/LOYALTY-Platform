@@ -45,7 +45,7 @@ export type BoardData = {
 /** `choices`: the dish's options and combo picks (0043), the same the guest sees on the table page. */
 export type BoardMenuItem = { id: string; name: string; nameAr?: string | null; priceFils: number; available: boolean; choices?: Choice[] | null;
   /** 0063: the dish photo, the "add a drink?" prompt after it, its allergens. */
-  imageUrl?: string; prompt?: { en: string; ar?: string | null; ids: string[] }; allergens?: string[] };
+  imageUrl?: string; /** What is in the dish, as the guest menu describes it. */ note?: string; noteAr?: string; prompt?: { en: string; ar?: string | null; ids: string[] }; allergens?: string[] };
 export type BoardMenuSection = { id: string; name: string; nameAr?: string | null; items: BoardMenuItem[] };
 
 /** A label starting with "O-" is an outside table (Al Roshinah: "O-1".."O-30"). */

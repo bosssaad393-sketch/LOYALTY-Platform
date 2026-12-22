@@ -91,7 +91,7 @@ export default function OrderSheet({ data, tableId: startTable, error, send, sen
     setPrompt(i.prompt?.ids.some((id) => dishes.get(id)?.available) ? i : null);
   };
   /** A plain dish goes straight on; one with options opens the extras sheet first. */
-  const tapDish = (i: BoardMenuItem) => { const n = takeQty(); if (i.choices?.length) setChoosing({ item: i, opts: [], qty: n }); else added(i, [], n); };
+  const tapDish = (i: BoardMenuItem) => { const n = takeQty(); if (i.choices?.length || ((i.note || i.noteAr) && window.matchMedia("(max-width: 759.98px)").matches)) setChoosing({ item: i, opts: [], qty: n }); else added(i, [], n); };
   const optText = (i: BoardMenuItem | undefined, opts: number[]) => optionWords(chosenOptions(i?.choices, opts), t.lang === "ar").join(" · ");
 
   /** Send (back to the floor), or Send & stay (POS idea 2.5): the round goes, the sheet stays open for the next one. */

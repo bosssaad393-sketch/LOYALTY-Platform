@@ -7,7 +7,7 @@ import { chosenOptions, groupKey, groupRules, missingGroups, unitPrice, type Cho
 import { bumpOpt, optCount, toggleOpt } from "@/lib/table/ticket";
 import "./extras.css";
 
-export type ExtrasDish = { id: string; name: string; nameAr?: string | null; priceFils: number; choices?: Choice[] | null; imageUrl?: string; allergens?: string[] };
+export type ExtrasDish = { id: string; name: string; nameAr?: string | null; priceFils: number; choices?: Choice[] | null; imageUrl?: string; note?: string; noteAr?: string; allergens?: string[] };
 
 /** "No onion" / "بدون بصل": a removal is typed as the ingredient, the word "No" comes from here. */
 export const optionLabel = (t: T, c: Choice) => {
@@ -78,11 +78,14 @@ export default function ExtrasSheet({ dish, max = 20, start, onAdd, onClose, pre
       <header className="xs-head">
         <div className="xs-title">
           <h2 id={`xs-h-${dish.id}`} ref={head} tabIndex={-1}>{(t.lang === "ar" && dish.nameAr) || dish.name}</h2>
+          {((t.lang === "ar" && dish.noteAr) || dish.note) && <p className="xs-desc" dir="auto">{(t.lang === "ar" && dish.noteAr) || dish.note}</p>}
           {dish.allergens?.length ? <p className="xs-allergens">{t("Contains: {list}", { list: dish.allergens.map((a) => t(ALLERGEN_WORDS[a] ?? a)).join(", ") })}</p> : null}
         </div>
         {!preview && <button type="button" className="xs-close" onClick={onClose}>{t("Close")}</button>}
       </header>
       <div className="xs-body">
+        {/* eslint-disable-next-line @next/next/no-img-element -- the venue's own dish photo */}
+        {dish.imageUrl && !preview && <img className="xs-photo" src={dish.imageUrl} alt="" />}
         {rules.map((r) => {
           const inGroup = choices.map((c, k) => [c, k] as const).filter(([c]) => groupKey(c) === r.key);
           const picked = chosen.filter((c) => groupKey(c) === r.key).length;

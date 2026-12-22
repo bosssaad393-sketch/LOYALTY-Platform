@@ -420,7 +420,7 @@ export async function readBoard(venueId: string) {
       nameAr: c.name_ar,
       items: items.filter((i) => i.category_id === c.id).map((i) => ({ id: i.id, name: i.name_en, nameAr: i.name_ar, priceFils: i.price_fils, available: i.available, ...(i.choices?.length ? { choices: i.choices } : {}),
         // 0063: photo tiles, the "add a drink?" prompt and allergens on the till and the waiter's phone.
-        ...(i.image_url ? { imageUrl: i.image_url } : {}), ...(i.dishSetup.prompt ? { prompt: i.dishSetup.prompt } : {}), ...(i.dishSetup.allergens?.length ? { allergens: i.dishSetup.allergens } : {}) })),
+        ...(i.image_url ? { imageUrl: i.image_url } : {}), ...(i.note_en ? { note: i.note_en } : {}), ...(i.note_ar ? { noteAr: i.note_ar } : {}), ...(i.dishSetup.prompt ? { prompt: i.dishSetup.prompt } : {}), ...(i.dishSetup.allergens?.length ? { allergens: i.dishSetup.allergens } : {}) })),
     })),
   };
 }

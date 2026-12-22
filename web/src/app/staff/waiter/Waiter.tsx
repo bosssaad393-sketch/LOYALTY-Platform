@@ -174,7 +174,7 @@ function WaiterScreen({ venue, locked: startLocked = false }: { venue: string; l
   };
   const tapDish = (i: BoardMenuItem) => {
     if (!i.available) return;
-    if (i.choices?.length) setChoosing({ item: i, opts: [] });
+    if (i.choices?.length || i.note || i.noteAr) setChoosing({ item: i, opts: [] });
     else added(i, [], 1);
   };
   const leaveTable = () => {
