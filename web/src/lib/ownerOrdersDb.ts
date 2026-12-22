@@ -12,7 +12,7 @@ const CHUNK = 150;
 
 type Page = PromiseLike<{ data: unknown; error: { message: string } | null }>;
 
-async function allRows<T>(page: (from: number, to: number) => Page): Promise<T[]> {
+export async function allRows<T>(page: (from: number, to: number) => Page): Promise<T[]> {
   const out: T[] = [];
   for (let i = 0; i < MAX_PAGES; i++) {
     const part = (must(await page(i * PAGE, i * PAGE + PAGE - 1)) ?? []) as T[];
@@ -22,7 +22,7 @@ async function allRows<T>(page: (from: number, to: number) => Page): Promise<T[]
   throw new Error("Too many rows to add up here.");
 }
 
-async function inChunks<T>(ids: string[], read: (chunk: string[]) => Promise<T[]>): Promise<T[]> {
+export async function inChunks<T>(ids: string[], read: (chunk: string[]) => Promise<T[]>): Promise<T[]> {
   const out: T[] = [];
   for (let i = 0; i < ids.length; i += CHUNK) out.push(...(await read(ids.slice(i, i + CHUNK))));
   return out;
