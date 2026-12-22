@@ -25,6 +25,7 @@ const POLL_MS = 4000;
 const HIDDEN_EVERY = 4;
 const money = filsMoney;
 const dish = (t: T, x: { name: string; nameAr?: string | null }) => (t.lang === "ar" && x.nameAr) || x.name;
+const MARK: Record<string, string> = { coal: tx("Coal"), waiter: tx("Waiter"), bill: tx("Bill"), cash: tx("Bill"), machine: tx("Card machine"), reward: tx("Reward") };
 const CALL: Record<string, string> = { coal: tx("Coal"), waiter: tx("Waiter"), bill: tx("Bill"), cash: tx("Pay cash: bring the bill"), machine: tx("Pay by card: bring the card machine"), reward: tx("Reward: paid with points") };
 const GROUP: Record<string, string> = { inside: tx("Inside"), outside: tx("Outside"), all: tx("Tables"), away: tx("Pick-up and delivery") };
 const FILTERS: [TillFilter, string][] = [["all", tx("All")], ["attention", tx("Needs attention")], ["open", tx("Open bills")]];
@@ -290,13 +291,15 @@ function DeviceScreen({ venue, staffName, role, locked: startLocked = false }: {
               {list.calls.length > 0 && (
                 <>
                   <h2 className="dv-h">{t("Guests calling")} <b>{list.calls.length}</b></h2>
-                  <ul className="dv-list">
+                  <ul className="tl-calls dv-calls">
                     {list.calls.map((c) => (
-                      <li key={c.id}>
-                        <button type="button" className={`dv-row dv-call${c.late ? " late" : ""}`} disabled={!c.tableId} onClick={() => c.tableId && setOpen(c.tableId)}>
-                          <span className="dv-rowhead"><b>{name(c.table)}</b><small>{t("{n} min", { n: c.minutes })}</small></span>
-                          <span className="dv-rowtext">{t(CALL[c.kind] ?? c.kind)}</span>
+                      <li key={c.id} className={`tl-callmsg k-${c.kind}${c.late ? " late" : ""}`}>
+                        <button type="button" className="tl-callopen" disabled={!c.tableId} onClick={() => c.tableId && setOpen(c.tableId)}>
+                          <b>{name(c.table)}</b>
+                          <span>{t(MARK[c.kind] ?? CALL[c.kind] ?? c.kind)}</span>
+                          <small>{t("{n} min", { n: c.minutes })}</small>
                         </button>
+                        <button type="button" className="tl-calldone" onClick={() => act("request", { requestId: c.id })}>{t("Done")}</button>
                       </li>
                     ))}
                   </ul>

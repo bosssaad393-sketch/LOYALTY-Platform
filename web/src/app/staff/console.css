@@ -73,10 +73,13 @@
 
 /* Guest calls (waiter, bill, coal): one small square each under the header (Saad, 22 Dec 2026). */
 :root .tl-calls { list-style: none; margin: 0; padding: 8px 12px 0; display: flex; flex-wrap: wrap; gap: 8px; }
-:root .tl-callmsg { width: 112px; display: grid; gap: 4px; padding: 6px; border-radius: 14px; background: #fff; color: #0d1a14; }
+:root .tl-callmsg { width: 92px; display: grid; gap: 4px; padding: 6px; border-radius: 14px; background: #fff; color: #0d1a14; }
 :root .tl-callmsg.late { box-shadow: inset 0 0 0 3px #d9534f; }
 :root .tl-callopen { display: grid; justify-items: center; gap: 2px; padding: 4px 0 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
-:root .tl-callopen b { font-size: 30px; line-height: 1; }
-:root .tl-callopen span { font-size: 15px; font-weight: 700; }
+:root .tl-callopen b { font-size: 24px; line-height: 1; }
+:root .tl-callopen span { font-size: 13px; font-weight: 700; }
 :root .tl-callopen small { font-size: 12px; opacity: 0.7; }
-:root .tl-calldone { min-height: 36px; border: 0; border-radius: 10px; background: #0d1a14; color: #fff; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+:root .tl-calldone { min-height: 32px; border: 0; border-radius: 10px; background: #0d1a14; color: #fff; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+:root .tl-calls { gap: 6px; padding: 6px 10px 0; }
+:root .tl-callmsg { padding: 5px; border-radius: 12px; gap: 3px; }
+:root .dv-calls { padding: 0 0 4px; }
