@@ -1,7 +1,7 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
 import { sampleMode } from "./demo";
-import { GRACE, lateMinutes, parseDoc, type Employee, type EmployeeInput, type HrRecord, type Kind, type RecordInput } from "./hr";
+import { GRACE, lateMinutes, parseDoc, type Punch, type Employee, type EmployeeInput, type HrRecord, type Kind, type RecordInput } from "./hr";
 import { db } from "./supabase";
 import { missing } from "./till/store";
 
@@ -89,22 +89,25 @@ export async function documentLink(venueId: string, recordId: string): Promise<s
 }
 
 /** Check-in board: the first press of the day stamps the time in, the next press stamps the time out (Bahrain clock). */
-export async function checkInOut(venueId: string, staffId: string, employeeId: string, now = new Date()): Promise<"in" | "out" | "not_found"> {
+export async function checkInOut(venueId: string, staffId: string | null, employeeId: string, now = new Date(), at?: { day: string; time: string }): Promise<"in" | "out" | "same" | "not_found"> {
   const own = await db().from("hr_employees").select("id, shift_start").eq("venue_id", venueId).eq("id", employeeId);
   if (own.error) throw new Error(own.error.message);
   if (!(own.data ?? []).length) return "not_found";
   const shiftStart = s(((own.data ?? []) as Raw[])[0].shift_start);
   const local = new Date(now.getTime() + 3 * 3_600_000).toISOString();
-  const day = local.slice(0, 10), time = local.slice(11, 16);
+  const day = at?.day ?? local.slice(0, 10), time = at?.time ?? local.slice(11, 16);
+  const source = at ? "fingerprint" : "manual";
   const open = await db().from("hr_records").select("id, time_in, time_out").eq("venue_id", venueId).eq("employee_id", employeeId).eq("kind", "attendance").eq("day", day);
   if (open.error) throw new Error(open.error.message);
+  // The clock sends a punch again when it is unsure we got it: the same minute twice changes nothing.
+  if (at && ((open.data ?? []) as Raw[]).some((r) => r.time_in === time || r.time_out === time)) return "same";
   const row = ((open.data ?? []) as Raw[]).find((r) => r.time_in && !r.time_out);
   if (row) {
     const r = await db().from("hr_records").update({ time_out: time }).eq("venue_id", venueId).eq("id", String(row.id));
     if (r.error) throw new Error(r.error.message);
     return "out";
   }
-  const r = await db().from("hr_records").insert({ venue_id: venueId, employee_id: employeeId, kind: "attendance", sub: !(open.data ?? []).length && lateMinutes({ shiftStart }, time) > GRACE ? "late" : "present", day, time_in: time, source: "manual", created_by: staffId });
+  const r = await db().from("hr_records").insert({ venue_id: venueId, employee_id: employeeId, kind: "attendance", sub: !(open.data ?? []).length && lateMinutes({ shiftStart }, time) > GRACE ? "late" : "present", day, time_in: time, source, created_by: staffId });
   if (r.error) throw new Error(r.error.message);
   return "in";
 }
@@ -122,4 +125,54 @@ export async function employeeOfLogin(venueId: string, staffId: string): Promise
   if (r.error) { if (missing(r.error)) return null; throw new Error(r.error.message); }
   const row = ((r.data ?? []) as Raw[])[0];
   return row && row.status !== "left" ? toEmployee(row, null) : null;
+}
+
+export type Device = { serial: string; lastSeenAt: string | null };
+/** The venue's fingerprint clock, if HR has typed its serial number in. */
+export async function deviceOf(venueId: string): Promise<Device | null> {
+  const r = await db().from("hr_devices").select("serial, last_seen_at").eq("venue_id", venueId).limit(1);
+  if (r.error) { if (missing(r.error)) return null; throw new Error(r.error.message); }
+  const row = ((r.data ?? []) as Raw[])[0];
+  return row ? { serial: String(row.serial), lastSeenAt: s(row.last_seen_at) } : null;
+}
+
+/** Sets (or, with null, removes) the venue's clock. "taken" = another venue already uses this serial number. */
+export async function setDevice(venueId: string, serial: string | null): Promise<"ok" | "taken"> {
+  if (serial) {
+    const other = await db().from("hr_devices").select("venue_id").eq("serial", serial);
+    if (other.error) throw new Error(other.error.message);
+    if (((other.data ?? []) as Raw[]).some((x) => String(x.venue_id) !== venueId)) return "taken";
+  }
+  const gone = await db().from("hr_devices").delete().eq("venue_id", venueId);
+  if (gone.error) throw new Error(gone.error.message);
+  if (!serial) return "ok";
+  const r = await db().from("hr_devices").insert({ venue_id: venueId, serial });
+  if (r.error) throw new Error(r.error.message);
+  return "ok";
+}
+
+/** A clock calling in. Null = a serial number no venue has registered. Marks the clock as seen. */
+export async function venueOfDevice(serial: string): Promise<string | null> {
+  if (!/^[A-Za-z0-9]{6,32}$/.test(serial)) return null;
+  const r = await db().from("hr_devices").select("venue_id").eq("serial", serial).limit(1);
+  if (r.error) { if (missing(r.error)) return null; throw new Error(r.error.message); }
+  const row = ((r.data ?? []) as Raw[])[0];
+  if (!row) return null;
+  await db().from("hr_devices").update({ last_seen_at: new Date().toISOString() }).eq("serial", serial);
+  return String(row.venue_id);
+}
+
+/** Punches from the clock: the user ID on the clock is the employee's ID number. An unknown ID is skipped. Returns how many were saved. */
+export async function savePunches(venueId: string, punches: Punch[]): Promise<number> {
+  const r = await db().from("hr_employees").select("id, emp_no").eq("venue_id", venueId);
+  if (r.error) throw new Error(r.error.message);
+  const byNo = new Map(((r.data ?? []) as Raw[]).map((e) => [Number(e.emp_no), String(e.id)]));
+  let saved = 0;
+  for (const p of [...punches].sort((a, b) => `${a.day} ${a.time}`.localeCompare(`${b.day} ${b.time}`)).slice(0, 2000)) {
+    const id = byNo.get(p.pin);
+    if (!id) continue;
+    const done = await checkInOut(venueId, null, id, new Date(), { day: p.day, time: p.time });
+    if (done === "in" || done === "out") saved++;
+  }
+  return saved;
 }

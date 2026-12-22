@@ -2985,6 +2985,19 @@ create table if not exists hr_records (
 create index if not exists hr_records_employee on hr_records (employee_id, kind, day desc);
 create index if not exists hr_records_venue_day on hr_records (venue_id, kind, day desc);
 
+-- The venue's fingerprint clock (ZKTeco, "Cloud Server Setting"). The clock cannot sign in, so it is known by its serial
+-- number, which HR types in once. A punch only ever adds an attendance time to an employee file that already exists.
+create table if not exists hr_devices (
+  id           uuid primary key default gen_random_uuid(),
+  venue_id     uuid not null references venues(id) on delete cascade,
+  serial       text not null unique check (serial ~ '^[A-Za-z0-9]{6,32}$'),
+  last_seen_at timestamptz,
+  created_at   timestamptz not null default now()
+);
+alter table hr_devices enable row level security;
+drop policy if exists no_client_access on public.hr_devices;
+create policy no_client_access on public.hr_devices as restrictive for all to anon, authenticated using (false) with check (false);
+
 alter table hr_employees enable row level security;
 alter table hr_records enable row level security;
 drop policy if exists no_client_access on public.hr_employees;

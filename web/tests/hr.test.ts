@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { EmployeeInput, RecordInput, endOfService, expiriesOf, hoursOf, labourCostOn, leaveBalance, parseDoc, payslipOf, rotaOf, summaryOf, weekOf, type Employee, type HrRecord } from "../src/lib/hr";
+import { EmployeeInput, RecordInput, endOfService, expiriesOf, parseAttlog, hoursOf, labourCostOn, leaveBalance, parseDoc, payslipOf, rotaOf, summaryOf, weekOf, type Employee, type HrRecord } from "../src/lib/hr";
 
 const rec = (x: Partial<HrRecord>): HrRecord => ({ id: "r", employeeId: "e", kind: "attendance", sub: null, day: "2026-12-10", dayTo: null, timeIn: null, timeOut: null, amountFils: null, score: null, title: null, detail: null, hasFile: false, source: "manual", status: "approved", at: "", ...x });
 
@@ -47,5 +47,6 @@ describe("HR files", () => {
     // 4 years: 3 x half a month + 1 full month = 2.5 months' wage; 110 leave days x 10.000.
     expect(endOfService(e, records, "2026-12-22")).toEqual({ months: 48, indemnityFils: 750000, leaveLeft: 110, leaveFils: 1100000, totalFils: 1850000 });
     expect([labourCostOn([e], "2026-12-22"), labourCostOn([e], "2022-01-01")]).toEqual([12000, 0]);
+    expect(parseAttlog("2\t2026-12-22 08:03:11\t0\t1\t0\t0\r\nrubbish\n17\t2026-12-22 16:00:59\t1\t1\n<script>\t2026-12-22 09:00:00\n")).toEqual([{ pin: 2, day: "2026-12-22", time: "08:03" }, { pin: 17, day: "2026-12-22", time: "16:00" }]);
   });
 });

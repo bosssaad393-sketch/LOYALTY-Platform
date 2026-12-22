@@ -209,3 +209,12 @@ export function endOfService(e: Pick<Employee, "hiredOn" | "leftOn" | "leaveDays
 export function labourCostOn(employees: readonly Employee[], day: string): number {
   return employees.filter((e) => (!e.hiredOn || e.hiredOn <= day) && (!e.leftOn || e.leftOn >= day) && (e.status !== "left" || !!e.leftOn)).reduce((n, e) => n + Math.round(((e.wageFils ?? 0) + (e.allowanceFils ?? 0)) / 30), 0);
 }
+
+export type Punch = { pin: number; day: string; time: string };
+/** The fingerprint clock's attendance lines: "<user id> TAB <YYYY-MM-DD HH:MM:SS> TAB ...". Lines it cannot read are dropped. */
+export function parseAttlog(body: string): Punch[] {
+  return body.split(/\r?\n/).flatMap((line) => {
+    const m = /^\s*(\d{1,9})\t(\d{4}-\d{2}-\d{2}) ([0-2]\d:[0-5]\d):[0-5]\d(?:\t|$)/.exec(line);
+    return m ? [{ pin: Number(m[1]), day: m[2], time: m[3] }] : [];
+  });
+}

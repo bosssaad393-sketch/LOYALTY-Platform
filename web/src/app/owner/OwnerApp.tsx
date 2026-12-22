@@ -28,6 +28,7 @@ import HrPeople from "./HrPeople";
 import HrToday from "./HrToday";
 import HrOnboarding from "./HrOnboarding";
 import HrRota from "./HrRota";
+import HrDevice from "./HrDevice";
 import HrCost from "./HrCost";
 import HrPayslips from "./HrPayslips";
 import HrRecords from "./HrRecords";
@@ -227,7 +228,7 @@ function OwnerScreen({ initialMe, initialTab = "overview", brand, sample = null,
               {hr && !isOwner && <section className="ow-panel"><p className="ow-msg bad">{t("Only the owner can open this.")}</p><div className="ow-actions"><a className="ow-btn" href="/owner">{t("Owner dashboard")}</a></div></section>}
               {hr && isOwner && current === "hr-today" && <HrToday call={call} />}
               {hr && isOwner && current === "hr-people" && <HrPeople call={call} />}
-              {hr && isOwner && current === "hr-attendance" && <HrRecords key="a" call={call} kind="attendance" />}
+              {hr && isOwner && current === "hr-attendance" && <><HrRecords key="a" call={call} kind="attendance" /><HrDevice call={call} /></>}
               {hr && isOwner && current === "hr-leave" && <HrRecords key="l" call={call} kind="leave" />}
               {hr && isOwner && current === "hr-warnings" && <HrRecords key="w" call={call} kind="warning" />}
               {hr && isOwner && current === "hr-payroll" && <HrRecords key="p" call={call} kind="wage" />}
