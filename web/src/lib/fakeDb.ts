@@ -194,8 +194,18 @@ function seedStore(): Record<string, Row[]> {
       // Sample: ordering from the table stays off, as for a restaurant whose waiters take the order. The owner can switch it on.
       table_orders_on: false,
       table_calls_on: false,
+      // Sample: every way to pay is on, so the payment screen shows them all (0064). A real venue starts with cash, card and Benefit.
+      pay_methods: { cash: true, card: true, benefit: true, voucher: true, gift: true, debt: true, cheque: true, wallet: true },
       active: true,
     },
+  ],
+  // Sample voucher, gift card and debt account for the payment screen (0064). Invented, not real guests.
+  till_cards: [
+    { id: fakeId(62_001), venue_id: VENUE, kind: "voucher", code: "VSAMPLE5", issued_fils: 5000, balance_fils: 5000, note: "Sample voucher", active: true, created_at: new Date().toISOString() },
+    { id: fakeId(62_002), venue_id: VENUE, kind: "gift", code: "GSAMPLE20", issued_fils: 20000, balance_fils: 12500, note: "Sample gift card", active: true, created_at: new Date().toISOString() },
+  ],
+  till_accounts: [
+    { id: fakeId(62_101), venue_id: VENUE, name: "Sample guest account", phone: null, balance_fils: 4500, limit_fils: 30000, note: null, active: true, created_at: new Date().toISOString() },
   ],
   ...guests,
   staff_users: [
