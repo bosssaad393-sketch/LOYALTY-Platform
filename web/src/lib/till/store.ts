@@ -78,13 +78,27 @@ export async function adjustmentsOf(venueId: string, tabIds: string[]) {
   return list.map((a) => toAdj(a, a.kind === "void" && !!a.order_item_id && gone.has(a.order_item_id)));
 }
 
-export type TillPayment = { id: string; tabId: string; method: string; amountFils: number; tenderedFils: number | null; at: string; shiftId: string | null };
+export type TillPayment = { id: string; tabId: string; method: string; amountFils: number; tenderedFils: number | null; at: string; shiftId: string | null; tipFils: number; note: string | null };
+type PayRow = { id: string; tab_id: string; method: string; amount_fils: number; tendered_fils: number | null; created_at: string; shift_id: string | null; tip_fils?: number | null; note?: string | null };
+const PAY_COLUMNS = "id, tab_id, method, amount_fils, tendered_fils, created_at, shift_id";
 export async function tillPaymentsOf(venueId: string, tabIds: string[]): Promise<TillPayment[]> {
   if (!tabIds.length) return [];
-  const r = await rows<{ id: string; tab_id: string; method: string; amount_fils: number; tendered_fils: number | null; created_at: string; shift_id: string | null }>(
-    db().from("till_payments").select("id, tab_id, method, amount_fils, tendered_fils, created_at, shift_id").eq("venue_id", venueId).in("tab_id", tabIds).order("created_at"),
-  );
-  return r.map((p) => ({ id: p.id, tabId: p.tab_id, method: p.method, amountFils: p.amount_fils, tenderedFils: p.tendered_fils, at: p.created_at, shiftId: p.shift_id }));
+  const q = (cols: string) => db().from("till_payments").select(cols).eq("venue_id", venueId).in("tab_id", tabIds).order("created_at");
+  // Tips and notes came with 0064: a database without them still gets the payments.
+  let r = await q(`${PAY_COLUMNS}, tip_fils, note`);
+  if (r.error && missing(r.error)) r = await q(PAY_COLUMNS);
+  if (r.error && !missing(r.error)) throw new Error(r.error.message ?? "database error");
+  const list = r.error ? [] : ((r.data ?? []) as unknown as PayRow[]);
+  return list.map((p) => ({ id: p.id, tabId: p.tab_id, method: p.method, amountFils: p.amount_fils, tenderedFils: p.tendered_fils, at: p.created_at, shiftId: p.shift_id, tipFils: p.tip_fils ?? 0, note: p.note ?? null }));
+}
+
+/**
+ * Should the till refuse to take money now? Yes when the venue uses shifts and none is open: X and Z reports count
+ * only payments in a shift, so money taken now would be on no report (A to Z test, 22 Dec 2026).
+ */
+export async function payNeedsShift(venueId: string): Promise<boolean> {
+  if (!(await featureOn(venueId, "shifts")) || !(await tillReady(venueId))) return false;
+  return !(await openShiftOf(venueId));
 }
 
 /** The bill of one tab from its live dish total, with its voids, discounts and the venue's VAT. */
@@ -133,7 +147,13 @@ export async function cashMove(venueId: string, staffId: string, kind: "in" | "o
 
 /** The X report (open shift) or Z report (closed shift). */
 export async function shiftReport(venueId: string, shift: ShiftRow) {
-  const payments = await rows<{ method: string; amount_fils: number }>(db().from("till_payments").select("method, amount_fils").eq("venue_id", venueId).eq("shift_id", shift.id));
+  const payCols = (cols: string) => db().from("till_payments").select(cols).eq("venue_id", venueId).eq("shift_id", shift.id);
+  let payQ = await payCols("method, amount_fils, tip_fils");
+  if (payQ.error && missing(payQ.error)) payQ = await payCols("method, amount_fils");
+  if (payQ.error && !missing(payQ.error)) throw new Error(payQ.error.message ?? "database error");
+  const payments = (payQ.error ? [] : payQ.data ?? []) as unknown as { method: string; amount_fils: number; tip_fils?: number | null }[];
+  // Debts paid back in this shift (0064); [] on a database without it.
+  const debtPaid = await rows<{ method: string; amount_fils: number }>(db().from("till_account_payments").select("method, amount_fils").eq("venue_id", venueId).eq("shift_id", shift.id));
   const moves = await rows<{ kind: "in" | "out"; amount_fils: number; reason: string; created_at: string }>(db().from("cash_moves").select("kind, amount_fils, reason, created_at").eq("venue_id", venueId).eq("shift_id", shift.id).order("created_at"));
   const bills = await rows<{ id: string; total_fils: number | null; discount_fils: number | null; vat_fils: number | null }>(db().from("tabs").select("id, total_fils, discount_fils, vat_fils").eq("venue_id", venueId).eq("shift_id", shift.id));
   const voids = bills.length
@@ -145,7 +165,8 @@ export async function shiftReport(venueId: string, shift: ShiftRow) {
     : [];
   const totals = shiftTotals({
     floatFils: shift.float_fils,
-    payments: payments.map((p) => ({ method: p.method, amountFils: p.amount_fils })),
+    payments: payments.map((p) => ({ method: p.method, amountFils: p.amount_fils, tipFils: p.tip_fils ?? 0 })),
+    debtPaid: debtPaid.map((d) => ({ method: d.method, amountFils: d.amount_fils })),
     onlineFils: online.reduce((s, p) => s + p.amount_fils, 0),
     moves: moves.map((m) => ({ kind: m.kind, amountFils: m.amount_fils })),
     bills: bills.map((b) => ({ totalFils: b.total_fils ?? 0, discountFils: b.discount_fils ?? 0, voidFils: 0, vatFils: b.vat_fils ?? 0 })),
@@ -298,9 +319,14 @@ export async function withMoneyLock<T>(venueId: string, tabId: string, fn: () =>
 }
 
 
-export async function recordTillPayment(venueId: string, tabId: string, method: string, amountFils: number, tenderedFils: number | null, staffId: string): Promise<boolean> {
+/** What a payment can carry besides its amount (0064): a tip (not a sale), a short note, the voucher / gift card / debt account it used. */
+export type PaymentExtra = { tipFils?: number; note?: string | null; refId?: string | null };
+
+export async function recordTillPayment(venueId: string, tabId: string, method: string, amountFils: number, tenderedFils: number | null, staffId: string, extra?: PaymentExtra): Promise<boolean> {
   const shift = await openShiftOf(venueId);
-  const r = await db().from("till_payments").insert({ venue_id: venueId, tab_id: tabId, shift_id: shift?.id ?? null, method, amount_fils: amountFils, tendered_fils: tenderedFils, staff_id: staffId, created_at: new Date().toISOString() }).select("id");
+  // Only the 0064 columns that are used, so a plain payment still works on a database without 0064.
+  const more = { ...(extra?.tipFils ? { tip_fils: extra.tipFils } : {}), ...(extra?.note ? { note: extra.note } : {}), ...(extra?.refId ? { ref_id: extra.refId } : {}) };
+  const r = await db().from("till_payments").insert({ venue_id: venueId, tab_id: tabId, shift_id: shift?.id ?? null, method, amount_fils: amountFils, tendered_fils: tenderedFils, staff_id: staffId, created_at: new Date().toISOString(), ...more }).select("id");
   if (r.error) {
     if (missing(r.error)) return false;
     throw new Error(r.error.message);
@@ -375,8 +401,8 @@ export async function receiptData(venueId: string, tabId: string) {
     adjustments: adjustments.map((a) => ({ kind: a.kind, itemName: a.itemName, qty: a.qty, amountFils: a.amountFils, percentBp: a.percentBp, reason: a.reason })),
     bill,
     payments: [
-      ...online.map((p) => ({ method: p.method ? `online ${p.method.toLowerCase()}` : "online", amountFils: p.amount_fils, tenderedFils: null as number | null })),
-      ...till.map((p) => ({ method: p.method, amountFils: p.amountFils, tenderedFils: p.tenderedFils })),
+      ...online.map((p) => ({ method: p.method ? `online ${p.method.toLowerCase()}` : "online", amountFils: p.amount_fils, tenderedFils: null as number | null, tipFils: 0 })),
+      ...till.map((p) => ({ method: p.method, amountFils: p.amountFils, tenderedFils: p.tenderedFils, tipFils: p.tipFils })),
     ],
   };
 }

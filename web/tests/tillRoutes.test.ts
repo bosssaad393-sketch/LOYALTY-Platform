@@ -114,6 +114,8 @@ describe("discounts and voids", () => {
 });
 
 describe("split payments, change and the receipt number", () => {
+  // The till takes money only in an open shift (0064).
+  beforeEach(() => { h.state.tables.shifts = [{ id: "dddddddd-dddd-4ddd-8ddd-000000000001", venue_id: VA, z_no: 1, opened_at: "2026-12-01T08:00:00Z", opened_by: null, float_fils: 0, closed_at: null, closed_by: null, counted_cash_fils: null, note: null }]; });
   it("takes part of the bill, then closes it with the rest, numbering the receipt", async () => {
     const one = await json(await payPOST(post({ tabId: TAB, method: "card", amountFils: 4000 })));
     expect(one.status).toBe(200);
@@ -160,6 +162,8 @@ describe("shifts", () => {
 });
 
 describe("money the owner can trust (0054)", () => {
+  // The till takes money only in an open shift (0064).
+  beforeEach(() => { h.state.tables.shifts = [{ id: "dddddddd-dddd-4ddd-8ddd-000000000001", venue_id: VA, z_no: 1, opened_at: "2026-12-01T08:00:00Z", opened_by: null, float_fils: 0, closed_at: null, closed_by: null, counted_cash_fils: null, note: null }]; });
   const tab = () => h.state.tables.tabs.find((t) => t.id === TAB)!;
   it("a double tap on Paid records the cash once", async () => {
     const [a, b] = await Promise.all([closePOST(post({ tabId: TAB, method: "cash" })), closePOST(post({ tabId: TAB, method: "cash" }))]);
@@ -192,11 +196,17 @@ describe("money the owner can trust (0054)", () => {
     const { receiptData } = await import("../src/lib/till/store");
     expect((await receiptData(VA, TAB))!.bill).toMatchObject({ totalFils: 10000, vatFils: 909, rateBp: 1000 });
   });
-  it("money taken while no shift was open goes into the next shift's report", async () => {
-    expect((await closePOST(post({ tabId: TAB, method: "cash" }))).status).toBe(200);
-    expect(h.state.tables.till_payments[0].shift_id).toBeNull();
+  it("takes no money while no shift is open (it would be on no X or Z report), then takes it in the shift", async () => {
+    h.state.tables.shifts = [];
+    const refused = await closePOST(post({ tabId: TAB, method: "cash" }));
+    expect(refused.status).toBe(409);
+    expect((await refused.json()).noShift).toBe(true);
+    expect((await payPOST(post({ tabId: TAB, method: "cash", amountFils: 4000 }))).status).toBe(409);
+    expect(h.state.tables.till_payments ?? []).toHaveLength(0);
+    expect(tab().status).toBe("open");
     expect((await shiftPOST(post({ action: "open", floatFils: 0 }))).status).toBe(200);
     const shift = h.state.tables.shifts[0];
+    expect((await closePOST(post({ tabId: TAB, method: "cash" }))).status).toBe(200);
     expect(h.state.tables.till_payments[0].shift_id).toBe(shift.id);
     expect(tab().shift_id).toBe(shift.id);
     const x = await json(await shiftGET(new Request("http://x/api/staff/shift")));

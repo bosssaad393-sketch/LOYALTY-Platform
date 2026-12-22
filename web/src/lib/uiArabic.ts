@@ -5,10 +5,12 @@
  */
 import { AR_DASH } from "./uiArabicDash";
 import { AR_DEVICE } from "./uiArabicDevice";
+import { AR_PAY } from "./uiArabicPay";
 
 export const tx = (en: string) => en;
 
 export const AR: Record<string, string> = {
+  ...AR_PAY,
   "No games played yet. Guests find them on their table page under Table games.": "لم تُلعب أي لعبة بعد. يجدها الضيوف في صفحة طاولتهم تحت ألعاب الطاولة.",
   "By day": "حسب اليوم",
   "By game": "حسب اللعبة",

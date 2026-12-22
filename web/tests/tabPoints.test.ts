@@ -80,6 +80,8 @@ beforeEach(() => {
   h.pushed = [];
   vi.stubEnv("TAP_SECRET_KEY", "");
   h.state = newState({
+    // The till takes money only in an open shift (0064): one is open here.
+    shifts: [{ id: "dddddddd-dddd-4ddd-8ddd-000000000001", venue_id: VA, z_no: 1, opened_at: "2026-12-01T08:00:00Z", opened_by: null, float_fils: 0, closed_at: null, closed_by: null, counted_cash_fils: null, note: null }],
     venues: [{ id: VA, slug: "a", name: "Venue A", active: true, points_per_bhd: 2 }, { id: VB, slug: "b", name: "Venue B", active: true, points_per_bhd: 5 }],
     members: [
       { id: MA, name: "Layla Ahmed", deleted_at: null },

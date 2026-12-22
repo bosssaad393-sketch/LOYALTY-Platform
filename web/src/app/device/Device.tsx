@@ -394,7 +394,7 @@ function DeviceScreen({ venue, staffName, role, locked: startLocked = false }: {
 
       {picked && pickedTable && data && (
         <div className="dv-sheet" role="dialog" aria-modal="true" aria-label={t("Table {label}", { label: name(pickedTable.label) })}>
-          <TablePanel key={pickedTable.id} label={pickedTable.label} tile={picked} data={data} now={now} act={act} onClose={closeTable}
+          <TablePanel key={pickedTable.id} label={pickedTable.label} tile={picked} data={data} now={now} act={act} onClose={closeTable} error={error} refresh={() => void load()}
             targets={tiles.filter((x) => x.id !== pickedTable.id && !awayOf(data.away, x.label)).map((x) => ({ id: x.id, label: x.label, busy: x.state !== "free" || x.calls.length > 0 }))}
             onMoved={(toId) => setOpen(toId)} onTake={() => setTaking(pickedTable.id)} isManager={isManager}
             hold={holds.get(pickedTable.id) ?? null} onReserve={null} />

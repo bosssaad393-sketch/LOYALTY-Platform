@@ -27,6 +27,8 @@ const tab = () => h.state.tables.tabs!.find((t) => t.id === TAB)!;
 beforeEach(() => {
   h.staff = { id: "s1", name: "S", role: "staff", venueId: V, venueSlug: "a", venueName: "A" };
   h.state = newState({
+    // The till takes money only in an open shift (0064): one is open here.
+    shifts: [{ id: "dddddddd-dddd-4ddd-8ddd-000000000001", venue_id: V, z_no: 1, opened_at: "2026-12-01T08:00:00Z", opened_by: null, float_fils: 0, closed_at: null, closed_by: null, counted_cash_fils: null, note: null }],
     venues: [{ id: V, slug: "a", name: "A", active: true }, { id: OTHER, slug: "b", name: "B", active: true }],
     venue_tables: [{ id: T1, venue_id: V, label: "1", token: "tok-a-1-xxxxxxxxxxxx", active: true }],
     tabs: [

@@ -177,7 +177,7 @@ describe("Tap payments (0012)", () => {
     await db.query("update tabs set paid_method = 'tap' where id = $1", [tab]);
     await db.query("update tabs set paid_method = 'mixed' where id = $1", [tab]);
     await db.query("update tabs set paid_method = 'cash' where id = $1", [tab]);
-    await expect(db.query("update tabs set paid_method = 'cheque' where id = $1", [tab])).rejects.toThrow(/tabs_paid_method_check/);
+    await expect(db.query("update tabs set paid_method = 'crypto' where id = $1", [tab])).rejects.toThrow(/tabs_paid_method_check/);
   });
 
   it("takes a cash call, and still refuses an unknown kind", async () => {

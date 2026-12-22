@@ -40,5 +40,5 @@ export type AwayRow = { id: string; label: string; channel: AwayChannel; no: num
 /** How a bill may be closed at the till: a delivery app's order only as paid through that app; anything else as before. */
 export function closeMethodAllowed(channel: AwayChannel | null, method: string): boolean {
   if (channel && isAppChannel(channel)) return method === channel;
-  return method === "cash" || method === "card" || method === "benefit";
+  return method !== "talabat" && method !== "keeta";
 }
