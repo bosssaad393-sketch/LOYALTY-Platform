@@ -19,7 +19,6 @@ import { useUpsell } from "./useUpsell";
 import { canQueue, enqueue, flush, newRef, readOutbox, type Queued } from "./outbox";
 import { alertIds, filterCounts, freshIds, matchesFilter, tileFor, tillGroups, type BoardData, type BoardLine, type BoardTable, type Tile, type TillFilter } from "./tillState";
 import "./till.css";
-import "../console.css";
 import TablesLock, { lockTables } from "../TablesLock";
 import MoveForm, { type MoveTarget } from "../MoveForm";
 import { awayLine, awayOf, isApp, placeName, CHANNEL } from "../away";

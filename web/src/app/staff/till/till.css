@@ -37,7 +37,7 @@
 .tl-tile { position: relative; min-height: 92px; display: grid; grid-template-rows: auto 1fr auto auto; gap: 2px; padding: 10px 12px; text-align: start; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--text); cursor: pointer; }
 .tl-tname { font: 600 26px/1 var(--sans); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
 .tl-tstate { grid-row: 3; font-size: 13px; font-weight: 700; color: var(--muted); }
-.tl-ttotal { grid-row: 4; font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tl-ttotal { grid-row: 4; font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .tl-mark { position: absolute; inset-block-start: 8px; inset-inline-end: 8px; padding: 2px 6px; border: 1px solid currentColor; border-radius: var(--r-xs); font-size: 11.5px; font-weight: 700; line-height: 1.3; color: var(--text); background: var(--bg); }
 /* Free: quiet. */
 .tl-tile.free { background: transparent; }
@@ -100,14 +100,17 @@
 /* Landscape tablet and wider: fixed to the screen, the tiles and the panel scroll on their own. */
 @media (min-width: 900px) {
   .tl { height: 100vh; height: 100dvh; overflow: hidden; }
-  .tl-body { grid-template-columns: minmax(0, 1fr) 360px; }
+  .tl-body.has-panel { grid-template-columns: minmax(0, 1fr) 360px; }
   .tl-floor { overflow-y: auto; }
   .tl-panel, .tl-hint { border-inline-start: 1px solid var(--line); }
   .tl-hint { display: flex; align-items: center; justify-content: center; padding: 24px; color: var(--dim); font-size: var(--fs-base); text-align: center; }
   .tl-panelscrim { display: none; }
+  /* No table picked: the tables take the whole width (Saad, 22 Dec 2026: the empty right column wasted a third of the tablet). */
+  .tl-body:not(.has-panel) { grid-template-columns: minmax(0, 1fr); }
+  .tl-body:not(.has-panel) .tl-hint { display: none; }
 }
 @media (min-width: 1200px) {
-  .tl-body { grid-template-columns: minmax(0, 1fr) 400px; }
+  .tl-body.has-panel { grid-template-columns: minmax(0, 1fr) 400px; }
   .tl-tiles { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); }
   .tl-id { flex: none; }
   .tl-venue { font-size: 17px; overflow: visible; }
