@@ -38,6 +38,7 @@ const LATE_MIN = 15;
 /** What each call asks for, as the board words it. */
 const CALL: Record<string, string> = { coal: tx("Coal"), waiter: tx("Waiter"), bill: tx("Bill"), cash: tx("Pay cash: bring the bill"), machine: tx("Pay by card: bring the card machine"), reward: tx("Reward: paid with points") };
 /** The short word on a tile's marker. */
+const ASK: Record<string, string> = { waiter: tx("needs a waiter"), bill: tx("wants the bill"), coal: tx("needs coal") };
 const MARK: Record<string, string> = { coal: tx("Coal"), waiter: tx("Waiter"), bill: tx("Bill"), cash: tx("Bill"), machine: tx("Card machine"), reward: tx("Reward") };
 const GROUP: Record<"inside" | "outside" | "all" | "away", string> = { inside: tx("Inside"), outside: tx("Outside"), all: tx("Tables"), away: tx("Pick-up and delivery") };
 const FILTERS: [TillFilter, string][] = [["all", tx("All")], ["attention", tx("Needs attention")], ["open", tx("Open bills")]];
@@ -356,6 +357,21 @@ function TillScreen({ venue, role, locked: startLocked = false }: { venue: strin
         </div>
       )}
       <div role="alert">{error && <p className="tl-banner bad">{error}</p>}</div>
+      {/* Saad, 22 Dec 2026: a guest calling for the waiter or the bill gets its own message, not only a badge on the tile. */}
+      {data && now && data.calls.length > 0 && (
+        <ul className="tl-calls" aria-label={t("Guests calling")}>
+          {[...data.calls].sort((x, y) => x.at.localeCompare(y.at)).map((c) => {
+            const tb = tiles.find((x) => x.label === c.table);
+            return (
+              <li key={c.id} className={`tl-callmsg k-${c.kind}${waited(c.at, now) >= 5 ? " late" : ""}`}>
+                <span><b>{data.away && awayOf(data.away, c.table) ? placeName(t, c.table, data.away) : t("Table {label}", { label: c.table })}</b> {t(ASK[c.kind] ?? CALL[c.kind] ?? c.kind)} · {t("{n} min", { n: waited(c.at, now) })}</span>
+                {tb && <button type="button" className="tl-btn" onClick={() => setSelected(tb.id)}>{t("Open")}</button>}
+                <button type="button" className="tl-btn tl-do" onClick={() => act("request", { requestId: c.id })}>{t("Done")}</button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
       {/* Saad, 22 Dec 2026: no "Bill closed / Print receipt" box for now. Only cash change to hand back is still shown. */}
       {lastClosed && lastClosed.changeFils > 0 && (
         <div className="tl-banner bt-closed" role="status">
