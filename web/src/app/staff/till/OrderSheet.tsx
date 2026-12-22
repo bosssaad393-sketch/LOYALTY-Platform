@@ -181,7 +181,7 @@ export default function OrderSheet({ data, tableId: startTable, error, send, sen
                 <span className="tl-sr">{t("Search the menu")}</span>
                 <input type="search" value={find} onChange={(e) => setFind(e.target.value)} placeholder={t("Search the menu")} autoComplete="off" dir="auto" />
               </label>
-              <OrderTools pad={pad} setPad={setPad} photos={photos} setPhotos={setPhotos} />
+              <OrderTools pad={pad} setPad={setPad} photos={photos || lite} setPhotos={lite ? undefined : setPhotos} />
               {!q && <QuickRow ids={quick.top} dishes={dishes} name={nm} onTap={tapDish} />}
               {!q && menu.length > 1 && (
                 <div className="tl-cats" role="group" aria-label={t("Menu section")}>
@@ -193,14 +193,14 @@ export default function OrderSheet({ data, tableId: startTable, error, send, sen
               {shown.map((c) => (
                 <div key={c.id} className="tl-osec">
                   <h3 className="tl-gh">{nm(c)}</h3>
-                  <div className={`tl-dishes${photos ? " photos" : ""}`}>
+                  <div className={`tl-dishes${photos || lite ? " photos" : ""}`}>
                     {c.items.map((i) => {
                       const n = onTicket(i.id);
                       return (
                         <button key={i.id} type="button" className={`tl-dish${n ? " has" : ""}`} disabled={!i.available || n >= MAX}
                           aria-label={i.available ? t("Add one {name}", { name: nm(i) }) : `${nm(i)}, ${t("Sold out")}`} onClick={() => tapDish(i)}>
                           {/* eslint-disable-next-line @next/next/no-img-element -- the venue's own dish photo */}
-                          {photos && i.imageUrl && <img className="tl-dphoto" src={lite ? menuThumb(i.imageUrl) ?? i.imageUrl : i.imageUrl} alt="" loading="lazy" decoding="async" />}
+                          {(photos || lite) && i.imageUrl && <img className="tl-dphoto" src={lite ? menuThumb(i.imageUrl) ?? i.imageUrl : i.imageUrl} alt="" loading={lite ? undefined : "lazy"} decoding="async" />}
                           <span className="tl-dname">{nm(i)}</span>
                           <small>{i.available ? `${i.choices?.some((c) => c.size) ? `${t("from")} ` : ""}${filsMoney(fromFils(i))}` : t("Sold out")}{i.available && i.choices?.length ? ` · ${t("options")}` : ""}{i.allergens?.length ? ` · ${t("allergens")}` : ""}</small>
                           {n > 0 && <b aria-hidden="true">{n}</b>}

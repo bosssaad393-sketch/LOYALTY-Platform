@@ -415,3 +415,7 @@
   .tl-cartbar:disabled { opacity: 0.45; }
   .tl-cartn { min-width: 26px; padding: 3px 7px; border-radius: 8px; background: rgb(0 0 0 / 0.16); text-align: center; font-variant-numeric: tabular-nums; }
 }
+
+/* A fixed height, not aspect-ratio: older Android browsers (the Sunmi) ignore aspect-ratio and the photo collapses. */
+.tl-dphoto { height: 110px; aspect-ratio: auto; }
+@media (min-width: 760px) { .tl-dphoto { height: 130px; } }

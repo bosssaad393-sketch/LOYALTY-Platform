@@ -310,7 +310,7 @@ function WaiterScreen({ venue, locked: startLocked = false }: { venue: string; l
               <li key={i.id}>
                 <button type="button" className="wt-dish" disabled={!i.available} onClick={() => tapDish(i)}>
                   {/* eslint-disable-next-line @next/next/no-img-element -- the venue's own dish photo, small version */}
-                  {i.imageUrl && <img className="wt-dphoto" src={menuThumb(i.imageUrl) ?? i.imageUrl} alt="" loading="lazy" decoding="async" />}
+                  {i.imageUrl && <img className="wt-dphoto" src={menuThumb(i.imageUrl) ?? i.imageUrl} alt="" decoding="async" />}
                   <span className="wt-dname">{nm(i)}</span>
                   <span className="wt-dprice">{i.available ? filsMoney(fromFils(i)) : t("Sold out")}{i.available && i.choices?.length ? <em className="wt-hasopts">{t("Options")}</em> : null}</span>
                   {onTicket(i.id) > 0 && <b className="wt-count">{onTicket(i.id)}</b>}

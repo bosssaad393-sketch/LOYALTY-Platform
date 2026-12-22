@@ -38,7 +38,8 @@ export function usePhotoTiles(): [boolean, (on: boolean) => void] {
 }
 
 /** The number pad (POS idea 2.6): type 3, tap Karak = 3 karak. The typed number is used once. */
-export default function OrderTools({ pad, setPad, photos, setPhotos }: { pad: string; setPad: (v: string) => void; photos: boolean; setPhotos: (on: boolean) => void }) {
+/** No setPhotos = no switch: the Staff Device always shows the small photos. */
+export default function OrderTools({ pad, setPad, photos, setPhotos }: { pad: string; setPad: (v: string) => void; photos: boolean; setPhotos?: (on: boolean) => void }) {
   const t = useT();
   return (
     <div className="ot-bar">
@@ -49,7 +50,7 @@ export default function OrderTools({ pad, setPad, photos, setPhotos }: { pad: st
         ))}
         {pad && <button type="button" className="ot-clear" aria-label={t("Clear the number")} onClick={() => setPad("")}>C</button>}
       </div>
-      <button type="button" className="tl-chip" aria-pressed={photos} onClick={() => setPhotos(!photos)}>{photos ? t("List view") : t("Photo view")}</button>
+      {setPhotos && <button type="button" className="tl-chip" aria-pressed={photos} onClick={() => setPhotos(!photos)}>{photos ? t("List view") : t("Photo view")}</button>}
     </div>
   );
 }
