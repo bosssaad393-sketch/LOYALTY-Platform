@@ -188,7 +188,7 @@
 .tl-tlines { list-style: none; display: grid; gap: 10px; }
 .tl-tline { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 10px; }
 .tl-step { display: inline-flex; align-items: center; gap: 4px; }
-.tl-step button { width: 40px; height: 40px; border: 1px solid var(--line); border-radius: var(--r-sm); background: transparent; color: var(--text); font-size: 20px; line-height: 1; cursor: pointer; }
+.tl-step button { width: 44px; height: 44px; border: 1px solid var(--line); border-radius: var(--r-sm); background: transparent; color: var(--text); font-size: 20px; line-height: 1; cursor: pointer; }
 .tl-step button:disabled { opacity: 0.4; }
 .tl-step b { min-width: 24px; text-align: center; font-variant-numeric: tabular-nums; }
 .tl-amt { min-width: 64px; text-align: end; font-variant-numeric: tabular-nums; color: var(--muted); }
@@ -201,13 +201,15 @@
 .tl-send { flex: 1; min-height: 56px; white-space: normal; }
 .tl-ordernew { background: var(--gold2); border-color: var(--gold2); color: var(--on-gold); font-weight: 700; }
 .tl-paneltake { width: 100%; margin-block: 12px 4px; }
-@media (min-width: 900px) {
+/* Tablets in portrait (768 to 834 px) keep the ticket and Send beside the menu: nothing goes below the fold. */
+@media (min-width: 760px) {
   .tl-order { height: 100vh; height: 100dvh; }
-  .tl-orderbody { grid-template-columns: minmax(0, 1fr) 380px; }
-  .tl-ordermenu { overflow-y: auto; }
+  .tl-orderbody { grid-template-columns: minmax(0, 1fr) 330px; }
+  .tl-ordermenu { overflow-y: auto; padding-inline: 16px; }
   .tl-ticket { overflow-y: auto; border-block-start: 0; border-inline-start: 1px solid var(--line); }
 }
-@media (max-width: 899.98px) {
+@media (min-width: 1100px) { .tl-orderbody { grid-template-columns: minmax(0, 1fr) 380px; } .tl-ordermenu { padding-inline: 20px; } }
+@media (max-width: 759.98px) {
   .tl-orderbody { overflow-y: auto; }
   .tl-dishes { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
 }
@@ -334,3 +336,21 @@
 .tl-stepper { display: inline-flex; align-items: center; gap: 8px; }
 .tl-stepper b { min-width: 1.6em; text-align: center; font-size: 20px; }
 .tl-gone span:first-child { text-decoration: line-through; opacity: 0.55; }
+
+/* ---- order tools (OrderTools.tsx, 0063): number pad, photo tiles, quick picks, seats, combo prompt, Send & stay */
+.ot-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-block-start: 10px; }
+.ot-pad { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.ot-pad button { width: 44px; height: 44px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--text); font: 600 17px/1 var(--sans); font-variant-numeric: tabular-nums; cursor: pointer; }
+.ot-pad .ot-clear { color: var(--muted); }
+.ot-padval { min-width: 44px; padding-inline-end: 4px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--muted); }
+.ot-quick, .ot-seats { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-block-start: 10px; }
+.ot-quick small, .ot-seats small { width: 100%; color: var(--muted); font-size: 13px; font-weight: 700; }
+.ot-seats .tl-chip { min-width: 44px; }
+.tl-dishes.photos { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+.tl-dishes.photos .tl-dish { align-content: start; }
+.tl-dphoto { width: calc(100% + 24px); margin: -10px -12px 4px; aspect-ratio: 4 / 3; object-fit: cover; border-radius: var(--r-sm) var(--r-sm) 0 0; background: var(--surface2); }
+.tl-seat { margin-inline-end: 6px; padding: 1px 6px; border: 1px solid var(--line); border-radius: var(--r-sm); font-style: normal; font-size: 12.5px; font-weight: 700; color: var(--muted); }
+.tl-combo { padding: 10px; border: 1px solid var(--gold2); border-radius: var(--r-sm); }
+.tl-combo small { color: var(--text); font-weight: 700; }
+.tl-stay { min-height: 56px; white-space: normal; }
+@media (min-width: 760px) and (max-width: 1099.98px) { .tl-sendbar { flex-wrap: wrap; } .tl-sendsum { width: 100%; grid-auto-flow: column; justify-content: space-between; align-items: baseline; } }

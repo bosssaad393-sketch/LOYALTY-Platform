@@ -13,8 +13,8 @@ const dish = { id: "d1", priceFils: 3500, choices: combo };
 describe("the till ticket", () => {
   it("asks every choose-one question before the dish goes on", () => {
     expect(groupsOf(combo)).toEqual([0, 1]);
-    expect(unanswered(combo, [])).toEqual([0, 1]);
-    expect(unanswered(combo, [1, 4])).toEqual([1]);
+    expect(unanswered(combo, [])).toEqual(["o0", "o1"]);
+    expect(unanswered(combo, [1, 4])).toEqual(["o1"]);
     expect(unanswered(combo, [1, 3])).toEqual([]);
     expect(unanswered(null, [])).toEqual([]);
   });

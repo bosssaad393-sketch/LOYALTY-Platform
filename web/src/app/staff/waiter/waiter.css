@@ -125,3 +125,8 @@
 .wt-sheetqty button { min-width: 44px; min-height: 44px; }
 .wt-sheetgo { flex-wrap: wrap; align-items: center; justify-content: space-between; }
 .wt-sheetgo .wt-go { flex: 1 1 100%; }
+/* 0063: menu search and the "add a drink?" prompt */
+.wt-find { display: block; padding: 8px 10px 0; }
+.wt-find input { width: 100%; min-height: 48px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: inherit; font: inherit; font-size: 17px; }
+.wt-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.wt-combo small { width: 100%; font-weight: 700; }

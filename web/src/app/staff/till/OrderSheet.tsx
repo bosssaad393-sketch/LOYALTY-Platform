@@ -5,8 +5,10 @@ import { suggestFor } from "@/lib/till/upsell";
 import { filsMoney } from "@/lib/format";
 import { useT } from "@/lib/uiLang";
 import type { BoardData, BoardMenuItem } from "./tillState";
-import { chosenOptions, choiceGroup } from "@/lib/table/rules";
-import { addLine, bumpLine, groupsOf, ticketItems, ticketTotal, toggleOpt, unanswered, unitFils, type TicketLine } from "@/lib/table/ticket";
+import { chosenOptions, optionWords } from "@/lib/table/rules";
+import { addLine, bumpLine, fromFils, ticketItems, ticketTotal, unitFils, type TicketLine } from "@/lib/table/ticket";
+import ExtrasSheet from "../ExtrasSheet";
+import OrderTools, { QuickRow, SeatPicker, useQuick, usePhotoTiles } from "./OrderTools";
 import { CHANNEL, CHANNELS, isApp, placeName, type AwayChannel } from "../away";
 
 const MAX = 20;
@@ -37,6 +39,12 @@ export default function OrderSheet({ data, tableId: startTable, error, send, sen
   const [ticket, setTicket] = useState<TicketLine[]>([]);
   /** A dish with options or combo picks, open for staff to choose before it goes on the ticket. */
   const [choosing, setChoosing] = useState<{ item: BoardMenuItem; opts: number[]; qty: number } | null>(null);
+  /** POS ideas 2.6 / 2.3 / 7: a quantity typed before the dish, the seat new dishes go to, the "add a drink?" prompt. */
+  const [pad, setPad] = useState("");
+  const [seat, setSeat] = useState(0);
+  const [prompt, setPrompt] = useState<BoardMenuItem | null>(null);
+  const quick = useQuick();
+  const [photos, setPhotos] = usePhotoTiles();
   const [noteFor, setNoteFor] = useState<string | null>(null);
   const [cat, setCat] = useState("");
   const [find, setFind] = useState("");
@@ -72,16 +80,25 @@ export default function OrderSheet({ data, tableId: startTable, error, send, sen
   const count = ticket.reduce((n, l) => n + l.qty, 0);
   const total = ticketTotal(ticket, dishes);
   const onTicket = (id: string) => ticket.filter((l) => l.id === id).reduce((n, l) => n + l.qty, 0);
-  /** A plain dish goes straight on; one with options opens its picker first. */
-  const tapDish = (i: BoardMenuItem) => (i.choices?.length ? setChoosing({ item: i, opts: [], qty: 1 }) : setTicket((x) => addLine(x, i.id, [], 1, MAX)));
-  const optText = (i: BoardMenuItem | undefined, opts: number[]) => chosenOptions(i?.choices, opts).map((c) => (t.lang === "ar" && c.ar) || c.en).join(" · ");
+  const takeQty = () => { const n = Math.max(1, Math.min(MAX, Number(pad) || 1)); setPad(""); return n; };
+  /** On the ticket, then the dish's own "add a drink?" prompt when it has one with something still available. */
+  const added = (i: BoardMenuItem, opts: number[], n: number) => {
+    setTicket((x) => addLine(x, i.id, opts, n, MAX, seat || undefined));
+    quick.tapped(i.id);
+    setPrompt(i.prompt?.ids.some((id) => dishes.get(id)?.available) ? i : null);
+  };
+  /** A plain dish goes straight on; one with options opens the extras sheet first. */
+  const tapDish = (i: BoardMenuItem) => { const n = takeQty(); if (i.choices?.length) setChoosing({ item: i, opts: [], qty: n }); else added(i, [], n); };
+  const optText = (i: BoardMenuItem | undefined, opts: number[]) => optionWords(chosenOptions(i?.choices, opts), t.lang === "ar").join(" · ");
 
-  async function submit() {
+  /** Send (back to the floor), or Send & stay (POS idea 2.5): the round goes, the sheet stays open for the next one. */
+  async function submit(stay = false) {
     if ((!tableId && !going) || !count || busy) return;
     setBusy(true);
     const items = ticketItems(ticket);
     const ok = tableId ? await send(tableId, items) : sendAway && draft ? await sendAway(draft, items) : false;
     setBusy(false);
+    if (ok && stay && tableId) { setTicket([]); setPrompt(null); return; }
     if (ok) onClose();
   }
 
@@ -157,6 +174,8 @@ export default function OrderSheet({ data, tableId: startTable, error, send, sen
                 <span className="tl-sr">{t("Search the menu")}</span>
                 <input type="search" value={find} onChange={(e) => setFind(e.target.value)} placeholder={t("Search the menu")} autoComplete="off" dir="auto" />
               </label>
+              <OrderTools pad={pad} setPad={setPad} photos={photos} setPhotos={setPhotos} />
+              {!q && <QuickRow ids={quick.top} dishes={dishes} name={nm} onTap={tapDish} />}
               {!q && menu.length > 1 && (
                 <div className="tl-cats" role="group" aria-label={t("Menu section")}>
                   <button type="button" className={`tl-chip${cat === "" ? " on" : ""}`} aria-pressed={cat === ""} onClick={() => setCat("")}>{t("All")}</button>
@@ -167,14 +186,16 @@ export default function OrderSheet({ data, tableId: startTable, error, send, sen
               {shown.map((c) => (
                 <div key={c.id} className="tl-osec">
                   <h3 className="tl-gh">{nm(c)}</h3>
-                  <div className="tl-dishes">
+                  <div className={`tl-dishes${photos ? " photos" : ""}`}>
                     {c.items.map((i) => {
                       const n = onTicket(i.id);
                       return (
                         <button key={i.id} type="button" className={`tl-dish${n ? " has" : ""}`} disabled={!i.available || n >= MAX}
                           aria-label={i.available ? t("Add one {name}", { name: nm(i) }) : `${nm(i)}, ${t("Sold out")}`} onClick={() => tapDish(i)}>
+                          {/* eslint-disable-next-line @next/next/no-img-element -- the venue's own dish photo */}
+                          {photos && i.imageUrl && <img className="tl-dphoto" src={i.imageUrl} alt="" loading="lazy" />}
                           <span className="tl-dname">{nm(i)}</span>
-                          <small>{i.available ? filsMoney(i.priceFils) : t("Sold out")}{i.available && i.choices?.length ? ` · ${t("options")}` : ""}</small>
+                          <small>{i.available ? `${i.choices?.some((c) => c.size) ? `${t("from")} ` : ""}${filsMoney(fromFils(i))}` : t("Sold out")}{i.available && i.choices?.length ? ` · ${t("options")}` : ""}{i.allergens?.length ? ` · ${t("allergens")}` : ""}</small>
                           {n > 0 && <b aria-hidden="true">{n}</b>}
                         </button>
                       );
@@ -194,6 +215,16 @@ export default function OrderSheet({ data, tableId: startTable, error, send, sen
                 </details>
               )}
               <p className="tl-row tl-ticketcap"><span>{t("New round")}</span>{count > 0 && <button type="button" className="tl-quiet" onClick={() => setTicket([])}>{t("Clear")}</button>}</p>
+              {table && <SeatPicker seat={seat} setSeat={setSeat} />}
+              {prompt?.prompt && (
+                <div className="tl-upsell tl-combo" role="group" aria-label={(t.lang === "ar" && prompt.prompt.ar) || prompt.prompt.en}>
+                  <small>{(t.lang === "ar" && prompt.prompt.ar) || prompt.prompt.en}</small>
+                  {prompt.prompt.ids.map((id) => dishes.get(id)).filter((d): d is BoardMenuItem => Boolean(d?.available)).map((d) => (
+                    <button key={d.id} type="button" className="tl-chip" onClick={() => { setPrompt(null); tapDish(d); }}>+ {nm(d)} <span dir="ltr">{filsMoney(fromFils(d))}</span></button>
+                  ))}
+                  <button type="button" className="tl-quiet" onClick={() => setPrompt(null)}>{t("No, thanks")}</button>
+                </div>
+              )}
               {ticket.length === 0 ? <p className="tl-none">{t("Tap a dish to add it.")}</p> : (
                 <ul className="tl-tlines">
                   {ticket.map((l) => {
@@ -203,7 +234,7 @@ export default function OrderSheet({ data, tableId: startTable, error, send, sen
                     return (
                       <li key={l.key}>
                         <div className="tl-tline">
-                          <span className="tl-dname">{nm(i)}{opts && <small className="tl-topts">{opts}</small>}</span>
+                          <span className="tl-dname">{l.seat ? <em className="tl-seat">{t("S{n}", { n: l.seat })}</em> : null}{nm(i)}{opts && <small className="tl-topts">{opts}</small>}</span>
                           <span className="tl-step">
                             <button type="button" aria-label={t("One less {name}", { name: nm(i) })} onClick={() => setTicket((x) => bumpLine(x, l.key, -1, MAX))}>−</button>
                             <b aria-live="polite">{l.qty}</b>
@@ -230,6 +261,7 @@ export default function OrderSheet({ data, tableId: startTable, error, send, sen
               <div role="alert">{error && <p className="tl-msg bad">{error}</p>}</div>
               <div className="tl-sendbar">
                 <div className="tl-sendsum"><small>{t("{n} items", { n: count })}</small><b>{filsMoney(total)}</b></div>
+                {table && <button type="button" className="tl-btn tl-stay" disabled={!count || busy} onClick={() => void submit(true)}>{t("Send & stay")}</button>}
                 <button type="button" className="tl-btn tl-scanbtn tl-send" disabled={!count || busy} onClick={() => void submit()}>
                   {busy ? t("Sending…") : table ? ((data.away ?? []).some((a) => a.id === table.id) ? t("Send") : t("Send to table {label}", { label: table.label })) : t("Send")}
                 </button>
@@ -238,56 +270,8 @@ export default function OrderSheet({ data, tableId: startTable, error, send, sen
           </div>
         )}
         {choosing && (
-          <div className="tl-scrim op-scrim" onClick={(e) => { if (e.target === e.currentTarget) setChoosing(null); }}>
-            <form className="tl-scan op" role="dialog" aria-modal="true" aria-labelledby="op-h"
-              onSubmit={(e) => { e.preventDefault(); if (unanswered(choosing.item.choices, choosing.opts).length) return; setTicket((x) => addLine(x, choosing.item.id, choosing.opts, choosing.qty, MAX)); setChoosing(null); }}>
-              <header className="tl-sheethead">
-                <h2 id="op-h">{nm(choosing.item)}</h2>
-                <button type="button" className="tl-btn" onClick={() => setChoosing(null)}>{t("Close")}</button>
-              </header>
-              <div className="tl-scanbody">
-                {groupsOf(choosing.item.choices).map((g, n) => {
-                  const open = unanswered(choosing.item.choices, choosing.opts).includes(g);
-                  return (
-                    <fieldset key={g} className={`op-group${open ? " open" : ""}`}>
-                      <legend>{groupsOf(choosing.item.choices).length > 1 ? t("Choice {n}: pick one", { n: n + 1 }) : t("Pick one")}</legend>
-                      <div className="tl-whychips">
-                        {(choosing.item.choices ?? []).map((c, k) => !c.extra && choiceGroup(c) === g && (
-                          <button key={k} type="button" className={`tl-chip${choosing.opts.includes(k) ? " on" : ""}`} aria-pressed={choosing.opts.includes(k)} onClick={() => setChoosing({ ...choosing, opts: toggleOpt(choosing.item.choices, choosing.opts, k) })}>
-                            {(t.lang === "ar" && c.ar) || c.en}{c.fils ? ` +${filsMoney(c.fils)}` : ""}
-                          </button>
-                        ))}
-                      </div>
-                    </fieldset>
-                  );
-                })}
-                {(choosing.item.choices ?? []).some((c) => c.extra) && (
-                  <fieldset className="op-group">
-                    <legend>{t("Extras (any)")}</legend>
-                    <div className="tl-whychips">
-                      {(choosing.item.choices ?? []).map((c, k) => c.extra && (
-                        <button key={k} type="button" className={`tl-chip${choosing.opts.includes(k) ? " on" : ""}`} aria-pressed={choosing.opts.includes(k)} onClick={() => setChoosing({ ...choosing, opts: toggleOpt(choosing.item.choices, choosing.opts, k) })}>
-                          {(t.lang === "ar" && c.ar) || c.en}{c.fils ? ` +${filsMoney(c.fils)}` : ""}
-                        </button>
-                      ))}
-                    </div>
-                  </fieldset>
-                )}
-                <div className="tl-tline op-qty">
-                  <span>{t("How many")}</span>
-                  <span className="tl-step">
-                    <button type="button" aria-label={t("One less")} disabled={choosing.qty <= 1} onClick={() => setChoosing({ ...choosing, qty: choosing.qty - 1 })}>−</button>
-                    <b aria-live="polite">{choosing.qty}</b>
-                    <button type="button" aria-label={t("One more")} disabled={choosing.qty >= MAX} onClick={() => setChoosing({ ...choosing, qty: choosing.qty + 1 })}>+</button>
-                  </span>
-                  <span className="tl-amt">{filsMoney(unitFils(choosing.item, choosing.opts) * choosing.qty)}</span>
-                </div>
-                <button type="submit" className="tl-btn tl-scanbtn op-add" disabled={unanswered(choosing.item.choices, choosing.opts).length > 0}>
-                  {unanswered(choosing.item.choices, choosing.opts).length ? t("Pick an answer to each choice") : t("Add to the round")}
-                </button>
-              </div>
-            </form>
-          </div>
+          <ExtrasSheet dish={choosing.item} max={MAX} start={{ opts: choosing.opts, qty: choosing.qty }} addLabel={t("Add to the round")}
+            onClose={() => setChoosing(null)} onAdd={(opts, n) => { added(choosing.item, opts, n); setChoosing(null); }} />
         )}
       </section>
     </div>

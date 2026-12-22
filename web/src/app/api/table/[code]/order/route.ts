@@ -28,7 +28,8 @@ export async function POST(request: Request, ctx: RouteContext<"/api/table/[code
   if (venue?.card_mode === "visits" && !(await tableOrdersOn(venue.id))) return fail("table_unavailable", 404);
   // Counted in the database, so the cap holds across every server instance.
   if (!(await allowed(LIMITS.orderPerCaller(table.id, request.headers), LIMITS.orderPerTable(table.id)))) return fail("too_many", 429);
-  const r = await placeOrder(table, parsed.data, { source: "guest" });
+  // Seats are for staff (0063): a guest's order never carries one.
+  const r = await placeOrder(table, { items: parsed.data.items.map(({ seat, ...i }) => { void seat; return i; }) }, { source: "guest" });
   if (!r.ok) return Response.json({ error: "unavailable", unavailable: r.unavailable }, { status: 409 });
   await notifyStaff(table.venueId);
   await logTable(table.venueId, "guest", "order_placed", { tableId: table.id }, { items: parsed.data.items.reduce((n, i) => n + i.qty, 0) });
