@@ -337,3 +337,38 @@
 .tl-stepper { display: inline-flex; align-items: center; gap: 8px; }
 .tl-stepper b { min-width: 1.6em; text-align: center; font-size: 20px; }
 .tl-gone span:first-child { text-decoration: line-through; opacity: 0.55; }
+
+/* Incoming orders down the left (Saad, 22 Dec 2026). On a phone or portrait tablet it sits above the tables. */
+.tl-queue { display: grid; align-content: start; gap: 10px; padding: 16px; min-width: 0; }
+.tl-queue .tl-gh { margin: 0; display: flex; align-items: center; gap: 8px; }
+.tl-queue .tl-gh b { min-width: 26px; padding: 2px 8px; border-radius: 999px; background: var(--gold2); color: var(--on-gold); font-size: 14px; text-align: center; }
+.tl-queue ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.tl-qnone { margin: 0; color: var(--muted); font-size: 15px; }
+.tl-qrow { display: grid; gap: 6px; width: 100%; min-height: 64px; padding: 12px 14px; border-radius: 14px; border: 1px solid rgb(255 255 255 / 0.16); background: rgb(var(--shade-rgb) / 0.7); color: var(--text); text-align: start; font: inherit; cursor: pointer; }
+.tl-qrow.s-new { border-color: var(--gold2); border-inline-start-width: 4px; }
+.tl-qrow.picked { background: rgb(var(--gold-rgb) / 0.22); border-color: var(--gold2); }
+.tl-qhead { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.tl-qhead b { font: 700 20px/1.1 var(--sans); }
+.tl-qhead small { color: var(--muted); font-size: 13px; white-space: nowrap; }
+.tl-qlines { font-size: 15px; line-height: 1.35; overflow-wrap: anywhere; }
+@media (max-width: 899.98px) {
+  .tl-body { align-content: start; }
+  .tl-queue ul { grid-auto-flow: column; grid-auto-columns: minmax(220px, 70%); overflow-x: auto; padding-block-end: 4px; }
+}
+@media (min-width: 900px) {
+  .tl-queue { overflow-y: auto; border-inline-end: 1px solid rgb(255 255 255 / 0.12); background: rgb(var(--shade-rgb) / 0.45); }
+  .tl-body:not(.has-panel) { grid-template-columns: 280px minmax(0, 1fr); }
+  .tl-body.has-panel { grid-template-columns: 260px minmax(0, 1fr) 360px; }
+}
+/* Portrait tablet with a table open: three columns are too tight, so the orders run as a strip across the top. */
+@media (min-width: 900px) and (max-width: 1099.98px) {
+  .tl-body.has-panel { grid-template-columns: minmax(0, 1fr) 360px; grid-template-rows: auto minmax(0, 1fr); }
+  .tl-body.has-panel .tl-queue { grid-column: 1 / -1; border-inline-end: 0; border-block-end: 1px solid rgb(255 255 255 / 0.12); padding-block: 10px; }
+  .tl-body.has-panel .tl-queue ul { grid-auto-flow: column; grid-auto-columns: minmax(220px, 260px); overflow-x: auto; }
+}
+@media (min-width: 1200px) {
+  .tl-body:not(.has-panel) { grid-template-columns: 320px minmax(0, 1fr); }
+  .tl-body.has-panel { grid-template-columns: 300px minmax(0, 1fr) 400px; }
+}
+/* The change form's buttons: the main one takes the full row so its label never spills out. */
+.tl-change .tl-do { flex: 1 1 100%; white-space: normal; background: var(--gold2); border-color: var(--gold2); color: var(--on-gold); }

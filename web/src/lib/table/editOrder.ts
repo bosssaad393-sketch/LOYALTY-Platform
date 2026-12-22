@@ -2,10 +2,11 @@ import "server-only";
 import { db } from "../supabase";
 import { recordNotice } from "./notice";
 
-// Staff change a round that is not served yet: a dish's quantity, or a dish taken off. (More dishes = a new round, which
-// the kitchen prints as usual.) The kitchen gets a CHANGED slip with only what differs. Venue-filtered throughout.
+// Staff change a round that is not served yet: a dish's quantity up or down (up to 20, the order_items limit), or a dish
+// taken off (Saad, 22 Dec 2026: staff must be able to add to an order that came in). Other dishes = a new round. The kitchen gets a CHANGED slip with only what differs. Venue-filtered throughout.
 
 export type Edit = { lineId: string; qty: number }; // qty 0 = take the dish off
+const MAX_QTY = 20;
 
 export async function editOrder(venueId: string, staffId: string, orderId: string, edits: Edit[]): Promise<"ok" | "not_found" | "closed" | "nothing"> {
   const o = ((await db().from("orders").select("id, table_id, tab_id, status, created_at").eq("id", orderId).eq("venue_id", venueId).maybeSingle()).data ?? null) as { id: string; table_id: string; tab_id: string; status: string; created_at: string } | null;
@@ -20,7 +21,7 @@ export async function editOrder(venueId: string, staffId: string, orderId: strin
   for (const e of edits) {
     const l = byId.get(e.lineId);
     if (!l || !Number.isInteger(e.qty) || e.qty < 0 || e.qty === l.qty) continue;
-    if (e.qty > l.qty) continue; // adding more is a new round
+    if (e.qty > MAX_QTY) continue;
     if (e.qty === 0) {
       if ((await db().from("order_items").delete().eq("id", l.id).eq("venue_id", venueId).eq("order_id", orderId)).error) continue;
       removed.push({ name: l.name_en, nameAr: l.name_ar, qty: l.qty });

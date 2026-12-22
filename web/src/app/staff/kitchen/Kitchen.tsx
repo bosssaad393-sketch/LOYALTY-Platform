@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import PracticeBar from "../PracticeBar";
 import "./kitchen.css";
+import "../console.css";
 import { LangToggle, UiLangProvider, useT, type T, type UiLang } from "@/lib/uiLang";
 import { cleanStation, clockText, freshRounds, kitchenView, minutesSince, waitTone, type KitchenOrder, type KitchenTicket } from "@/lib/table/kitchen";
 import TablesLock, { lockTables } from "../TablesLock";

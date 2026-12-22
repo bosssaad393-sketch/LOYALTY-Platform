@@ -19,6 +19,7 @@ import { useUpsell } from "./useUpsell";
 import { canQueue, enqueue, flush, newRef, readOutbox, type Queued } from "./outbox";
 import { alertIds, filterCounts, freshIds, matchesFilter, tileFor, tillGroups, type BoardData, type BoardLine, type BoardTable, type Tile, type TillFilter } from "./tillState";
 import "./till.css";
+import "../console.css";
 import TablesLock, { lockTables } from "../TablesLock";
 import MoveForm, { type MoveTarget } from "../MoveForm";
 import { awayLine, awayOf, isApp, placeName, CHANNEL } from "../away";
@@ -366,6 +367,25 @@ function TillScreen({ venue, role, locked: startLocked = false }: { venue: strin
 
       {!data || !now ? <p className="tl-loading" role="status">{offline ? t("No connection. Trying again…") : t("Loading…")}</p> : (
         <div className={`tl-body${picked ? " has-panel" : ""}`}>
+          {/* Saad, 22 Dec 2026: tables that sent orders stand in a list on the left, oldest first; tap one to see it on the right. */}
+          <aside className="tl-queue" aria-label={t("Incoming orders")}>
+            <h2 className="tl-gh">{t("Incoming orders")} <b>{data.orders.length}</b></h2>
+            {data.orders.length === 0 ? <p className="tl-qnone">{t("No orders waiting.")}</p> : (
+              <ul>
+                {[...data.orders].sort((x, y) => x.at.localeCompare(y.at)).map((o) => {
+                  const tb = tiles.find((x) => x.label === o.table);
+                  return (
+                    <li key={o.id}>
+                      <button type="button" className={`tl-qrow s-${o.status}${tb && selected === tb.id ? " picked" : ""}`} disabled={!tb} onClick={() => tb && setSelected(tb.id)}>
+                        <span className="tl-qhead"><b>{data.away && awayOf(data.away, o.table) ? placeName(t, o.table, data.away) : o.table}</b><small>{o.source === "guest" ? t("QR") : t("Staff")} · {t("{n} min", { n: waited(o.at, now) })}</small></span>
+                        <span className="tl-qlines">{o.lines.map((l) => `${l.qty}× ${dish(t, l)}`).join(" · ")}</span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </aside>
           <section className="tl-floor" aria-label={t("Tables")}>
             <div className="tl-filters" role="group" aria-label={t("Show tables")}>
               {FILTERS.map(([f, label]) => (
@@ -554,7 +574,7 @@ function TablePanel({ label, tile, data, now, act, onClose, targets, onMoved, on
                   if (!edits.length) { setChanging(null); return; }
                   void act("order-edit", { orderId: o.id, edits }).then((ok) => { if (ok) setChanging(null); });
                 }}>
-                  <p className="tl-sub">{t("Lower a quantity or take a dish off. The kitchen gets a CHANGED slip. To add dishes, take a new order for this table.")}</p>
+                  <p className="tl-sub">{t("Add or take off. The kitchen gets a CHANGED slip.")}</p>
                   <ul className="tl-lines">
                     {o.lines.map((l) => {
                       const q = l.id ? changing.qty[l.id] ?? l.qty : l.qty;
@@ -564,6 +584,7 @@ function TablePanel({ label, tile, data, now, act, onClose, targets, onMoved, on
                           {l.id && <span className="tl-stepper">
                             <button type="button" className="tl-btn" aria-label={t("One less")} disabled={q <= 0} onClick={() => setChanging({ ...changing, qty: { ...changing.qty, [l.id as string]: q - 1 } })}>−</button>
                             <b>{q}</b>
+                            <button type="button" className="tl-btn" aria-label={t("One more")} disabled={q >= 20} onClick={() => setChanging({ ...changing, qty: { ...changing.qty, [l.id as string]: q + 1 } })}>+</button>
                             <button type="button" className="tl-btn tl-quiet" onClick={() => setChanging({ ...changing, qty: { ...changing.qty, [l.id as string]: 0 } })}>{t("Remove")}</button>
                           </span>}
                         </li>
@@ -571,14 +592,15 @@ function TablePanel({ label, tile, data, now, act, onClose, targets, onMoved, on
                     })}
                   </ul>
                   <div className="tl-whyacts">
-                    <button type="submit" className="tl-btn tl-do" disabled={busy}>{t("Save and tell the kitchen")}</button>
+                    <button type="submit" className="tl-btn tl-do" disabled={busy}>{t("Save")}</button>
                     <button type="button" className="tl-btn" onClick={() => setChanging(null)}>{t("Keep it")}</button>
                   </div>
+                  <button type="button" className="tl-btn tl-paneltake" onClick={() => { setChanging(null); onTake(); }}>{t("Add other dishes")}</button>
                 </form>
               ) : (
                 <>
                   <Lines lines={o.lines} />
-                  {o.lines.some((l) => l.id) && <button type="button" className="tl-btn" onClick={() => setChanging({ orderId: o.id, qty: {} })}>{t("Change this order")}</button>}
+                  {o.lines.some((l) => l.id) && <button type="button" className="tl-btn" onClick={() => setChanging({ orderId: o.id, qty: {} })}>{t("Add or change")}</button>}
                 </>
               )}
               <button type="button" className="tl-btn tl-do tl-serve" onClick={() => act("order", { orderId: o.id, action: "serve" })}>{t("Served")}</button>

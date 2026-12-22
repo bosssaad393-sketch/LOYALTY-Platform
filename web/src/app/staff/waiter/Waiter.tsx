@@ -13,6 +13,7 @@ import type { BoardData, BoardMenuItem } from "../till/tillState";
 import TablesLock, { lockTables } from "../TablesLock";
 import { needsMe, waiterAreas, waiterTile, type WaiterTile } from "./waiterState";
 import "./waiter.css";
+import "../console.css";
 
 const POLL_MS = 5000;
 const MAX = 20;

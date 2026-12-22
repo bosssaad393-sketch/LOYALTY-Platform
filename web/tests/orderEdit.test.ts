@@ -59,8 +59,13 @@ describe("changing a round that is not served yet", () => {
     expect(h.state.tables.orders!.find((o) => o.id === O1)!.status).toBe("cancelled");
     expect(notices()[1]).toMatchObject({ kind: "changed", removed: [{ name: "Karak", qty: 1 }] });
   });
-  it("refuses more than was ordered, a served round and another venue's round", async () => {
-    expect((await edit(json({ orderId: O1, edits: [{ lineId: id(51), qty: 5 }] }))).status).toBe(400);
+  it("adds more of a dish, up to 20, and tells the kitchen", async () => {
+    expect((await edit(json({ orderId: O1, edits: [{ lineId: id(51), qty: 5 }] }))).status).toBe(200);
+    expect(h.state.tables.order_items!.find((l) => l.id === id(51))!.qty).toBe(5);
+    expect(notices()[0]).toMatchObject({ kind: "changed", changed: [{ name: "Karak", from: 2, to: 5 }] });
+    expect((await edit(json({ orderId: O1, edits: [{ lineId: id(51), qty: 21 }] }))).status).toBe(400);
+  });
+  it("refuses a served round and another venue's round", async () => {
     h.state.tables.orders!.find((o) => o.id === O2)!.status = "served";
     expect((await edit(json({ orderId: O2, edits: [{ lineId: id(52), qty: 0 }] }))).status).toBe(409);
     h.staff = { ...h.staff!, venueId: id(99) };
