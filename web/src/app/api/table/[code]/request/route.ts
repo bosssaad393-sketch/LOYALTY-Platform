@@ -24,12 +24,13 @@ export async function POST(request: Request, ctx: RouteContext<"/api/table/[code
   const venue = await Promise.resolve().then(() => getVenue(table.venueSlug)).catch(() => null);
   if (venue?.card_mode === "visits" && !(await tableFloorOn(venue.id))) return fail("table_unavailable", 404);
   if (parsed.data.cancel) {
-    // A second tap on the waiter call takes it back (Saad, 22 Dec 2026). Only the waiter: bill and payment calls stay.
-    if (parsed.data.kind !== "waiter") return fail("bad_request");
-    await cancelRequest(table, "waiter");
+    // A second tap takes the call back (Saad, 22 Dec 2026): the waiter, or the bill with its cash / card-machine call.
+    const kinds = parsed.data.kind === "waiter" ? (["waiter"] as const) : parsed.data.kind === "bill" ? (["bill", "cash", "machine"] as const) : null;
+    if (!kinds) return fail("bad_request");
+    await cancelRequest(table, [...kinds]);
   } else {
     if (!(await allowed(LIMITS.callPerTable(table.id)))) return fail("too_many", 429);
-  // A new call wakes the staff's phones; a second tap on a call that is still open does not.
+    // A new call wakes the staff's phones; a second tap on a call that is still open does not.
     if (await addRequest(table, parsed.data.kind)) await notifyStaff(table.venueId);
   }
   return Response.json({ tab: await tableView(table, guestCardFrom(request.headers.get("cookie")), sentOrdersFrom(request.headers.get("cookie"))) });

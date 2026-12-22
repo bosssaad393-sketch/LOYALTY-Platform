@@ -181,9 +181,9 @@ export async function addRequest(table: { id: string; venueId: string }, kind: R
 }
 
 /** The guest takes back their own call before staff answer it. Deleted, not marked done, so it never counts as a served call. */
-export async function cancelRequest(table: { id: string; venueId: string }, kind: RequestKind): Promise<void> {
+export async function cancelRequest(table: { id: string; venueId: string }, kinds: RequestKind[]): Promise<void> {
   const tab = await ensureTab(table.id, table.venueId);
-  must(await db().from("table_requests").delete().eq("tab_id", tab.id).eq("venue_id", table.venueId).eq("kind", kind).is("handled_at", null).select("id"));
+  must(await db().from("table_requests").delete().eq("tab_id", tab.id).eq("venue_id", table.venueId).in("kind", kinds).is("handled_at", null).select("id"));
 }
 
 /**

@@ -391,10 +391,10 @@ export default function TableApp({ token, label, venueName, venueSlug, menu: ini
 
       <section className={`tb-calls rv${plain ? "" : " three"}`} style={{ "--i": 1 } as CSSProperties} aria-label={t("callsLabel")}>
         <button type="button" className={`tb-call${waiterAsked ? " on" : ""}`} aria-pressed={waiterAsked} disabled={calling} onClick={() => (waiterAsked ? call("waiter", true) : call("waiter"))}>
-          {t("calls.waiter")}{waiterAsked && <small>{t("calls.waiterOn")}</small>}
+          {t("calls.waiter")}{waiterAsked && <small>{t("calls.onCancel")}</small>}
         </button>
-        <button type="button" className={`tb-call${billAsked ? " on" : ""}`} aria-pressed={billAsked} disabled={billAsked || tab.totalFils <= 0} onClick={() => call("bill")}>
-          {t("calls.bill")}{billAsked && <small>{t("calls.onTheWay")}</small>}
+        <button type="button" className={`tb-call${billAsked ? " on" : ""}`} aria-pressed={billAsked} disabled={calling || (!billAsked && tab.totalFils <= 0)} onClick={() => (billAsked ? call("bill", true) : call("bill"))}>
+          {t("calls.bill")}{billAsked && <small>{t("calls.onCancel")}</small>}
         </button>
         <button type="button" hidden={plain} className={`tb-call${rewardAsked ? " on" : ""}`} aria-expanded={rewardOpen || rewardAsked} onClick={() => setRewardOpen((v) => !v)}>
           {t("calls.redeem")}{rewardAsked && <small>{t("calls.onTheWay")}</small>}
