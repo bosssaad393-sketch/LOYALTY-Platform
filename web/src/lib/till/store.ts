@@ -184,9 +184,21 @@ export async function shiftReport(venueId: string, shift: ShiftRow) {
   };
 }
 
-export async function closeShift(venueId: string, staffId: string, countedCashFils: number, note: string | null): Promise<{ ok: true; report: Awaited<ReturnType<typeof shiftReport>> } | { ok: false; reason: "no_shift" | "open_bills" }> {
+/** Tables with a bill still open: a shift cannot close until every one is paid or closed (Saad, 22 Dec 2026). */
+export async function openBillTables(venueId: string): Promise<string[]> {
+  const tabs = await rows<{ table_id: string | null }>(db().from("tabs").select("table_id").eq("venue_id", venueId).eq("status", "open"));
+  if (!tabs.length) return [];
+  const ids = [...new Set(tabs.map((x) => x.table_id).filter((x): x is string => !!x))];
+  const labels = ids.length ? await rows<{ id: string; label: string }>(db().from("venue_tables").select("id, label").eq("venue_id", venueId).in("id", ids)) : [];
+  const name = new Map(labels.map((l) => [l.id, l.label]));
+  return tabs.map((x) => (x.table_id ? name.get(x.table_id) ?? "?" : "?")).sort((a, b) => a.localeCompare(b, "en", { numeric: true }));
+}
+
+export async function closeShift(venueId: string, staffId: string, countedCashFils: number, note: string | null): Promise<{ ok: true; report: Awaited<ReturnType<typeof shiftReport>> } | { ok: false; reason: "no_shift" } | { ok: false; reason: "open_bills"; tables: string[] }> {
   const shift = await openShiftOf(venueId);
   if (!shift) return { ok: false, reason: "no_shift" };
+  const open = await openBillTables(venueId);
+  if (open.length) return { ok: false, reason: "open_bills", tables: open };
   const now = new Date().toISOString();
   const closed = must(await db().from("shifts").update({ closed_at: now, closed_by: staffId, counted_cash_fils: countedCashFils, note }).eq("id", shift.id).eq("venue_id", venueId).is("closed_at", null).select(SHIFT_COLUMNS)) as ShiftRow[];
   if (!closed.length) return { ok: false, reason: "no_shift" };

@@ -159,6 +159,22 @@ describe("shifts", () => {
     expect(z.body.report.shift.closedAt).toBeTruthy();
     expect((await shiftPOST(post({ action: "cash", kind: "in", amountFils: 100, reason: "Change" }))).status).toBe(409);
   });
+
+  it("several shifts a day; a shift cannot close while a bill is open (Saad, 22 Dec 2026)", async () => {
+    h.state.tables.shifts = [];
+    h.pinStaff = who(93, "owner");
+    expect((await shiftPOST(post({ action: "open", floatFils: 0 }))).status).toBe(200);
+    // TAB is still open: closing is refused and the open table is named.
+    const refused = await shiftPOST(post({ action: "close", countedCashFils: 0, pin: "123456" }));
+    expect(refused.status).toBe(409);
+    expect((await refused.json()).openBills).toEqual(["1"]);
+    expect((await json(await shiftGET(new Request("http://x/api/staff/shift")))).body.openBills).toEqual(["1"]);
+    h.state.tables.tabs.find((x) => x.id === TAB)!.status = "closed";
+    expect((await shiftPOST(post({ action: "close", countedCashFils: 0, pin: "123456" }))).status).toBe(200);
+    // The second shift of the same day.
+    expect((await shiftPOST(post({ action: "open", floatFils: 0 }))).status).toBe(200);
+    expect(h.state.tables.shifts.map((x) => x.z_no)).toEqual([1, 2]);
+  });
 });
 
 describe("money the owner can trust (0054)", () => {

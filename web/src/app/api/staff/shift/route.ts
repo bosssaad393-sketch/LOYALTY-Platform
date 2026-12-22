@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { fail } from "@/lib/staffApi";
 import { withBoard } from "@/lib/boardLock";
-import { closedBills, featureOn, cashMove, closeShift, lastShifts, openShift, openShiftOf, shiftById, shiftReport, tillReady } from "@/lib/till/store";
+import { closedBills, featureOn, cashMove, closeShift, lastShifts, openBillTables, openShift, openShiftOf, shiftById, shiftReport, tillReady } from "@/lib/till/store";
 import { managerApproval } from "@/lib/till/manager";
 
 /** The cashier's shift: the open shift's X report, or a past shift's Z report (?id=), and the last shifts. */
@@ -19,6 +19,7 @@ export async function GET(request: Request) {
       report: shift ? await shiftReport(staff.venueId, shift) : null,
       past: past.map((s) => ({ id: s.id, zNo: s.z_no, openedAt: s.opened_at, closedAt: s.closed_at })),
       settled,
+      openBills: await openBillTables(staff.venueId),
     });
   });
 }
@@ -50,6 +51,7 @@ export async function POST(request: Request) {
     const ok = await managerApproval(staff, d.pin, request);
     if (!ok.ok) return fail(ok.error, ok.status);
     const r = await closeShift(staff.venueId, ok.approverId, d.countedCashFils, d.note || null);
+    if (!r.ok && r.reason === "open_bills") return Response.json({ error: "Close every open bill before closing the shift.", openBills: r.tables }, { status: 409 });
     if (!r.ok) return fail("No shift is open.", 409);
     return Response.json({ ok: true, report: r.report });
   });

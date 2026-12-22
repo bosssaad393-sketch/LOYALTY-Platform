@@ -18,7 +18,7 @@ const label = (k: string) => METHOD.find(([m]) => m === k)?.[1] ?? k;
 
 type Totals = { floatFils: number; byMethod: Record<string, number>; cashInFils: number; cashOutFils: number; expectedCashFils: number; countedCashFils: number | null; overShortFils: number | null; tipsFils?: number; tipsByMethod?: Record<string, number>; debtPaidFils?: number; debtPaidByMethod?: Record<string, number>; bills: number; salesFils: number; discountFils: number; voidFils: number; vatFils: number };
 type Report = { shift: { id: string; zNo: number; openedAt: string; closedAt: string | null; note: string | null }; totals: Totals; moves: { kind: "in" | "out"; amountFils: number; reason: string; at: string }[] };
-type Data = { ready: boolean; open: string | null; report: Report | null; past: { id: string; zNo: number; openedAt: string; closedAt: string | null }[]; settled: { id: string; table: string; closedAt: string; method: string | null; receiptNo: number | null; totalFils: number | null }[] };
+type Data = { ready: boolean; open: string | null; report: Report | null; past: { id: string; zNo: number; openedAt: string; closedAt: string | null }[]; settled: { id: string; table: string; closedAt: string; method: string | null; receiptNo: number | null; totalFils: number | null }[]; openBills?: string[] };
 
 export default function Shift({ lang = "en", ...props }: { lang?: UiLang; venue: string; isManager: boolean }) {
   return <UiLangProvider lang={lang}><ShiftScreen {...props} /></UiLangProvider>;
@@ -50,7 +50,7 @@ function ShiftScreen({ venue, isManager }: { venue: string; isManager: boolean }
     setBusy(false);
     if (!res) { setError(t("No connection. Try again.")); return false; }
     const d = await res.json().catch(() => ({}));
-    if (!res.ok) { setError(t(typeof d.error === "string" ? d.error : "Something went wrong.")); return false; }
+    if (!res.ok) { setError(t(typeof d.error === "string" ? d.error : "Something went wrong.")); if (Array.isArray(d.openBills)) await load(view); return false; }
     await load(view);
     return true;
   }
@@ -58,7 +58,7 @@ function ShiftScreen({ venue, isManager }: { venue: string; isManager: boolean }
   const r = data?.report;
   const open = !!r && !r.shift.closedAt;
   return (
-    <div className="tl sh">
+    <div className="tl sh" dir={t.dir} lang={t.lang}>
       <header className="tl-top">
         <span className="tl-venue">{venue} · {t("Shift")}</span>
         <nav className="sh-nav">
@@ -76,7 +76,15 @@ function ShiftScreen({ venue, isManager }: { venue: string; isManager: boolean }
             {r && <ReportView report={r} />}
             {open && !view && <CashForm busy={busy} onSave={(kind, amountFils, reason) => post({ action: "cash", kind, amountFils, reason })} />}
             {open && !view && <DebtForm busy={busy} onSettle={(accountId, method, amountFils) => post({ settle: true, accountId, method, amountFils })} />}
-            {open && !view && <CloseForm busy={busy} isManager={isManager} expected={r.totals.expectedCashFils} onClose={(countedCashFils, note, pin) => post({ action: "close", countedCashFils, note, ...(pin ? { pin } : {}) })} />}
+            {open && !view && (data.openBills?.length ?? 0) > 0 && (
+              <section className="tl-why sh-blocked">
+                <h2>{t("Close the shift (Z)")}</h2>
+                <p className="tl-banner bad">{t("The shift can close once every bill is paid. Still open: {n}", { n: data.openBills!.length })}</p>
+                <p className="sh-opentables">{data.openBills!.map((x, i) => <span key={i} className="tl-chip">{t("Table {n}", { n: x })}</span>)}</p>
+                <a className="tl-btn" href="/staff/till">{t("Back to the till")}</a>
+              </section>
+            )}
+            {open && !view && !(data.openBills?.length) && <CloseForm busy={busy} isManager={isManager} expected={r.totals.expectedCashFils} onClose={(countedCashFils, note, pin) => post({ action: "close", countedCashFils, note, ...(pin ? { pin } : {}) })} />}
             {r && <button type="button" className="tl-btn sh-print" onClick={() => window.print()}>{r.shift.closedAt ? t("Print Z report") : t("Print X report")}</button>}
           </section>
           <aside className="sh-side">
