@@ -2,6 +2,7 @@
 
 import TabGuests from "./TabGuests";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { DishPhotos, photoMap, Thumb } from "./DishPhoto";
 import PracticeBar from "../PracticeBar";
 import { bahrainTime, filsMoney } from "@/lib/format";
 import { minutesBetween } from "@/lib/table/rules";
@@ -293,7 +294,7 @@ function TillScreen({ venue, role, locked: startLocked = false }: { venue: strin
   }, [data, zoned, zones, zone]);
   const tiles = useMemo(() => groups.flatMap((g) => g.tiles), [groups]);
   // Dish name -> its photo, for the small pictures on the order cards (Saad, 22 Dec 2026).
-  const photoOf = useMemo(() => new Map((data?.menu ?? []).flatMap((sec) => sec.items.filter((it) => it.imageUrl).map((it) => [it.name, it.imageUrl as string] as const))), [data?.menu]);
+  const photoOf = useMemo(() => photoMap(data?.menu), [data?.menu]);
   const counts = filterCounts(tiles);
   const closeScan = useCallback(() => setScan(false), []);
   const closePanel = useCallback(() => setSelected(null), []);
@@ -331,6 +332,7 @@ function TillScreen({ venue, role, locked: startLocked = false }: { venue: strin
   if (locked) return <TablesLock venue={venue} onOpen={() => { setLocked(false); void load(); }} />;
 
   return (
+    <DishPhotos value={photoOf}>
     <main className="tl" dir={t.dir} lang={t.lang}>
       <header className="tl-top">
         <div className="tl-id">
@@ -417,7 +419,7 @@ function TillScreen({ venue, role, locked: startLocked = false }: { venue: strin
                     <li key={o.id}>
                       <button type="button" className={`tl-qrow s-${o.status}${tb && selected === tb.id ? " picked" : ""}`} disabled={!tb} onClick={() => tb && setSelected(tb.id)}>
                         <span className="tl-qhead"><b>{data.away && awayOf(data.away, o.table) ? placeName(t, o.table, data.away) : o.table}</b><small>{o.source === "guest" ? t("From the table QR") : t("From the till")} · {t("{n} min", { n: waited(o.at, now) })}</small></span>
-                        <span className="tl-qlines">{o.lines.map((l) => `${l.qty}× ${dish(t, l)}`).join(" · ")}</span>
+                        <span className="tl-thumbs">{o.lines.slice(0, 6).map((l, i) => <Thumb key={i} name={l.name} />)}</span><span className="tl-qlines">{o.lines.map((l) => `${l.qty}× ${dish(t, l)}`).join(" · ")}</span>
                       </button>
                     </li>
                   );
@@ -454,13 +456,13 @@ function TillScreen({ venue, role, locked: startLocked = false }: { venue: strin
                       {c.rounds.map((r) => (
                         <div key={r.id} className={`oo-round${waited(r.at, now) >= 20 ? " oo-round-late" : ""}`}>
                           <p className="oo-round-meta"><span>{t("New")}{r.source === "guest" ? ` · ${t("QR")}` : ""}</span><span>{t("sent {n} min ago", { n: waited(r.at, now) })}</span></p>
-                          <ul className="oo-dishes">{r.lines.map((l, i) => <li key={i}>{photoOf.get(l.name) ? <img className="tl-othumb" src={photoOf.get(l.name)} alt="" loading="lazy" /> : <i className="tl-othumb" />}<b dir="ltr">{l.qty} ×</b> <span>{dish(t, l)}{l.note ? ` · ${l.note}` : ""}</span></li>)}</ul>
+                          <ul className="oo-dishes">{r.lines.map((l, i) => <li key={i}><Thumb name={l.name} /><b dir="ltr">{l.qty} ×</b> <span>{dish(t, l)}{l.note ? ` · ${l.note}` : ""}</span></li>)}</ul>
                         </div>
                       ))}
                       {c.served.length > 0 && (
                         <div className="oo-round oo-served">
                           <p className="oo-round-meta"><span>{t("Served")}</span></p>
-                          <ul className="oo-dishes">{c.served.map((l, i) => <li key={i}>{photoOf.get(l.name) ? <img className="tl-othumb" src={photoOf.get(l.name)} alt="" loading="lazy" /> : <i className="tl-othumb" />}<b dir="ltr">{l.qty} ×</b> <span>{dish(t, l)}</span></li>)}</ul>
+                          <ul className="oo-dishes">{c.served.map((l, i) => <li key={i}><Thumb name={l.name} /><b dir="ltr">{l.qty} ×</b> <span>{dish(t, l)}</span></li>)}</ul>
                         </div>
                       )}
                       {c.totalFils !== null && <p className="oo-total"><span>{t("Bill so far")}</span><b>{money(c.totalFils)}</b></p>}
@@ -551,6 +553,7 @@ function TillScreen({ venue, role, locked: startLocked = false }: { venue: strin
           sendAway={async (details, items) => { const made = await actMade("away", { details, items }); if (made) setSelected(made); return Boolean(made); }} />
       )}
     </main>
+    </DishPhotos>
   );
 }
 
@@ -559,7 +562,7 @@ function Lines({ lines }: { lines: BoardLine[] }) {
   const t = useT();
   return (
     <ul className="tl-lines">
-      {lines.map((l, i) => <li key={i}><b>{l.qty}×</b> <span>{dish(t, l)}{l.pos && <small className="pos">Invo: {l.posGroup ? `${l.posGroup} › ` : ""}{l.pos}</small>}{l.note && <small>{l.note}</small>}</span></li>)}
+      {lines.map((l, i) => <li key={i} className="tl-pline"><Thumb name={l.name} /><b>{l.qty}×</b> <span>{dish(t, l)}{l.pos && <small className="pos">Invo: {l.posGroup ? `${l.posGroup} › ` : ""}{l.pos}</small>}{l.note && <small>{l.note}</small>}</span></li>)}
     </ul>
   );
 }
@@ -665,8 +668,8 @@ export function TablePanel({ label, tile, data, now, act, onClose, targets, onMo
                     {o.lines.map((l) => {
                       const q = l.id ? changing.qty[l.id] ?? l.qty : l.qty;
                       return (
-                        <li key={l.id ?? l.name} className={q === 0 ? "tl-gone" : ""}>
-                          <span>{dish(t, l)}</span>
+                        <li key={l.id ?? l.name} className={`tl-pline${q === 0 ? " tl-gone" : ""}`}>
+                          <Thumb name={l.name} /><span>{dish(t, l)}</span>
                           {l.id && <span className="tl-stepper">
                             <button type="button" className="tl-btn" aria-label={t("One less")} disabled={q <= 0} onClick={() => setChanging({ ...changing, qty: { ...changing.qty, [l.id as string]: q - 1 } })}>−</button>
                             <b>{q}</b>
@@ -729,7 +732,7 @@ export function TablePanel({ label, tile, data, now, act, onClose, targets, onMo
             <div className="tl-row tl-billtop"><span>{t("Tab total")}</span><b>{money(tab.totalFils)}</b></div>
             {(tab.lines ?? []).length > 0 && (
               <ul className="tl-billlines">
-                {tab.lines!.map((l) => <li key={`${l.name}|${l.priceFils}`}><span>{l.qty}× {dish(t, l)}</span><span>{money(l.priceFils * l.qty)}</span></li>)}
+                {tab.lines!.map((l) => <li key={`${l.name}|${l.priceFils}`} className="tl-pline"><Thumb name={l.name} /><span>{l.qty}× {dish(t, l)}</span><span>{money(l.priceFils * l.qty)}</span></li>)}
               </ul>
             )}
             {data.till?.features.floor && <TabName tab={tab} act={act} />}

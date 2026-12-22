@@ -107,3 +107,12 @@
 :root .tl-cards .oo-dishes li { display: flex; align-items: center; gap: 8px; }
 :root .tl-cards .tl-othumb { flex: none; width: 34px; height: 34px; border-radius: 6px; object-fit: cover; background: rgb(255 255 255 / 0.06); }
 :root .tl-cards .oo-dishes b { min-width: 2.2em; }
+/* Menu photos on every dish line of the till and the Sunmi (22 Dec 2026). */
+:root .tl .tl-othumb { flex: none; inline-size: 34px; block-size: 34px; border-radius: 6px; object-fit: cover; background: rgb(255 255 255 / 0.06); display: inline-block; vertical-align: middle; }
+:root .tl .tl-pline { display: flex; align-items: center; gap: 8px; }
+:root .tl .tl-pline > span + span { margin-inline-start: auto; }
+:root .tl .tl-thumbs { display: flex; gap: 4px; flex-wrap: wrap; }
+:root .tl .tl-thumbs .tl-othumb { inline-size: 28px; block-size: 28px; }
+:root .tl .tl-thumbs i.tl-othumb { display: none; }
+:root .tl .tl-tline { align-items: center; gap: 8px; }
+:root .tl .tl-tline { grid-template-columns: auto minmax(0, 1fr) auto auto; }

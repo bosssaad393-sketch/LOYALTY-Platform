@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { DishPhotos, photoMap, Thumb } from "../staff/till/DishPhoto";
 import PracticeBar from "../staff/PracticeBar";
 import { bahrainTime, filsMoney } from "@/lib/format";
 import { tx } from "@/lib/uiArabic";
@@ -248,6 +249,7 @@ function DeviceScreen({ venue, staffName, role, locked: startLocked = false }: {
   };
 
   return (
+    <DishPhotos value={photoMap(data?.menu)}>
     <main className="tl dv" dir={t.dir} lang={t.lang}>
       <header className="dv-top">
         <div className="dv-id">
@@ -317,7 +319,7 @@ function DeviceScreen({ venue, staffName, role, locked: startLocked = false }: {
                             <span className={`dv-src${fromQr(o) ? " qr" : ""}`}>{fromQr(o) ? t("From the table QR") : t("From the till")}</span>
                             <small>{t("{n} min", { n: o.minutes })}</small>
                           </span>
-                          <span className="dv-rowtext">{o.lines.map((l) => `${l.qty}× ${dish(t, l)}`).join(" · ")}</span>
+                          <span className="tl-thumbs">{o.lines.slice(0, 6).map((l, i) => <Thumb key={i} name={l.name} />)}</span><span className="dv-rowtext">{o.lines.map((l) => `${l.qty}× ${dish(t, l)}`).join(" · ")}</span>
                         </button>
                       </li>
                     ))}
@@ -413,5 +415,6 @@ function DeviceScreen({ venue, staffName, role, locked: startLocked = false }: {
           sendAway={async (details, items) => { made.current = null; const ok = await act("away", { details, items }); if (ok && made.current) setOpen(made.current); return ok && Boolean(made.current); }} />
       )}
     </main>
+    </DishPhotos>
   );
 }

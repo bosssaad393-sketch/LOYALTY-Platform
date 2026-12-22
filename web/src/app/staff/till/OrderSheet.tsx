@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { suggestFor } from "@/lib/till/upsell";
 import { filsMoney } from "@/lib/format";
 import { useT } from "@/lib/uiLang";
+import { Thumb } from "./DishPhoto";
 import type { BoardData, BoardMenuItem } from "./tillState";
 import { chosenOptions, optionWords } from "@/lib/table/rules";
 import { addLine, bumpLine, fromFils, ticketItems, ticketTotal, unitFils, type TicketLine } from "@/lib/table/ticket";
@@ -210,7 +211,7 @@ export default function OrderSheet({ data, tableId: startTable, error, send, sen
                 <details className="tl-ontab">
                   <summary><span>{t("Already on the bill")}</span><b>{filsMoney(tab.totalFils)}</b></summary>
                   <ul className="tl-billlines">
-                    {tab.lines!.map((l) => <li key={`${l.name}|${l.priceFils}`}><span>{l.qty}× {nm(l)}</span><span>{filsMoney(l.priceFils * l.qty)}</span></li>)}
+                    {tab.lines!.map((l) => <li key={`${l.name}|${l.priceFils}`} className="tl-pline"><Thumb name={l.name} /><span>{l.qty}× {nm(l)}</span><span>{filsMoney(l.priceFils * l.qty)}</span></li>)}
                   </ul>
                 </details>
               )}
@@ -235,6 +236,7 @@ export default function OrderSheet({ data, tableId: startTable, error, send, sen
                     return (
                       <li key={l.key}>
                         <div className="tl-tline">
+                          {i.imageUrl ? <img className="tl-othumb" src={i.imageUrl} alt="" loading="lazy" /> : <i className="tl-othumb" aria-hidden="true" />}
                           <span className="tl-dname">{l.seat ? <em className="tl-seat">{t("S{n}", { n: l.seat })}</em> : null}{nm(i)}{opts && <small className="tl-topts">{opts}</small>}</span>
                           <span className="tl-step">
                             <button type="button" aria-label={t("One less {name}", { name: nm(i) })} onClick={() => setTicket((x) => bumpLine(x, l.key, -1, MAX))}>−</button>
