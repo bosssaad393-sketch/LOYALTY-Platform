@@ -22,6 +22,8 @@ import AutoMessages from "./AutoMessages";
 import Activity from "./Activity";
 import Bookings from "./Bookings";
 import Orders from "./Orders";
+import Reports from "./Reports";
+import Hr from "./Hr";
 import Sales from "./Sales";
 import StockOverview from "./StockOverview";
 import Games from "./Games";
@@ -39,6 +41,7 @@ const TABS: { id: Tab; label: string; ownerOnly?: boolean; pointsOnly?: boolean;
   { id: "overview", label: tx("Overview") },
   { id: "service", label: tx("Tables and menu"), pointsOnly: true },
   { id: "sales", label: tx("Sales"), pointsOnly: true },
+  { id: "reports", label: tx("Reports"), pointsOnly: true },
   { id: "orders", label: tx("Orders"), pointsOnly: true },
   { id: "stock", label: tx("Stock"), pointsOnly: true },
   { id: "bookings", label: tx("Bookings"), visitOnly: true },
@@ -52,6 +55,7 @@ const TABS: { id: Tab; label: string; ownerOnly?: boolean; pointsOnly?: boolean;
   { id: "messages", label: tx("Automatic messages"), visitOnly: true },
   { id: "assistant", label: tx("Assistant"), ownerOnly: true, pointsOnly: true, notVisit: true },
   { id: "team", label: tx("Team"), ownerOnly: true },
+  { id: "hr", label: tx("HR"), ownerOnly: true, pointsOnly: true },
   { id: "activity", label: tx("Activity"), ownerOnly: true, visitOnly: true },
   { id: "privacy", label: tx("Data and privacy"), ownerOnly: true },
 ];
@@ -193,6 +197,8 @@ function OwnerScreen({ initialMe, initialTab = "overview", brand, sample = null,
               {current === "offers" && <Offers call={call} isOwner={isOwner} venue={venue} composeSignal={compose} visitVenue={visitVenue} />}
               {current === "assistant" && isOwner && !stampVenue && <Assistant call={call} />}
               {current === "team" && isOwner && <Team call={call} />}
+              {current === "reports" && !stampVenue && <Reports call={call} />}
+              {current === "hr" && isOwner && <Hr call={call} />}
               {current === "privacy" && isOwner && <Privacy call={call} venue={venue} visitVenue={visitVenue} />}
               {current === "branches" && visitVenue && <Branches call={call} isOwner={isOwner} />}
               {current === "gifts" && visitVenue && <Gifts call={call} isOwner={isOwner} />}

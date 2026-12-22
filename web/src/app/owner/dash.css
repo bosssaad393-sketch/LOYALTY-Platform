@@ -71,3 +71,56 @@
 @media (min-width: 900px) and (max-width: 1099px) {
   .sd-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* Reports and HR (22 Dec 2026): days as folding rows, shifts and people as "Being ordered now" cards. */
+.rp-filters { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
+.rp-print { margin-inline-start: auto; }
+.rp-check { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.rp-range { color: var(--muted); margin: 8px 0 16px; }
+.rp-day { border-top: 1px solid var(--ow-rule); padding-block: 12px; }
+.rp-day > summary { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; cursor: pointer; list-style: none; padding-block: 6px; }
+.rp-day > summary::-webkit-details-marker { display: none; }
+.rp-dayname { font: 600 var(--fs-xl, 20px)/1.2 var(--serif); }
+.rp-daysum { display: grid; justify-items: end; gap: 2px; }
+.rp-daysum b { font: 600 18px/1 var(--sans); font-variant-numeric: tabular-nums; }
+.rp-daysum small { color: var(--muted); }
+.rp-groups { grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); margin-top: 12px; }
+.rp-card { gap: 14px; }
+.rp-off { opacity: 0.6; }
+.rp-who { color: var(--muted); font-size: var(--fs-sm, 14px); margin: -6px 0 0; }
+.rp-sec h4 { margin: 0 0 8px; font: 700 12px/1.2 var(--sans); letter-spacing: 0.14em; text-transform: uppercase; color: var(--dim); }
+.rp-sec .oo-dishes li { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-items: baseline; }
+.rp-sec .oo-dishes small { color: var(--muted); font-variant-numeric: tabular-nums; }
+.rp-sum { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px 16px; margin: 0; }
+.rp-sum div { display: grid; gap: 2px; }
+.rp-sum dt { color: var(--muted); font-size: 13px; }
+.rp-sum dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.rp-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.rp-table th, .rp-table td { text-align: start; padding: 8px 8px 8px 0; border-top: 1px solid var(--ow-rule); font-variant-numeric: tabular-nums; }
+.rp-table thead th { border-top: 0; color: var(--dim); font-size: 12px; font-weight: 600; }
+.rp-table tbody th { font-weight: 600; }
+.rp-bars { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.rp-bars li { display: grid; grid-template-columns: 1fr auto auto; gap: 4px 10px; align-items: baseline; }
+.rp-bars small { color: var(--muted); }
+.rp-bars b { font-variant-numeric: tabular-nums; }
+.rp-bars i { grid-column: 1 / -1; display: block; block-size: 4px; border-radius: 2px; background: var(--ow-rule); }
+.rp-bars i em { display: block; block-size: 100%; border-radius: 2px; background: var(--gold); }
+.rp-tiles { list-style: none; margin: 0 0 18px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.rp-tiles li { display: grid; gap: 4px; padding: 14px; background: var(--surface); border: 1px solid var(--ow-frame); border-inline-start: 3px solid var(--gold); border-radius: var(--r-tight); }
+.rp-tiles small { color: var(--muted); font-size: 13px; }
+.rp-tiles b { font: 600 24px/1.1 var(--sans); font-variant-numeric: tabular-nums; }
+.rp-note { margin-top: 16px; }
+@media (max-width: 640px) { .rp-table thead { display: none; } .rp-table tr { display: grid; grid-template-columns: 1fr 1fr; padding: 8px 0; border-top: 1px solid var(--ow-rule); } .rp-table th, .rp-table td { border: 0; padding: 2px 0; } }
+@media print { .rp-filters, .ow-nav, .ow-tabs { display: none !important; } .rp-day { break-inside: avoid; } .rp-day:not([open]) > *:not(summary) { display: block; } }
+/* More sections (Reports, HR): the side menu scrolls inside the glass panel instead of running under the sign-in line. */
+@media (min-width: 900px) {
+  .ow-side > .ow-nav { align-self: stretch; min-height: 0; overflow-y: auto; margin-top: 28px; }
+  .ow-side > .ow-nav a, .ow-side > .ow-nav button { padding-block: 6px; }
+}
+.rp-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.rp-kinds { margin: 4px 0 16px; }
+.rp-chip { min-height: 40px; padding: 8px 14px; border: 1px solid var(--ow-frame); border-radius: 999px; background: var(--surface); color: var(--text); font: 600 14px/1 var(--sans); cursor: pointer; }
+.rp-chip[aria-pressed="true"] { background: var(--gold); border-color: var(--gold); color: var(--deep, #10231a); }
+.rp-chip:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.rp-over, .rp-wide { margin-bottom: 14px; overflow-x: auto; }
+@media print { .rp-kinds { display: none !important; } }
