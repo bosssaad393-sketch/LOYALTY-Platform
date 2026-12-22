@@ -83,3 +83,19 @@
 :root .tl-calls { gap: 6px; padding: 6px 10px 0; }
 :root .tl-callmsg { padding: 5px; border-radius: 12px; gap: 3px; }
 :root .dv-calls { padding: 0 0 4px; }
+
+/* Till order cards = the owner's "Being ordered now" cards (Saad, 22 Dec 2026: every design follows that look). */
+:root .tl-cards { --ow-rule: rgb(var(--gold-rgb) / 0.18); --ow-frame: rgb(var(--gold-rgb) / 0.3); min-width: 0; overflow-y: auto; padding: 12px; }
+:root .tl-cards .oo-live { grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 12px; }
+:root .tl-cards .tl-ocard { cursor: pointer; padding: 16px; }
+:root .tl-cards .tl-ocard.picked { outline: 2px solid var(--gold2); outline-offset: 2px; }
+:root .tl-cards .tl-callmsg { width: auto; min-height: 0; background: var(--surface); color: var(--text); border: 1px solid var(--ow-frame); border-inline-start: 3px solid var(--gold); border-radius: var(--r-tight); }
+:root .tl-cards .tl-callmsg.late { box-shadow: none; border-inline-start-color: var(--bad); }
+:root .tl-cards .tl-callopen b { font: 600 var(--fs-2xl)/1.2 var(--serif); }
+:root .tl-cards .tl-callopen span { color: var(--gold2); font-size: 16px; }
+:root .tl-cards .tl-calldone { background: var(--gold2); color: var(--on-gold); }
+:root .tl:not(.dv) .tl-body.is-cards:not(.has-panel) { grid-template-columns: minmax(0, 1fr); }
+:root .tl:not(.dv) .tl-body.is-cards.has-panel { grid-template-columns: minmax(0, 1fr) 360px; }
+:root .tl-boardsw { display: inline-flex; gap: 4px; }
+:root .tl-boardsw button { min-height: 40px; padding: 0 14px; border: 1px solid rgb(255 255 255 / 0.3); border-radius: 999px; background: transparent; color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+:root .tl-boardsw button.on { background: #fff; color: #0d1a14; border-color: #fff; }

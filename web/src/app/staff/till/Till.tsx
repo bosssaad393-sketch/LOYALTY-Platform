@@ -31,6 +31,19 @@ const HIDDEN_EVERY = 4;
 const money = filsMoney;
 /** A dish name in the screen's language: Arabic when the screen is Arabic and the dish has an Arabic name. */
 const dish = (t: T, x: { name: string; nameAr?: string | null }) => (t.lang === "ar" && x.nameAr) || x.name;
+/** One card per table with something open: rounds not served yet (oldest first), what was served, the bill so far. */
+function orderCards(data: BoardData, now: string) {
+  const labels = new Set([...data.orders.map((o) => o.table), ...data.tabs.map((x) => x.table)]);
+  return [...labels].map((table) => {
+    const rounds = data.orders.filter((o) => o.table === table).sort((a, b) => a.at.localeCompare(b.at));
+    const tab = data.tabs.find((x) => x.table === table);
+    // Served = what is on the bill minus what is still waiting.
+    const left = new Map<string, number>();
+    for (const r of rounds) for (const l of r.lines) left.set(l.name, (left.get(l.name) ?? 0) + l.qty);
+    const served = (tab?.lines ?? []).map((l) => { const w = Math.min(l.qty, left.get(l.name) ?? 0); left.set(l.name, (left.get(l.name) ?? 0) - w); return { ...l, qty: l.qty - w }; }).filter((l) => l.qty > 0);
+    return { table, rounds, served, totalFils: tab ? tab.totalFils : null, wait: rounds.length ? waited(rounds[0].at, now) : 0 };
+  }).sort((a, b) => b.wait - a.wait || a.table.localeCompare(b.table, undefined, { numeric: true }));
+}
 const waited = (from: string, now: string) => Math.max(0, Math.floor(minutesBetween(from, now)));
 /** A round waiting this long is marked late, as on the board. */
 const LATE_MIN = 15;
@@ -263,6 +276,8 @@ function TillScreen({ venue, role, locked: startLocked = false }: { venue: strin
   const zones = useMemo(() => (data ? zonesOf(data.tables) : []), [data]);
   const [zone, setZone] = useState<string | null>(null);
   const [view, setView] = useState<"grid" | "plan">("grid");
+  // Saad, 22 Dec 2026: the till iPad opens on order cards (like the owner's "Being ordered now"); Tables is one tap away.
+  const [board, setBoard] = useState<"cards" | "tables">("cards");
   const [arranging, setArranging] = useState(false);
   const inZone = useCallback((tb: { zone?: string | null }) => !zone || (tb.zone ?? "").toLowerCase() === zone.toLowerCase(), [zone]);
   const groups = useMemo(() => {
@@ -320,6 +335,10 @@ function TillScreen({ venue, role, locked: startLocked = false }: { venue: strin
           <p className="tl-clock" aria-label={t("Time now")}>{now && <time dateTime={now}>{bahrainTime(now)}</time>}</p>
         </div>
         <div className="tl-tools">
+          <span className="tl-boardsw" role="group" aria-label={t("Show")}>
+            <button type="button" className={board === "cards" ? "on" : ""} aria-pressed={board === "cards"} onClick={() => setBoard("cards")}>{t("Orders")}</button>
+            <button type="button" className={board === "tables" ? "on" : ""} aria-pressed={board === "tables"} onClick={() => setBoard("tables")}>{t("Tables")}</button>
+          </span>
           <button type="button" className="tl-btn tl-ordernew" onClick={() => setTaking(selected)}>{t("Take order")}</button>
           <button type="button" className="tl-btn tl-scanbtn" onClick={() => setScan(true)}>{t("Scan card")}</button>
           {bookingsOn && <button type="button" className="tl-btn tl-link rv-open" onClick={() => setDiary(null)}>{t("Reservations")}{requests > 0 && <b className="rv-badge" aria-label={t("{n} requests to answer", { n: requests })}>{requests}</b>}</button>}
@@ -357,7 +376,7 @@ function TillScreen({ venue, role, locked: startLocked = false }: { venue: strin
       )}
       <div role="alert">{error && <p className="tl-banner bad">{error}</p>}</div>
       {/* Saad, 22 Dec 2026: a guest calling for the waiter or the bill gets its own message, not only a badge on the tile. */}
-      {data && now && data.calls.length > 0 && (
+      {board === "tables" && data && now && data.calls.length > 0 && (
         <ul className="tl-calls" aria-label={t("Guests calling")}>
           {[...data.calls].sort((x, y) => x.at.localeCompare(y.at)).map((c) => {
             const tb = tiles.find((x) => x.label === c.table);
@@ -383,9 +402,9 @@ function TillScreen({ venue, role, locked: startLocked = false }: { venue: strin
       )}
 
       {!data || !now ? <p className="tl-loading" role="status">{offline ? t("No connection. Trying again…") : t("Loading…")}</p> : (
-        <div className={`tl-body${picked ? " has-panel" : ""}`}>
+        <div className={`tl-body${picked ? " has-panel" : ""}${board === "cards" ? " is-cards" : ""}`}>
           {/* Saad, 22 Dec 2026: tables that sent orders stand in a list on the left, oldest first; tap one to see it on the right. */}
-          <aside className="tl-queue" aria-label={t("Incoming orders")}>
+          {board === "tables" && <aside className="tl-queue" aria-label={t("Incoming orders")}>
             <h2 className="tl-gh">{t("Incoming orders")} <b>{data.orders.length}</b></h2>
             {data.orders.length === 0 ? <p className="tl-qnone">{t("No orders waiting.")}</p> : (
               <ul>
@@ -402,8 +421,54 @@ function TillScreen({ venue, role, locked: startLocked = false }: { venue: strin
                 })}
               </ul>
             )}
-          </aside>
-          <section className="tl-floor" aria-label={t("Tables")}>
+          </aside>}
+          {board === "cards" && (
+            <section className="tl-cards" aria-label={t("Orders")}>
+              <ul className="oo-live tl-cardgrid">
+                {[...data.calls].sort((x, y) => x.at.localeCompare(y.at)).map((c) => {
+                  const tb = tiles.find((x) => x.label === c.table);
+                  return (
+                    <li key={c.id} className={`tl-callmsg k-${c.kind}${waited(c.at, now) >= 5 ? " late" : ""}`}>
+                      <button type="button" className="tl-callopen" disabled={!tb} onClick={() => tb && setSelected(tb.id)}>
+                        <b>{data.away && awayOf(data.away, c.table) ? placeName(t, c.table, data.away) : c.table}</b>
+                        <span>{t(MARK[c.kind] ?? CALL[c.kind] ?? c.kind)}</span>
+                        <small>{t("{n} min", { n: waited(c.at, now) })}</small>
+                      </button>
+                      <button type="button" className="tl-calldone" onClick={() => act("request", { requestId: c.id })}>{t("Done")}</button>
+                    </li>
+                  );
+                })}
+                {orderCards(data, now).map((c) => {
+                  const tb = tiles.find((x) => x.label === c.table);
+                  const late = c.wait >= 20;
+                  return (
+                    <li key={c.table} className={`oo-card tl-ocard${c.rounds.length ? "" : " oo-calm"}${late ? " oo-late" : ""}${tb && selected === tb.id ? " picked" : ""}`} role="button" tabIndex={tb ? 0 : -1}
+                      onClick={() => tb && setSelected(tb.id)} onKeyDown={(e) => { if (tb && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); setSelected(tb.id); } }}>
+                      <div className="oo-card-head">
+                        <b className="oo-table">{data.away && awayOf(data.away, c.table) ? placeName(t, c.table, data.away) : t("Table {label}", { label: c.table })}</b>
+                        <span className="oo-state">{c.rounds.length ? t("Waiting {n} min", { n: c.wait }) : t("All served")}</span>
+                      </div>
+                      {c.rounds.map((r) => (
+                        <div key={r.id} className={`oo-round${waited(r.at, now) >= 20 ? " oo-round-late" : ""}`}>
+                          <p className="oo-round-meta"><span>{t("New")}{r.source === "guest" ? ` · ${t("QR")}` : ""}</span><span>{t("sent {n} min ago", { n: waited(r.at, now) })}</span></p>
+                          <ul className="oo-dishes">{r.lines.map((l, i) => <li key={i}><b dir="ltr">{l.qty} ×</b> <span>{dish(t, l)}{l.note ? ` · ${l.note}` : ""}</span></li>)}</ul>
+                        </div>
+                      ))}
+                      {c.served.length > 0 && (
+                        <div className="oo-round oo-served">
+                          <p className="oo-round-meta"><span>{t("Served")}</span></p>
+                          <ul className="oo-dishes">{c.served.map((l, i) => <li key={i}><b dir="ltr">{l.qty} ×</b> <span>{dish(t, l)}</span></li>)}</ul>
+                        </div>
+                      )}
+                      {c.totalFils !== null && <p className="oo-total"><span>{t("Bill so far")}</span><b>{money(c.totalFils)}</b></p>}
+                    </li>
+                  );
+                })}
+              </ul>
+              {data.calls.length === 0 && orderCards(data, now).length === 0 && <p className="tl-none">{t("No table has an order open right now.")}</p>}
+            </section>
+          )}
+          {board === "tables" && <section className="tl-floor" aria-label={t("Tables")}>
             <div className="tl-filters" role="group" aria-label={t("Show tables")}>
               {FILTERS.map(([f, label]) => (
                 <button key={f} type="button" className={filter === f ? "on" : ""} aria-pressed={filter === f} onClick={() => setFilter(f)}>
@@ -460,7 +525,7 @@ function TillScreen({ venue, role, locked: startLocked = false }: { venue: strin
                 </div>
               );
             })}
-          </section>
+          </section>}
 
           {picked && pickedTable && (
             <>
@@ -471,7 +536,7 @@ function TillScreen({ venue, role, locked: startLocked = false }: { venue: strin
                 hold={holds.get(pickedTable.id) ?? null} onReserve={bookingsOn && !awayOf(data.away, pickedTable.label) ? () => setDiary(pickedTable.id) : null} />
             </>
           )}
-          {!picked && <aside className="tl-hint"><p>{t("Tap a table to see its rounds and bill.")}</p></aside>}
+          {!picked && board === "tables" && <aside className="tl-hint"><p>{t("Tap a table to see its rounds and bill.")}</p></aside>}
         </div>
       )}
 
