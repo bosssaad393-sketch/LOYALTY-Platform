@@ -36,6 +36,8 @@ export function kitchenTicket({ printer, venue, table, no, at, lines, offline = 
   t.line(`Round ${no ?? 1}  ${hhmm(at)}${offline ? "  (offline)" : ""}`).bold(false).align("left").rule();
   for (const l of lines) {
     t.big(true).line(`${l.qty} x ${l.name}`).big(false);
+    // The extras and answers picked for the dish (0063): without them the kitchen cooks the plain dish.
+    for (const o of l.options ?? []) t.line(`   ${o.no ? "NO " : "+ "}${o.qty > 1 ? `${o.qty} x ` : ""}${o.en}`);
     if (l.note) t.line(`   > ${l.note}`);
   }
   return t.rule().align("center").line(venue).cut().bytes();
