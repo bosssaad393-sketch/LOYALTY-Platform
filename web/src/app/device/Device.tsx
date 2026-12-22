@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { DishPhotos, photoMap, Thumb } from "../staff/till/DishPhoto";
 import PracticeBar from "../staff/PracticeBar";
 import { bahrainTime, filsMoney } from "@/lib/format";
@@ -38,6 +38,18 @@ type View = "orders" | "tables" | "more";
  * screen with the till's own table panel (rounds, Add or change, Served, bill, pay), so the rules stay in one place.
  * Same sign-in, tables PIN, board API, offline outbox and alerts as the till.
  */
+/** This handheld's area lives in localStorage; these let React read it and hear when it changes. */
+const areaListeners = new Set<() => void>();
+function subscribeArea(cb: () => void) {
+  areaListeners.add(cb);
+  window.addEventListener("storage", cb);
+  return () => { areaListeners.delete(cb); window.removeEventListener("storage", cb); };
+}
+function readArea(): Area | null {
+  const v = window.localStorage.getItem(AREA_KEY);
+  return v === "inside" || v === "outside" ? v : null;
+}
+
 export default function Device({ lang = "en", sample = null, ...props }: { venue: string; staffName: string; role: string; lang?: UiLang; locked?: boolean; sample?: "practice" | "demo" | null }) {
   return <UiLangProvider lang={lang}>{sample && <PracticeBar kind={sample} />}<DeviceScreen {...props} /></UiLangProvider>;
 }
@@ -49,10 +61,10 @@ function DeviceScreen({ venue, staffName, role, locked: startLocked = false }: {
   const setLocked = useCallback((on: boolean) => { lockedRef.current = on; setLockedState(on); }, []);
   const [board, setData] = useState<BoardData | null>(null);
   // This handheld's area, chosen once and kept on the device (Saad, 22 Dec 2026). Venues with no "O-" tables skip the choice.
-  const [area, setAreaState] = useState<Area | null>(null);
-  const [areaRead, setAreaRead] = useState(false);
-  useEffect(() => { const v = window.localStorage.getItem(AREA_KEY); setAreaState(v === "inside" || v === "outside" ? v : null); setAreaRead(true); }, []);
-  const setArea = (a: Area | null) => { if (a) window.localStorage.setItem(AREA_KEY, a); else window.localStorage.removeItem(AREA_KEY); setAreaState(a); };
+  // Read from the device's storage without a setState in an effect: the server renders "not read yet", the browser reads it.
+  const area = useSyncExternalStore(subscribeArea, readArea, () => null);
+  const areaRead = useSyncExternalStore(subscribeArea, () => true, () => false);
+  const setArea = (a: Area | null) => { if (a) window.localStorage.setItem(AREA_KEY, a); else window.localStorage.removeItem(AREA_KEY); areaListeners.forEach((f) => f()); };
   const hasOutside = !!board?.tables.some((tb) => isOutside(tb.label));
   const data = useMemo(() => (board && area && hasOutside ? forArea(board, area) : board), [board, area, hasOutside]);
   const [now, setNow] = useState("");
