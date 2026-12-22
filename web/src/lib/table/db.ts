@@ -558,6 +558,12 @@ export async function addItem(venueId: string, categoryId: string, fields: ItemF
   return true;
 }
 
+/** The newest dish of this name in this section (the one just added), for saving its set-up. */
+export async function addedItemId(venueId: string, categoryId: string, nameEn: string): Promise<string | null> {
+  const rows = must(await db().from("menu_items").select("id, sort").eq("venue_id", venueId).eq("category_id", categoryId).eq("name_en", nameEn).eq("active", true).order("sort", { ascending: false }).limit(1)) as { id: string }[];
+  return rows[0]?.id ?? null;
+}
+
 export async function editItem(venueId: string, itemId: string, fields: ItemFields): Promise<boolean> {
   const done = must(await db().from("menu_items").update(itemColumns(fields)).eq("id", itemId).eq("venue_id", venueId).eq("active", true).select("id")) as unknown[];
   return done.length > 0;

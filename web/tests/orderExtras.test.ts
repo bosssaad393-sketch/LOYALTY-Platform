@@ -93,3 +93,29 @@ describe("extras in the kitchen (0063)", () => {
     expect(v.active[0].sections[0].dishes).toHaveLength(2);
   });
 });
+
+import { readDishSetup, readOptions } from "@/lib/table/optionInput";
+
+describe("the owner's option input (0063)", () => {
+  const CAT = "44444444-4444-4444-8444-444444444444";
+  it("turns kinds into stored options; sizes ask first and push the other questions down", () => {
+    const out = readOptions([
+      { en: "Small", ar: null, kind: "size", price: "0.800" }, { en: "Runny", ar: null, kind: "one" },
+      { en: "Cheese", ar: null, kind: "extra", price: "0.300", max: 3, cat: CAT, use: [{ s: S, q: 20 }] }, { en: "Onion", ar: null, kind: "no", price: "1" },
+    ], { cats: new Set([CAT]), stock: new Set([S]) });
+    expect(out).toEqual([
+      { en: "Small", ar: null, fils: 800, size: true }, { en: "Runny", ar: null, g: 1 },
+      { en: "Cheese", ar: null, fils: 300, extra: true, max: 3, cat: CAT, use: [{ s: S, q: 20 }] }, { en: "Onion", ar: null, extra: true, no: true },
+    ]);
+  });
+  it("refuses a size with no price and drops another venue's section or stock", () => {
+    expect(readOptions([{ en: "Small", ar: null, kind: "size" }])).toBeNull();
+    expect(readOptions([{ en: "Cheese", ar: null, kind: "extra", cat: CAT, use: [{ s: S, q: 1 }] }])).toEqual([{ en: "Cheese", ar: null, extra: true }]);
+    expect(readOptions([{ en: "Old", ar: null, extra: true }])).toEqual([{ en: "Old", ar: null, extra: true }]);
+  });
+  it("keeps only this venue's groups and dishes in the set-up", () => {
+    expect(readDishSetup({ groups: [G, CAT], prompt: { en: "Add a drink?", ar: null, ids: [ID, CAT] }, allergens: ["nuts"] }, { groups: new Set([G]), items: new Set([ID]) }))
+      .toEqual({ groups: [G], prompt: { en: "Add a drink?", ar: null, ids: [ID] }, allergens: ["nuts"] });
+    expect(readDishSetup({ prompt: { en: "Add?", ar: null, ids: [CAT] } }, { groups: new Set(), items: new Set() })).toEqual({});
+  });
+});

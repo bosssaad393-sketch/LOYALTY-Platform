@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { useT } from "@/lib/uiLang";
 import type { BoardData, BoardMenuItem } from "./tillState";
 
@@ -18,8 +18,8 @@ const readJson = <V,>(key: string, fallback: V): V => {
  * shortcut: counts taps on this tablet, not sales across the venue; upgrade to the sales report when the till reads it.
  */
 export function useQuick(size = 8) {
-  const [counts, setCounts] = useState<Record<string, number>>({});
-  useEffect(() => { setCounts(readJson(QUICK_KEY, {})); }, []);
+  // The sheet only opens in the browser, so the saved counts are read straight away.
+  const [counts, setCounts] = useState<Record<string, number>>(() => (typeof window === "undefined" ? {} : readJson(QUICK_KEY, {})));
   const tapped = useCallback((id: string) => {
     setCounts((c) => {
       const next = { ...c, [id]: (c[id] ?? 0) + 1 };
@@ -33,8 +33,7 @@ export function useQuick(size = 8) {
 
 /** Photo tiles or a compact list (POS idea 2.1), remembered on this device. Photos are on by default. */
 export function usePhotoTiles(): [boolean, (on: boolean) => void] {
-  const [on, setOn] = useState(true);
-  useEffect(() => { setOn(readJson(PHOTO_KEY, true)); }, []);
+  const [on, setOn] = useState<boolean>(() => (typeof window === "undefined" ? true : readJson(PHOTO_KEY, true)));
   return [on, (v: boolean) => { setOn(v); try { localStorage.setItem(PHOTO_KEY, JSON.stringify(v)); } catch { /* fine */ } }];
 }
 

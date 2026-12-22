@@ -69,7 +69,7 @@ export default function ExtrasSheet({ dish, max = 20, start, onAdd, onClose, pre
     onAdd(opts, qty, note.trim());
   }
 
-  let qn = 0;
+  const qNo = new Map(rules.filter((r) => !r.multi).map((r, i) => [r.key, i + 1]));
   const body = (
     <form className={`xs${preview ? " xs-preview" : ""}`} role={preview ? undefined : "dialog"} aria-modal={preview ? undefined : true} aria-labelledby={`xs-h-${dish.id}`}
       onSubmit={(e) => { e.preventDefault(); add(); }}>
@@ -82,14 +82,13 @@ export default function ExtrasSheet({ dish, max = 20, start, onAdd, onClose, pre
       </header>
       <div className="xs-body">
         {rules.map((r) => {
-          if (!r.multi) qn += 1;
           const inGroup = choices.map((c, k) => [c, k] as const).filter(([c]) => groupKey(c) === r.key);
           const picked = chosen.filter((c) => groupKey(c) === r.key).length;
           const open = missing.has(r.key);
           return (
             <fieldset key={r.key} className={`xs-group${open && tried ? " need" : ""}`}>
               <legend>
-                <span>{groupTitle(t, r, qn, asks > 1)}</span>
+                <span>{groupTitle(t, r, qNo.get(r.key) ?? 1, asks > 1)}</span>
                 <small className={open ? "xs-req" : ""}>{ruleHint(t, r)}{r.multi && r.max < 99 ? ` · ${picked}/${r.max}` : ""}</small>
               </legend>
               <div className="xs-opts">

@@ -69,3 +69,14 @@ export async function saveSetup(venueId: string, itemId: string, setup: DishSetu
   if (r.error) { if (missing(r.error)) return false; throw new Error(r.error.message); }
   return ((r.data ?? []) as unknown[]).length > 0;
 }
+
+/** This venue's section, stock and dish ids: options and set-ups may only point at these. */
+export async function venueIds(venueId: string): Promise<{ cats: Set<string>; stock: Set<string>; items: Set<string> }> {
+  const [cats, stock, items] = await Promise.all([
+    db().from("menu_categories").select("id").eq("venue_id", venueId).eq("active", true),
+    db().from("stock_items").select("id").eq("venue_id", venueId).eq("active", true),
+    db().from("menu_items").select("id").eq("venue_id", venueId).eq("active", true),
+  ]);
+  const ids = (r: { data: unknown }) => new Set(((r.data ?? []) as Raw[]).map((x) => String(x.id)));
+  return { cats: ids(cats), stock: stock.error ? new Set() : ids(stock), items: ids(items) };
+}
