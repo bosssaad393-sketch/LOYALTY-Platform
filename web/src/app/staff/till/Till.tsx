@@ -356,11 +356,10 @@ function TillScreen({ venue, role, locked: startLocked = false }: { venue: strin
         </div>
       )}
       <div role="alert">{error && <p className="tl-banner bad">{error}</p>}</div>
-      {lastClosed && (
+      {/* Saad, 22 Dec 2026: no "Bill closed / Print receipt" box for now. Only cash change to hand back is still shown. */}
+      {lastClosed && lastClosed.changeFils > 0 && (
         <div className="tl-banner bt-closed" role="status">
-          <span>{lastClosed.changeFils > 0 ? t("Bill closed. Give change {money}.", { money: money(lastClosed.changeFils) }) : t("Bill closed.")}</span>
-          {data?.till?.features.receipts !== false && <a className="tl-btn tl-do" href={`/staff/receipt/${lastClosed.id}?print=1`} target="_blank" rel="noopener" onClick={() => setLastClosed(null)}>{t("Print receipt")}</a>}
-          <WhatsAppReceipt tabId={lastClosed.id} />
+          <span>{t("Bill closed. Give change {money}.", { money: money(lastClosed.changeFils) })}</span>
           <button type="button" className="tl-btn" onClick={() => setLastClosed(null)}>{t("Dismiss")}</button>
         </div>
       )}
