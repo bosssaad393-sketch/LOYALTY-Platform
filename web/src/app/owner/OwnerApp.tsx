@@ -26,6 +26,10 @@ import Reports from "./Reports";
 import Hr from "./Hr";
 import HrPeople from "./HrPeople";
 import HrToday from "./HrToday";
+import HrOnboarding from "./HrOnboarding";
+import HrRota from "./HrRota";
+import HrCost from "./HrCost";
+import HrPayslips from "./HrPayslips";
 import HrRecords from "./HrRecords";
 import Sales from "./Sales";
 import StockOverview from "./StockOverview";
@@ -67,10 +71,16 @@ const TABS: { id: Tab; label: string; ownerOnly?: boolean; pointsOnly?: boolean;
 const HR_TABS: { id: Tab; label: string }[] = [
   { id: "hr-today", label: tx("Today") },
   { id: "hr-people", label: tx("Employees") },
+  { id: "hr-onboarding", label: tx("Onboarding") },
+  { id: "hr-rota", label: tx("Rota") },
   { id: "hr-attendance", label: tx("Attendance") },
   { id: "hr-leave", label: tx("Leave") },
   { id: "hr-warnings", label: tx("Warnings") },
   { id: "hr-payroll", label: tx("Wages") },
+  { id: "hr-payslips", label: tx("Payslips") },
+  { id: "hr-cost", label: tx("Staff cost") },
+  { id: "hr-performance", label: tx("Performance") },
+  { id: "hr-training", label: tx("Training") },
   { id: "hr-activity", label: tx("Till activity") },
 ];
 
@@ -221,6 +231,12 @@ function OwnerScreen({ initialMe, initialTab = "overview", brand, sample = null,
               {hr && isOwner && current === "hr-leave" && <HrRecords key="l" call={call} kind="leave" />}
               {hr && isOwner && current === "hr-warnings" && <HrRecords key="w" call={call} kind="warning" />}
               {hr && isOwner && current === "hr-payroll" && <HrRecords key="p" call={call} kind="wage" />}
+              {hr && isOwner && current === "hr-onboarding" && <HrOnboarding call={call} />}
+              {hr && isOwner && current === "hr-rota" && <HrRota call={call} />}
+              {hr && isOwner && current === "hr-cost" && <HrCost call={call} />}
+              {hr && isOwner && current === "hr-payslips" && <HrPayslips call={call} venue={me?.venue ?? ""} />}
+              {hr && isOwner && current === "hr-performance" && <HrRecords key="r" call={call} kind="review" />}
+              {hr && isOwner && current === "hr-training" && <HrRecords key="t" call={call} kind="training" />}
               {hr && isOwner && current === "hr-activity" && <Hr call={call} />}
               {current === "privacy" && isOwner && <Privacy call={call} venue={venue} visitVenue={visitVenue} />}
               {current === "branches" && visitVenue && <Branches call={call} isOwner={isOwner} />}

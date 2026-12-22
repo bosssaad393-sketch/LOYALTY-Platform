@@ -2907,7 +2907,11 @@ alter table stock_items add column if not exists par numeric check (par is null 
 -- * hr_employees: who they are (ID number, CPR), where they work (department, position, who is in charge), how they were
 --   hired (source, who interviewed), the contract and the monthly wage. staff_id links the person's till login when they have one.
 -- * hr_records: everything dated about an employee: leave, warnings, wages paid, attendance (typed in now, the fingerprint
---   device later, see "source"), documents (the file sits in the private "hr" storage bucket) and notes.
+--   device later, see "source"), documents (the file sits in the private "hr" storage bucket), notes,
+--   performance reviews (score 1 to 5), goals, training and the onboarding steps ticked off for a new starter.
+-- * GCC paperwork on the file: passport, CPR, residence visa, LMRA work permit and health card with their expiry dates, IBAN,
+--   an emergency contact, the planned daily shift and weekly day off, and the yearly leave entitlement (30 days by default).
+-- * A leave request an employee sends from their own login waits as status 'pending' until HR approves or rejects it.
 -- Personal data: the app's server reads these with the service key only. No browser key can read them (policies below),
 -- and the "hr" bucket is private: a document opens through a short-lived signed link made for the signed-in owner.
 -- Additive only. Safe to run twice. Run after 0065.
@@ -2936,6 +2940,22 @@ create table if not exists hr_employees (
   wage_fils     integer check (wage_fils is null or wage_fils between 0 and 100000000),
   status        text not null default 'active' check (status in ('active', 'on_leave', 'left')),
   left_on       date,
+  gender        text check (gender is null or gender in ('male', 'female')),
+  birth_date    date,
+  passport_no   text check (passport_no is null or length(passport_no) <= 20),
+  passport_expiry date,
+  cpr_expiry    date,
+  visa_expiry   date,
+  permit_expiry date,
+  health_expiry date,
+  iban          text check (iban is null or length(iban) <= 34),
+  emergency_name  text check (emergency_name is null or length(emergency_name) <= 80),
+  emergency_phone text check (emergency_phone is null or length(emergency_phone) <= 20),
+  allowance_fils integer check (allowance_fils is null or allowance_fils between 0 and 100000000),
+  shift_start   text check (shift_start is null or shift_start ~ '^[0-2][0-9]:[0-5][0-9]$'),
+  shift_end     text check (shift_end is null or shift_end ~ '^[0-2][0-9]:[0-5][0-9]$'),
+  day_off       integer check (day_off is null or day_off between 0 and 6),
+  leave_days    integer not null default 30 check (leave_days between 0 and 90),
   notes         text check (notes is null or length(notes) <= 2000),
   created_at    timestamptz not null default now(),
   unique (venue_id, emp_no)
@@ -2946,13 +2966,15 @@ create table if not exists hr_records (
   id          uuid primary key default gen_random_uuid(),
   venue_id    uuid not null references venues(id) on delete cascade,
   employee_id uuid not null references hr_employees(id) on delete cascade,
-  kind        text not null check (kind in ('leave', 'warning', 'wage', 'attendance', 'document', 'note')),
+  kind        text not null check (kind in ('leave', 'warning', 'wage', 'attendance', 'document', 'note', 'review', 'goal', 'training', 'onboarding')),
   sub         text check (sub is null or length(sub) <= 40),
   day         date not null,
   day_to      date,
   time_in     text check (time_in is null or time_in ~ '^[0-2][0-9]:[0-5][0-9]$'),
   time_out    text check (time_out is null or time_out ~ '^[0-2][0-9]:[0-5][0-9]$'),
   amount_fils integer check (amount_fils is null or amount_fils between 0 and 100000000),
+  score       integer check (score is null or score between 1 and 5),
+  status      text not null default 'approved' check (status in ('approved', 'pending', 'rejected')),
   title       text check (title is null or length(title) <= 120),
   detail      text check (detail is null or length(detail) <= 2000),
   file_path   text,

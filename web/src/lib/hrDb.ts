@@ -1,7 +1,7 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
 import { sampleMode } from "./demo";
-import { parseDoc, type Employee, type EmployeeInput, type HrRecord, type Kind, type RecordInput } from "./hr";
+import { GRACE, lateMinutes, parseDoc, type Employee, type EmployeeInput, type HrRecord, type Kind, type RecordInput } from "./hr";
 import { db } from "./supabase";
 import { missing } from "./till/store";
 
@@ -11,8 +11,8 @@ type Raw = Record<string, unknown>;
 const s = (v: unknown) => (typeof v === "string" && v ? v : null);
 const BUCKET = "hr";
 
-const toEmployee = (r: Raw, login: Employee["login"]): Employee => ({ id: String(r.id), staffId: s(r.staff_id), empNo: Number(r.emp_no), name: String(r.name), cpr: s(r.cpr), nationality: s(r.nationality), phone: s(r.phone), nickname: s(r.nickname), email: s(r.email), location: s(r.location), priorMonths: r.prior_months == null ? null : Number(r.prior_months), department: String(r.department ?? "other"), position: s(r.position), inCharge: s(r.in_charge), hireSource: s(r.hire_source), interviewedBy: s(r.interviewed_by), hiredOn: s(r.hired_on), contractType: s(r.contract_type), contractEnd: s(r.contract_end), wageFils: r.wage_fils == null ? null : Number(r.wage_fils), status: String(r.status ?? "active"), leftOn: s(r.left_on), notes: s(r.notes), login });
-const toRecord = (r: Raw): HrRecord => ({ id: String(r.id), employeeId: String(r.employee_id), kind: String(r.kind) as Kind, sub: s(r.sub), day: String(r.day), dayTo: s(r.day_to), timeIn: s(r.time_in), timeOut: s(r.time_out), amountFils: r.amount_fils == null ? null : Number(r.amount_fils), title: s(r.title), detail: s(r.detail), hasFile: !!r.file_path, source: String(r.source ?? "manual"), at: String(r.created_at) });
+const toEmployee = (r: Raw, login: Employee["login"]): Employee => ({ id: String(r.id), staffId: s(r.staff_id), empNo: Number(r.emp_no), name: String(r.name), cpr: s(r.cpr), nationality: s(r.nationality), phone: s(r.phone), nickname: s(r.nickname), email: s(r.email), location: s(r.location), priorMonths: r.prior_months == null ? null : Number(r.prior_months), department: String(r.department ?? "other"), position: s(r.position), inCharge: s(r.in_charge), hireSource: s(r.hire_source), interviewedBy: s(r.interviewed_by), hiredOn: s(r.hired_on), contractType: s(r.contract_type), contractEnd: s(r.contract_end), wageFils: r.wage_fils == null ? null : Number(r.wage_fils), status: String(r.status ?? "active"), leftOn: s(r.left_on), gender: s(r.gender), birthDate: s(r.birth_date), passportNo: s(r.passport_no), passportExpiry: s(r.passport_expiry), cprExpiry: s(r.cpr_expiry), visaExpiry: s(r.visa_expiry), permitExpiry: s(r.permit_expiry), healthExpiry: s(r.health_expiry), iban: s(r.iban), emergencyName: s(r.emergency_name), emergencyPhone: s(r.emergency_phone), allowanceFils: r.allowance_fils == null ? null : Number(r.allowance_fils), shiftStart: s(r.shift_start), shiftEnd: s(r.shift_end), dayOff: r.day_off == null ? null : Number(r.day_off), leaveDays: r.leave_days == null ? 30 : Number(r.leave_days), notes: s(r.notes), login });
+const toRecord = (r: Raw): HrRecord => ({ id: String(r.id), employeeId: String(r.employee_id), kind: String(r.kind) as Kind, sub: s(r.sub), day: String(r.day), dayTo: s(r.day_to), timeIn: s(r.time_in), timeOut: s(r.time_out), amountFils: r.amount_fils == null ? null : Number(r.amount_fils), score: r.score == null ? null : Number(r.score), title: s(r.title), detail: s(r.detail), hasFile: !!r.file_path, source: String(r.source ?? "manual"), status: String(r.status ?? "approved"), at: String(r.created_at) });
 
 /** Null = the HR tables are not in this database yet (migration 0066). */
 export async function listEmployees(venueId: string): Promise<{ employees: Employee[]; logins: { id: string; name: string; role: string; active: boolean }[] } | null> {
@@ -26,7 +26,7 @@ export async function listEmployees(venueId: string): Promise<{ employees: Emplo
 }
 
 export async function recordsOf(venueId: string, by: { employeeId?: string; kind?: Kind; from?: string; to?: string }): Promise<HrRecord[]> {
-  let q = db().from("hr_records").select("id, employee_id, kind, sub, day, day_to, time_in, time_out, amount_fils, title, detail, file_path, source, created_at").eq("venue_id", venueId);
+  let q = db().from("hr_records").select("id, employee_id, kind, sub, day, day_to, time_in, time_out, amount_fils, score, title, detail, file_path, source, status, created_at").eq("venue_id", venueId);
   if (by.employeeId) q = q.eq("employee_id", by.employeeId);
   if (by.kind) q = q.eq("kind", by.kind);
   if (by.from) q = q.gte("day", by.from);
@@ -37,7 +37,7 @@ export async function recordsOf(venueId: string, by: { employeeId?: string; kind
 }
 
 export async function saveEmployee(venueId: string, input: EmployeeInput): Promise<"ok" | "not_found" | "duplicate_cpr" | "not_ready"> {
-  const row = { staff_id: input.staffId ?? null, name: input.name, cpr: input.cpr ?? null, nationality: input.nationality ?? null, phone: input.phone ?? null, nickname: input.nickname ?? null, email: input.email ?? null, location: input.location ?? null, prior_months: input.priorMonths ?? null, department: input.department, position: input.position ?? null, in_charge: input.inCharge ?? null, hire_source: input.hireSource ?? null, interviewed_by: input.interviewedBy ?? null, hired_on: input.hiredOn ?? null, contract_type: input.contractType ?? null, contract_end: input.contractEnd ?? null, wage_fils: input.wageFils ?? null, status: input.status, left_on: input.leftOn ?? null, notes: input.notes ?? null };
+  const row = { staff_id: input.staffId ?? null, name: input.name, cpr: input.cpr ?? null, nationality: input.nationality ?? null, phone: input.phone ?? null, nickname: input.nickname ?? null, email: input.email ?? null, location: input.location ?? null, prior_months: input.priorMonths ?? null, department: input.department, position: input.position ?? null, in_charge: input.inCharge ?? null, hire_source: input.hireSource ?? null, interviewed_by: input.interviewedBy ?? null, hired_on: input.hiredOn ?? null, contract_type: input.contractType ?? null, contract_end: input.contractEnd ?? null, wage_fils: input.wageFils ?? null, status: input.status, left_on: input.leftOn ?? null, gender: input.gender ?? null, birth_date: input.birthDate ?? null, passport_no: input.passportNo ?? null, passport_expiry: input.passportExpiry ?? null, cpr_expiry: input.cprExpiry ?? null, visa_expiry: input.visaExpiry ?? null, permit_expiry: input.permitExpiry ?? null, health_expiry: input.healthExpiry ?? null, iban: input.iban ?? null, emergency_name: input.emergencyName ?? null, emergency_phone: input.emergencyPhone ?? null, allowance_fils: input.allowanceFils ?? null, shift_start: input.shiftStart ?? null, shift_end: input.shiftEnd ?? null, day_off: input.dayOff ?? null, leave_days: input.leaveDays ?? 30, notes: input.notes ?? null };
   if (input.cpr) {
     const same = await db().from("hr_employees").select("id").eq("venue_id", venueId).eq("cpr", input.cpr);
     if (same.error) return missing(same.error) ? "not_ready" : Promise.reject(new Error(same.error.message));
@@ -56,7 +56,7 @@ export async function saveEmployee(venueId: string, input: EmployeeInput): Promi
   return "ok";
 }
 
-export async function addRecord(venueId: string, staffId: string, input: RecordInput): Promise<"ok" | "not_found" | "bad_file"> {
+export async function addRecord(venueId: string, staffId: string, input: RecordInput, status: "approved" | "pending" = "approved"): Promise<"ok" | "not_found" | "bad_file"> {
   const own = await db().from("hr_employees").select("id").eq("venue_id", venueId).eq("id", input.employeeId);
   if (own.error) throw new Error(own.error.message);
   if (!(own.data ?? []).length) return "not_found";
@@ -71,7 +71,7 @@ export async function addRecord(venueId: string, staffId: string, input: RecordI
       if (up.error) throw new Error(up.error.message);
     }
   }
-  const r = await db().from("hr_records").insert({ venue_id: venueId, employee_id: input.employeeId, kind: input.kind, sub: input.sub ?? null, day: input.day, day_to: input.dayTo ?? null, time_in: input.timeIn ?? null, time_out: input.timeOut ?? null, amount_fils: input.amountFils ?? null, title: input.title ?? null, detail: input.detail ?? null, file_path: filePath, source: "manual", created_by: staffId });
+  const r = await db().from("hr_records").insert({ venue_id: venueId, employee_id: input.employeeId, kind: input.kind, sub: input.sub ?? null, day: input.day, day_to: input.dayTo ?? null, time_in: input.timeIn ?? null, time_out: input.timeOut ?? null, amount_fils: input.amountFils ?? null, score: input.score ?? null, title: input.title ?? null, detail: input.detail ?? null, file_path: filePath, source: "manual", status, created_by: staffId });
   if (r.error) throw new Error(r.error.message);
   return "ok";
 }
@@ -90,9 +90,10 @@ export async function documentLink(venueId: string, recordId: string): Promise<s
 
 /** Check-in board: the first press of the day stamps the time in, the next press stamps the time out (Bahrain clock). */
 export async function checkInOut(venueId: string, staffId: string, employeeId: string, now = new Date()): Promise<"in" | "out" | "not_found"> {
-  const own = await db().from("hr_employees").select("id").eq("venue_id", venueId).eq("id", employeeId);
+  const own = await db().from("hr_employees").select("id, shift_start").eq("venue_id", venueId).eq("id", employeeId);
   if (own.error) throw new Error(own.error.message);
   if (!(own.data ?? []).length) return "not_found";
+  const shiftStart = s(((own.data ?? []) as Raw[])[0].shift_start);
   const local = new Date(now.getTime() + 3 * 3_600_000).toISOString();
   const day = local.slice(0, 10), time = local.slice(11, 16);
   const open = await db().from("hr_records").select("id, time_in, time_out").eq("venue_id", venueId).eq("employee_id", employeeId).eq("kind", "attendance").eq("day", day);
@@ -103,7 +104,22 @@ export async function checkInOut(venueId: string, staffId: string, employeeId: s
     if (r.error) throw new Error(r.error.message);
     return "out";
   }
-  const r = await db().from("hr_records").insert({ venue_id: venueId, employee_id: employeeId, kind: "attendance", sub: "present", day, time_in: time, source: "manual", created_by: staffId });
+  const r = await db().from("hr_records").insert({ venue_id: venueId, employee_id: employeeId, kind: "attendance", sub: !(open.data ?? []).length && lateMinutes({ shiftStart }, time) > GRACE ? "late" : "present", day, time_in: time, source: "manual", created_by: staffId });
   if (r.error) throw new Error(r.error.message);
   return "in";
+}
+
+/** HR answers a leave request. Only a waiting request can be answered. */
+export async function answerLeave(venueId: string, recordId: string, status: "approved" | "rejected"): Promise<boolean> {
+  const r = await db().from("hr_records").update({ status }).eq("venue_id", venueId).eq("id", recordId).eq("kind", "leave").eq("status", "pending").select("id");
+  if (r.error) throw new Error(r.error.message);
+  return (r.data ?? []).length > 0;
+}
+
+/** The employee file linked to a till login. Null when HR has not linked one (or the tables are not there yet). */
+export async function employeeOfLogin(venueId: string, staffId: string): Promise<Employee | null> {
+  const r = await db().from("hr_employees").select("*").eq("venue_id", venueId).eq("staff_id", staffId).limit(1);
+  if (r.error) { if (missing(r.error)) return null; throw new Error(r.error.message); }
+  const row = ((r.data ?? []) as Raw[])[0];
+  return row && row.status !== "left" ? toEmployee(row, null) : null;
 }

@@ -396,6 +396,10 @@ class Query implements PromiseLike<Result> {
     this.filters.push((r) => r[column] !== null && r[column] !== undefined && String(r[column]) < value);
     return this;
   }
+  lte(column: string, value: string) {
+    this.filters.push((r) => r[column] !== null && r[column] !== undefined && String(r[column]) <= value);
+    return this;
+  }
   gte(column: string, value: string) {
     this.filters.push((r) => String(r[column]) >= value);
     return this;

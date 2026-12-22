@@ -141,3 +141,21 @@ a.ow-navbtn { text-decoration: none; }
 .hr-clock { display: flex; align-items: baseline; gap: 8px; }
 .hr-clock b { font: 600 30px/1 var(--sans); font-variant-numeric: tabular-nums; }
 .hr-clock small { color: var(--muted); }
+.hr-steps { list-style: none; margin: 0; padding: 0; display: grid; }
+.hr-steps li { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 48px; border-top: 1px solid var(--ow-rule); }
+.hr-steps small { color: var(--muted); }
+.hr-done span { color: var(--muted); text-decoration: line-through; }
+.hr-answer { display: inline-flex; gap: 8px; flex-wrap: wrap; }
+.hr-rota-wrap { overflow-x: auto; }
+.hr-rota { min-inline-size: 720px; }
+.hr-rota thead th.hr-now { color: var(--gold2, var(--gold)); }
+.hr-cell { white-space: nowrap; }
+.hr-cell small { display: block; color: var(--muted); }
+.hr-c-no_show small, .hr-c-late small { color: var(--bad, #e0876f); font-weight: 600; }
+.hr-c-off, .hr-c-leave, .hr-c-none { color: var(--muted); }
+.hr-bar { inline-size: 22%; }
+.hr-bar i { display: block; block-size: 6px; border-radius: 3px; background: color-mix(in srgb, var(--gold) 14%, transparent); }
+.hr-bar em { display: block; block-size: 100%; border-radius: 3px; background: var(--gold); }
+.hr-sign { display: flex; justify-content: space-between; gap: 24px; margin-block-start: 48px; }
+.hr-sign span { flex: 1; padding-block-start: 8px; border-top: 1px solid var(--ow-rule); color: var(--muted); font-size: 13px; }
+@media (max-width: 640px) { .hr-rota thead { display: table-header-group; } .hr-rota tr { display: table-row; padding: 0; } .hr-rota th, .hr-rota td { padding: 8px 8px 8px 0; border-top: 1px solid var(--ow-rule); } }

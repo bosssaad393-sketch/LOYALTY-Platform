@@ -1,5 +1,6 @@
 import { KINDS, RecordInput, type Kind } from "@/lib/hr";
-import { addRecord, recordsOf } from "@/lib/hrDb";
+import { z } from "zod";
+import { addRecord, answerLeave, recordsOf } from "@/lib/hrDb";
 import { withOwner } from "@/lib/ownerApi";
 import { isDay } from "@/lib/ownerReportsDb";
 import { fail } from "@/lib/staffApi";
@@ -24,5 +25,14 @@ export async function POST(request: Request) {
     if (r === "not_found") return fail("Employee not found.", 404);
     if (r === "bad_file") return fail("Please attach a PDF, JPEG or PNG up to 3 MB.");
     return Response.json({ ok: true });
+  }, true);
+}
+
+/** HR approves or rejects a leave request an employee sent. */
+export async function PATCH(request: Request) {
+  return withOwner(async (staff) => {
+    const parsed = z.object({ id: z.uuid(), status: z.enum(["approved", "rejected"]) }).safeParse(await request.json().catch(() => null));
+    if (!parsed.success) return fail("Check the details.");
+    return (await answerLeave(staff.venueId, parsed.data.id, parsed.data.status)) ? Response.json({ ok: true }) : fail("This request was already answered.", 409);
   }, true);
 }
