@@ -422,7 +422,7 @@ function DeviceScreen({ venue, staffName, role, locked: startLocked = false }: {
       )}
 
       {taking !== undefined && data && (
-        <OrderSheet data={data} tableId={taking} error={error} pairs={upsell.pairs} onClose={() => { setTaking(undefined); setError(null); }}
+        <OrderSheet lite data={data} tableId={taking} error={error} pairs={upsell.pairs} onClose={() => { setTaking(undefined); setError(null); }}
           send={async (tableId, items) => { const ok = await act("add", { tableId, items }); if (ok) setOpen(tableId); return ok; }}
           sendAway={async (details, items) => { made.current = null; const ok = await act("away", { details, items }); if (ok && made.current) setOpen(made.current); return ok && Boolean(made.current); }} />
       )}

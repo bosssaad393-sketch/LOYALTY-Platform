@@ -116,3 +116,7 @@
 .dv-area p { margin: 0 0 8px; color: rgb(255 255 255 / 0.8); font-size: 16px; }
 .dv-areabtn { min-height: 96px; border-radius: 20px; border: 2px solid #fff; background: rgb(0 0 0 / 0.45); color: #fff; font: 800 28px/1 var(--sans); cursor: pointer; }
 .dv-areabtn:active { background: #fff; color: #0d1a14; }
+
+/* Light mode (Saad, 22 Dec 2026): the Sunmi's chip stutters on blurred glass, so this app draws solid panels in the same colours. */
+:root .dv, :root .dv *, :root .dv *::before, :root .dv *::after { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+:root .dv .tl-order, :root .dv .tl-cats, :root .dv .xs { background: rgb(var(--shade-rgb)); }

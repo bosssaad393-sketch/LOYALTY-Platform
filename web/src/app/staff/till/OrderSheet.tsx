@@ -1,5 +1,6 @@
 "use client";
 
+import { menuThumb } from "@/lib/menuPhoto";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { suggestFor } from "@/lib/till/upsell";
 import { filsMoney } from "@/lib/format";
@@ -24,7 +25,9 @@ export type AwayDraft = { channel: AwayChannel; ref: string; name: string; phone
  * Pick-up, Talabat and Keeta (0046): instead of a table, staff choose where the order came from and type its details;
  * the order gets its own number and is sent through POST /api/staff/board/away.
  */
-export default function OrderSheet({ data, tableId: startTable, error, send, sendAway, onClose, pairs = {} }: {
+export default function OrderSheet({ data, tableId: startTable, error, send, sendAway, onClose, pairs = {}, lite = false }: {
+  /** The Sunmi and phones (/device): small dish pictures, so the menu scrolls without stutter. */
+  lite?: boolean;
   /** Dishes guests often order together (useUpsell): suggested under the ticket. */
   pairs?: Record<string, string[]>;
   data: BoardData;
@@ -197,7 +200,7 @@ export default function OrderSheet({ data, tableId: startTable, error, send, sen
                         <button key={i.id} type="button" className={`tl-dish${n ? " has" : ""}`} disabled={!i.available || n >= MAX}
                           aria-label={i.available ? t("Add one {name}", { name: nm(i) }) : `${nm(i)}, ${t("Sold out")}`} onClick={() => tapDish(i)}>
                           {/* eslint-disable-next-line @next/next/no-img-element -- the venue's own dish photo */}
-                          {photos && i.imageUrl && <img className="tl-dphoto" src={i.imageUrl} alt="" loading="lazy" />}
+                          {photos && i.imageUrl && <img className="tl-dphoto" src={lite ? menuThumb(i.imageUrl) ?? i.imageUrl : i.imageUrl} alt="" loading="lazy" decoding="async" />}
                           <span className="tl-dname">{nm(i)}</span>
                           <small>{i.available ? `${i.choices?.some((c) => c.size) ? `${t("from")} ` : ""}${filsMoney(fromFils(i))}` : t("Sold out")}{i.available && i.choices?.length ? ` · ${t("options")}` : ""}{i.allergens?.length ? ` · ${t("allergens")}` : ""}</small>
                           {n > 0 && <b aria-hidden="true">{n}</b>}
@@ -240,7 +243,7 @@ export default function OrderSheet({ data, tableId: startTable, error, send, sen
                     return (
                       <li key={l.key}>
                         <div className="tl-tline">
-                          {i.imageUrl ? <img className="tl-othumb" src={i.imageUrl} alt="" loading="lazy" /> : <i className="tl-othumb" aria-hidden="true" />}
+                          {i.imageUrl ? <img className="tl-othumb" src={menuThumb(i.imageUrl) ?? i.imageUrl} alt="" loading="lazy" /> : <i className="tl-othumb" aria-hidden="true" />}
                           <span className="tl-dname">{l.seat ? <em className="tl-seat">{t("S{n}", { n: l.seat })}</em> : null}{nm(i)}{opts && <small className="tl-topts">{opts}</small>}</span>
                           <span className="tl-step">
                             <button type="button" aria-label={t("One less {name}", { name: nm(i) })} onClick={() => setTicket((x) => bumpLine(x, l.key, -1, MAX))}>−</button>
