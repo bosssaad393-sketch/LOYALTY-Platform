@@ -3,14 +3,14 @@ import { clientKey, createRateLimiter } from "@/lib/rateLimit";
 import { fail } from "@/lib/staffApi";
 import { guestCardFrom } from "@/lib/table/points";
 import { sentOrdersFrom } from "@/lib/table/sentOrders";
-import { addRequest, findTable, tableView } from "@/lib/table/db";
+import { addRequest, cancelRequest, findTable, tableView } from "@/lib/table/db";
 import { REQUEST_KINDS } from "@/lib/table/rules";
 import { getVenue } from "@/lib/supabase";
 import { tableFloorOn } from "@/lib/tableOrders";
 import { notifyStaff } from "@/lib/staffPush";
 import { LIMITS, allowed } from "@/lib/rateLimitDb";
 
-const Input = z.object({ kind: z.enum(REQUEST_KINDS) });
+const Input = z.object({ kind: z.enum(REQUEST_KINDS), cancel: z.literal(true).optional() });
 const limiter = createRateLimiter({ limit: 20, windowMs: 60_000 });
 
 /** Coal, waiter or bill. Starts the service clock for that request. */
@@ -23,8 +23,14 @@ export async function POST(request: Request, ctx: RouteContext<"/api/table/[code
   // A visit-card venue takes calls from the table only when its owner switched that (or ordering) on.
   const venue = await Promise.resolve().then(() => getVenue(table.venueSlug)).catch(() => null);
   if (venue?.card_mode === "visits" && !(await tableFloorOn(venue.id))) return fail("table_unavailable", 404);
-  if (!(await allowed(LIMITS.callPerTable(table.id)))) return fail("too_many", 429);
+  if (parsed.data.cancel) {
+    // A second tap on the waiter call takes it back (Saad, 22 Dec 2026). Only the waiter: bill and payment calls stay.
+    if (parsed.data.kind !== "waiter") return fail("bad_request");
+    await cancelRequest(table, "waiter");
+  } else {
+    if (!(await allowed(LIMITS.callPerTable(table.id)))) return fail("too_many", 429);
   // A new call wakes the staff's phones; a second tap on a call that is still open does not.
-  if (await addRequest(table, parsed.data.kind)) await notifyStaff(table.venueId);
+    if (await addRequest(table, parsed.data.kind)) await notifyStaff(table.venueId);
+  }
   return Response.json({ tab: await tableView(table, guestCardFrom(request.headers.get("cookie")), sentOrdersFrom(request.headers.get("cookie"))) });
 }

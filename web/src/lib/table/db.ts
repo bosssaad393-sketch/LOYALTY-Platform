@@ -180,6 +180,12 @@ export async function addRequest(table: { id: string; venueId: string }, kind: R
   return error ? null : (data as { id: string }).id;
 }
 
+/** The guest takes back their own call before staff answer it. Deleted, not marked done, so it never counts as a served call. */
+export async function cancelRequest(table: { id: string; venueId: string }, kind: RequestKind): Promise<void> {
+  const tab = await ensureTab(table.id, table.venueId);
+  must(await db().from("table_requests").delete().eq("tab_id", tab.id).eq("venue_id", table.venueId).eq("kind", kind).is("handled_at", null).select("id"));
+}
+
 /**
  * The guest uses their points for the venue's reward, from their table. Only for this phone's own card, only once it has
  * reached the goal, and only when this table's bill is on that card. The points come off at once; the board then tells

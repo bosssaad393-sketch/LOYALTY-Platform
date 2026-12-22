@@ -14,7 +14,8 @@
 .tb-call:disabled:not(.on) { opacity: 0.45; cursor: default; }
 .tb-call:hover:not(:disabled) { border-color: var(--gold-dim); }
 .tb-call:active:not(:disabled) { transform: scale(0.98); }
-.tb-call.on { border-color: var(--gold); cursor: default; }
+.tb-call.on { border-color: var(--gold); }
+.tb-call.on:disabled { cursor: default; }
 
 .tb-rounds { margin-block-start: 22px; padding: 18px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); scroll-margin-block-start: 12px; }
 .tb-rowhead { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }

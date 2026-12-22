@@ -20,13 +20,14 @@ export async function POST(request: Request) {
     if (!gamesOn(input.venue)) return Response.json({ code: "not_found" }, { status: 404 });
     const venue = await getVenue(input.venue).catch(() => null);
     if (!venue) return Response.json({ code: "not_found" }, { status: 404 });
-    if (!(await allowed({ bucket: `gameroom-new:${caller}`, max: 20, windowSeconds: 60 * 60 }))) return Response.json({ code: "too_many" }, { status: 429 });
+    if (!(await allowed({ bucket: `gameroom-new:${caller}`, max: 200, windowSeconds: 60 * 60 }))) return Response.json({ code: "too_many" }, { status: 429 });
     const r = await createRoom(venue.id, input.n);
     return Response.json({ code: r.code, token: r.token, ...publicView(r.row.state, r.token), version: 1 });
   }
 
-  if (!(await allowed({ bucket: `gameroom:${caller}`, max: 1500, windowSeconds: 60 * 60 }))) return Response.json({ code: "too_many" }, { status: 429 });
   const code = input.code.toUpperCase();
+  // Counted per room, not per address: every guest on the restaurant's Wi-Fi shares one address.
+  if (!(await allowed({ bucket: `gameroom:${code}`, max: 1200, windowSeconds: 60 * 60 }))) return Response.json({ code: "too_many" }, { status: 429 });
   const room = await readRoom(code);
   if (!room) return Response.json({ code: "no_room" }, { status: 404 });
   let s = room.state;
@@ -60,7 +61,7 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   const code = (url.searchParams.get("code") ?? "").toUpperCase();
   if (!/^[A-Z]{4}$/.test(code)) return Response.json({ code: "invalid" }, { status: 400 });
-  if (!(await allowed({ bucket: `gameroom:${callerBucket(request.headers)}`, max: 1500, windowSeconds: 60 * 60 }))) return Response.json({ code: "too_many" }, { status: 429 });
+  // No limit on this read: it is a tiny answer, phones ask about once a second, and a shared Wi-Fi address would hit any per-address cap.
   const room = await readRoom(code);
   if (!room) return Response.json({ code: "no_room" }, { status: 404 });
   const since = Number(url.searchParams.get("since") ?? 0);
