@@ -23,7 +23,7 @@ public class MainActivity extends Activity {
 
   @Override protected void onCreate(Bundle b) {
     super.onCreate(b);
-    if (Net.site(this).isEmpty()) { startActivity(new Intent(this, SetupActivity.class)); finish(); return; }
+    if (Net.site(this).isEmpty() || Net.prefs(this).getString("key", "").trim().isEmpty()) { startActivity(new Intent(this, SetupActivity.class)); finish(); return; }
     getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     web = new WebView(this);
     WebSettings s = web.getSettings();
@@ -38,13 +38,23 @@ public class MainActivity extends Activity {
       @Override public void onPageFinished(WebView v, String url) { CookieManager.getInstance().flush(); }
     });
     setContentView(web);
-    if (!Net.prefs(this).getString("key", "").isEmpty()) PrintService.start(this);
-    // The secret staff link is opened once, so this device is let in through the staff door; after that, the device screen.
-    String once = Net.prefs(this).getString("openOnce", "").trim();
-    if (!once.isEmpty() && host != null && host.equals(Uri.parse(once).getHost())) {
-      Net.prefs(this).edit().remove("openOnce").apply();
-      web.loadUrl(once);
-    } else web.loadUrl(Net.site(this) + "/device");
+    PrintService.start(this);
+    // The printing key also lets this device in through the staff door (GET /api/hub/door), so no secret link is typed.
+    final String site = Net.site(this), key = Net.prefs(this).getString("key", "").trim();
+    new Thread(new Runnable() { @Override public void run() {
+      try {
+        java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(site + "/api/hub/door").openConnection();
+        c.setConnectTimeout(8000);
+        c.setReadTimeout(8000);
+        c.setRequestProperty("authorization", "Bearer " + key);
+        c.getResponseCode();
+        java.util.List<String> set = c.getHeaderFields().get("Set-Cookie");
+        if (set == null) set = c.getHeaderFields().get("set-cookie");
+        if (set != null) for (String s : set) CookieManager.getInstance().setCookie(site, s);
+        CookieManager.getInstance().flush();
+      } catch (Exception e) { /* no internet right now: a device let in before still opens */ }
+      runOnUiThread(new Runnable() { @Override public void run() { web.loadUrl(site + "/device"); } });
+    } }).start();
   }
 
   /** True = handled here. A bill for the handheld's own printer arrives as rawbt:base64,...; other sites never open. */

@@ -15,8 +15,8 @@ internet. **Run it on one device per venue, and stop the hub on the PC**, or eve
 1. Install `orbyn-device.apk` (allow "install unknown apps" for the app you open it with).
 2. Open **Orbyn printers** and fill in:
    - Venue address, for example `https://roshinah.orbyn.co`
-   - Staff sign-in link: owner screen > Team > Staff sign-in link (opened once, so the device is let in)
    - Printing key: owner screen > Rules > Till settings > Venue hub > Add hub. Name it "Sunmi". The key shows once.
+     The same key lets the device in through the staff door (`GET /api/hub/door`), so no staff link is needed.
    - Food printer address and drinks printer address (Al Roshinah: `192.168.100.64` and `192.168.100.150`)
    - Words for the sections that go to the drinks printer: `Drinks` covers every section with Drinks in its name
 3. Tap **Test both printers**: each prints a short slip. Then **Open the staff screens**.
@@ -35,5 +35,6 @@ printer did not answer). A round whose printer did not answer is tried again eve
 ## Build
 No Gradle or Android Studio: `build.sh` uses the Android command-line tools. It needs `JAVA_HOME` (JDK 17),
 `ANDROID_SDK` (with `platforms;android-34` and `build-tools;34.0.0`), `KEYSTORE`, `KEYSTORE_PASS_FILE` and
-`JSON_JAR` (org.json, for the test only). The test (`test/TicketsTest.java`) runs first and stops the build if it fails.
+`JSON_JAR` (org.json, for the test only). Optional `DEFAULT_SITE`, `DEFAULT_FOOD`, `DEFAULT_BAR` pre-fill the setup
+screen for one venue. The test (`test/TicketsTest.java`) runs first and stops the build if it fails.
 **Every later version must be signed with the same keystore**, or the device refuses the update; keep it backed up.

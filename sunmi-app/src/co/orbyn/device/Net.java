@@ -15,6 +15,7 @@ final class Net {
 
   static String site(Context c) {
     String s = prefs(c).getString("site", "").trim();
+    if (s.isEmpty()) s = Defaults.SITE;
     while (s.endsWith("/")) s = s.substring(0, s.length() - 1);
     return s;
   }
@@ -22,7 +23,7 @@ final class Net {
   static List<Tickets.Printer> printers(Context c) {
     SharedPreferences p = prefs(c);
     List<Tickets.Printer> out = new ArrayList<>();
-    String food = p.getString("food", "").trim(), bar = p.getString("bar", "").trim();
+    String food = p.getString("food", Defaults.FOOD).trim(), bar = p.getString("bar", Defaults.BAR).trim();
     if (!food.isEmpty()) out.add(new Tickets.Printer("Food kitchen", food, 9100, false));
     if (!bar.isEmpty()) out.add(new Tickets.Printer("Drinks", bar, 9100, true));
     return out;

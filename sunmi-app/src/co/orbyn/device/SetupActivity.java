@@ -60,15 +60,17 @@ public class SetupActivity extends Activity {
     int url = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI, plain = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS;
     final EditText[] all = {
       field("Venue address", "site", "https://roshinah.orbyn.co", url),
-      field("Staff sign-in link (owner screen, Team). Opened once.", "openOnce", "https://…/staff/open/…", url),
-      field("Printing key (owner screen, Till settings, Venue hub, Add hub)", "key", "hub_…", plain),
+      field("Printing key", "key", "hub_…", plain),
       field("Food printer address", "food", "192.168.100.64", plain),
       field("Drinks printer address", "bar", "192.168.100.150", plain),
       field("Menu sections that go to the drinks printer (words, with commas)", "barWords", "Drinks", plain),
       field("Letters per line (80 mm paper: 48, 58 mm paper: 32)", "width", "48", InputType.TYPE_CLASS_NUMBER),
     };
-    if (all[5].getText().length() == 0) all[5].setText("Drinks");
-    if (all[6].getText().length() == 0) all[6].setText("48");
+    if (all[0].getText().length() == 0) all[0].setText(Defaults.SITE);
+    if (all[2].getText().length() == 0) all[2].setText(Defaults.FOOD);
+    if (all[3].getText().length() == 0) all[3].setText(Defaults.BAR);
+    if (all[4].getText().length() == 0) all[4].setText("Drinks");
+    if (all[5].getText().length() == 0) all[5].setText("48");
 
     final Runnable save = new Runnable() { @Override public void run() {
       SharedPreferences.Editor e = Net.prefs(SetupActivity.this).edit();
