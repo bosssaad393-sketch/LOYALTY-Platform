@@ -72,6 +72,10 @@ describe("who is let in", () => {
     expect(doorOpenFor(null)).toBe(false);
     expect(doorOpenFor(`${DOOR_COOKIE}=made-up`)).toBe(false);
     expect(await staffDoorOpen()).toBe(false);
+    // A venue that switched the door off (STAFF_DOOR=off) shows the sign-in to everyone; the PIN still guards it.
+    process.env.STAFF_DOOR = "off";
+    try { expect(doorOpenFor(null)).toBe(true); expect(await staffDoorOpen()).toBe(true); } finally { delete process.env.STAFF_DOOR; }
+    expect(doorOpenFor(null)).toBe(false);
   });
 
   it("a browser with the door cookie, or already signed in as staff or owner", async () => {

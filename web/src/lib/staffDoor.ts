@@ -43,16 +43,22 @@ export function doorCookie(venueSlug: string = brandVenue()): string {
 const cookieIn = (header: string | null, name: string) =>
   header?.split(/;\s*/).find((c) => c.startsWith(`${name}=`))?.slice(name.length + 1);
 
+/**
+ * STAFF_DOOR=off: the venue chose to show the staff sign-in to anyone who types the address (Saad, 22 Dec 2026, Al
+ * Roshinah: "keep /staff on the web, we have a PIN"). The PIN and its lock (5 wrong tries from one address) still guard it.
+ */
+export const doorOff = (env: NodeJS.ProcessEnv = process.env) => env.STAFF_DOOR?.trim().toLowerCase() === "off";
+
 /** For route handlers: was this request's browser let in (door cookie, or a staff or owner sign-in)? */
 export function doorOpenFor(cookieHeader: string | null, venueSlug: string = brandVenue()): boolean {
-  if (sampleMode()) return true;
+  if (sampleMode() || doorOff()) return true;
   if (doorMatches(cookieIn(cookieHeader, DOOR_COOKIE), venueSlug)) return true;
   return Boolean(readSession(cookieIn(cookieHeader, COOKIE_NAMES.staff), "staff") || readSession(cookieIn(cookieHeader, COOKIE_NAMES.owner), "owner"));
 }
 
 /** For pages: the same question, from the request's cookies. */
 export async function staffDoorOpen(venueSlug: string = brandVenue()): Promise<boolean> {
-  if (sampleMode()) return true;
+  if (sampleMode() || doorOff()) return true;
   // The sign-in check reads the clock (session expiry): mark the page as per request first, or Next.js stops on Date.now().
   await connection();
   const jar = await cookies();
