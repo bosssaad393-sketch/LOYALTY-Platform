@@ -320,9 +320,12 @@ export default function TableApp({ token, label, venueName, venueSlug, menu: ini
     const why: Record<string, string> = { other_card: t("reward.otherCard"), not_enough: t("reward.notEnough"), no_card: t("reward.none") };
     setError(why[data.error] ?? (res.status === 429 ? t("errors.tooMany") : t("errors.server")));
   }
-  async function call(kind: RequestKind) {
+  const [calling, setCalling] = useState(false);
+  async function call(kind: RequestKind, cancel?: true) {
     setError(null);
-    const data = await post("request", { kind });
+    setCalling(true);
+    const data = await post("request", cancel ? { kind, cancel } : { kind });
+    setCalling(false);
     if (data) setTab(data.tab);
     return Boolean(data);
   }
@@ -387,8 +390,8 @@ export default function TableApp({ token, label, venueName, venueSlug, menu: ini
       </header>
 
       <section className={`tb-calls rv${plain ? "" : " three"}`} style={{ "--i": 1 } as CSSProperties} aria-label={t("callsLabel")}>
-        <button type="button" className={`tb-call${waiterAsked ? " on" : ""}`} aria-pressed={waiterAsked} disabled={waiterAsked} onClick={() => call("waiter")}>
-          {t("calls.waiter")}{waiterAsked && <small>{t("calls.onTheWay")}</small>}
+        <button type="button" className={`tb-call${waiterAsked ? " on" : ""}`} aria-pressed={waiterAsked} disabled={calling} onClick={() => (waiterAsked ? call("waiter", true) : call("waiter"))}>
+          {t("calls.waiter")}{waiterAsked && <small>{t("calls.waiterOn")}</small>}
         </button>
         <button type="button" className={`tb-call${billAsked ? " on" : ""}`} aria-pressed={billAsked} disabled={billAsked || tab.totalFils <= 0} onClick={() => call("bill")}>
           {t("calls.bill")}{billAsked && <small>{t("calls.onTheWay")}</small>}
