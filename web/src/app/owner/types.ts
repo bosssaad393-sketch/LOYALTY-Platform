@@ -59,7 +59,7 @@ export type Points = {
   perDay: PointsDay[];
 };
 
-export type Tab = "overview" | "service" | "guests" | "feedback" | "rules" | "offers" | "assistant" | "team" | "privacy" | "branches" | "gifts" | "messages" | "activity" | "bookings" | "orders" | "games" | "sales" | "stock" | "reports" | "hr";
+export type Tab = "overview" | "service" | "guests" | "feedback" | "rules" | "offers" | "assistant" | "team" | "privacy" | "branches" | "gifts" | "messages" | "activity" | "bookings" | "orders" | "games" | "sales" | "stock" | "reports" | "hr" | "hr-people" | "hr-attendance" | "hr-leave" | "hr-warnings" | "hr-payroll" | "hr-activity";
 
 export type Res<T> = { ok: true; data: T } | { ok: false; error: string; status: number };
 export type Call = <T>(path: string, method?: string, body?: unknown) => Promise<Res<T>>;

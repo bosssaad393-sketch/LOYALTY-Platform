@@ -24,6 +24,8 @@ import Bookings from "./Bookings";
 import Orders from "./Orders";
 import Reports from "./Reports";
 import Hr from "./Hr";
+import HrPeople from "./HrPeople";
+import HrRecords from "./HrRecords";
 import Sales from "./Sales";
 import StockOverview from "./StockOverview";
 import Games from "./Games";
@@ -60,6 +62,16 @@ const TABS: { id: Tab; label: string; ownerOnly?: boolean; pointsOnly?: boolean;
   { id: "privacy", label: tx("Data and privacy"), ownerOnly: true },
 ];
 
+/** The HR dashboard (/hr) is its own app with its own sections. Owner only: it holds CPR numbers, contracts and wages. */
+const HR_TABS: { id: Tab; label: string }[] = [
+  { id: "hr-people", label: tx("Employees") },
+  { id: "hr-attendance", label: tx("Attendance") },
+  { id: "hr-leave", label: tx("Leave") },
+  { id: "hr-warnings", label: tx("Warnings") },
+  { id: "hr-payroll", label: tx("Wages") },
+  { id: "hr-activity", label: tx("Till activity") },
+];
+
 /** The sections this person sees: owner-only ones for the owner, points-only ones not at stamp venues, visit-only ones at visit venues. */
 export function visibleTabs(isOwner: boolean, stampVenue: boolean, visitVenue = false) {
   return TABS.filter((x) => (!x.ownerOnly || isOwner) && !(stampVenue && x.pointsOnly) && !(visitVenue && x.notVisit) && (!x.visitOnly || visitVenue));
@@ -80,6 +92,8 @@ type Props = {
   stampVenue?: boolean;
   /** Visit-card venue (0022): branches, gifts and automatic messages instead of tables and the points assistant. */
   visitVenue?: boolean;
+  /** The HR dashboard (/hr): its own sections in place of the owner ones. */
+  hr?: boolean;
 };
 
 /** The owner dashboard in the venue's language (Arabic or English). */
@@ -87,7 +101,7 @@ export default function OwnerApp({ lang = "en", ...props }: Props) {
   return <UiLangProvider lang={lang}><OwnerScreen {...props} /></UiLangProvider>;
 }
 
-function OwnerScreen({ initialMe, initialTab = "overview", brand, sample = null, stampVenue = false, visitVenue = false }: Props) {
+function OwnerScreen({ initialMe, initialTab = "overview", brand, sample = null, stampVenue = false, visitVenue = false, hr = false }: Props) {
   const t = useT();
   const [me, setMe] = useState<Me | null>(initialMe);
   const [tab, setTab] = useState<Tab>(initialTab);
@@ -106,10 +120,10 @@ function OwnerScreen({ initialMe, initialTab = "overview", brand, sample = null,
     [out],
   );
 
-  const tabs = visibleTabs(isOwner, stampVenue, visitVenue);
+  const tabs: { id: Tab; label: string }[] = hr ? (isOwner ? HR_TABS : []) : visibleTabs(isOwner, stampVenue, visitVenue);
   // A manager cannot open owner-only sections, even through a stale tab value.
-  const current: Tab = tabs.some((x) => x.id === tab) ? tab : "overview";
-  const label = t(TABS.find((x) => x.id === current)?.label ?? "Overview");
+  const current: Tab = tabs.some((x) => x.id === tab) ? tab : hr ? "hr-people" : "overview";
+  const label = t([...TABS, ...HR_TABS].find((x) => x.id === current)?.label ?? "Overview");
 
   // After a section change, move the cursor to the new page title so keyboard and screen-reader users land on it.
   const shown = useRef(current);
@@ -169,8 +183,9 @@ function OwnerScreen({ initialMe, initialTab = "overview", brand, sample = null,
           {canSee && (
             <nav className="ow-nav" aria-label={t("Owner sections")}>
               {tabs.map((x) => (
-                <button key={x.id} type="button" className="ow-navbtn" aria-current={current === x.id ? "page" : undefined} onClick={() => { setCompose(0); setTab(x.id); }}>{t(x.label)}</button>
+                <button key={x.id} type="button" className="ow-navbtn" aria-current={current === x.id ? "page" : undefined} onClick={() => { if (x.id === "hr") { window.location.href = "/hr"; return; } setCompose(0); setTab(x.id); }}>{t(x.label)}</button>
               ))}
+              {hr && <a className="ow-navbtn" href="/owner">{t("Owner dashboard")}</a>}
             </nav>
           )}
           <p className="ow-who">{t("Signed in as {name}", { name: me.name })}{brand.poweredBy && <><br />{brand.poweredBy}</>}</p>
@@ -198,7 +213,13 @@ function OwnerScreen({ initialMe, initialTab = "overview", brand, sample = null,
               {current === "assistant" && isOwner && !stampVenue && <Assistant call={call} />}
               {current === "team" && isOwner && <Team call={call} />}
               {current === "reports" && !stampVenue && <Reports call={call} />}
-              {current === "hr" && isOwner && <Hr call={call} />}
+              {hr && !isOwner && <section className="ow-panel"><p className="ow-msg bad">{t("Only the owner can open this.")}</p><div className="ow-actions"><a className="ow-btn" href="/owner">{t("Owner dashboard")}</a></div></section>}
+              {hr && isOwner && current === "hr-people" && <HrPeople call={call} />}
+              {hr && isOwner && current === "hr-attendance" && <HrRecords key="a" call={call} kind="attendance" />}
+              {hr && isOwner && current === "hr-leave" && <HrRecords key="l" call={call} kind="leave" />}
+              {hr && isOwner && current === "hr-warnings" && <HrRecords key="w" call={call} kind="warning" />}
+              {hr && isOwner && current === "hr-payroll" && <HrRecords key="p" call={call} kind="wage" />}
+              {hr && isOwner && current === "hr-activity" && <Hr call={call} />}
               {current === "privacy" && isOwner && <Privacy call={call} venue={venue} visitVenue={visitVenue} />}
               {current === "branches" && visitVenue && <Branches call={call} isOwner={isOwner} />}
               {current === "gifts" && visitVenue && <Gifts call={call} isOwner={isOwner} />}

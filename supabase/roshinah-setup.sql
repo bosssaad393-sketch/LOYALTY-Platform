@@ -1,5 +1,5 @@
 -- Al Roshinah: the whole database in one file.
--- Made by web/scripts/make-roshinah-setup.py, run from the repository root (do not edit by hand): migrations 0001 to 0065 in order, then the two seeds.
+-- Made by web/scripts/make-roshinah-setup.py, run from the repository root (do not edit by hand): migrations 0001 to 0066 in order, then the two seeds.
 -- Run ONCE on Al Roshinah's OWN new, EMPTY Supabase project (SQL editor, or as one migration). Not a second time:
 -- the earliest parts stop with "already exists" on a database that has them.
 -- Checked by web/tests/roshinahSetup.test.ts, which runs this exact file on a real Postgres engine and walks a guest
@@ -2899,6 +2899,74 @@ alter table stock_items add column if not exists category text check (category i
 alter table stock_items add column if not exists supplier text check (supplier is null or length(supplier) between 1 and 60);
 alter table stock_items add column if not exists cost_fils integer check (cost_fils is null or cost_fils between 0 and 100000000);
 alter table stock_items add column if not exists par numeric check (par is null or (par >= 0 and par <= 1000000));
+
+-- ===================================================================================================
+-- 0066_hr.sql
+-- ===================================================================================================
+-- 0066: HR files (Al Roshinah, 22 Dec 2026). One file per employee and one dated record list under it.
+-- * hr_employees: who they are (ID number, CPR), where they work (department, position, who is in charge), how they were
+--   hired (source, who interviewed), the contract and the monthly wage. staff_id links the person's till login when they have one.
+-- * hr_records: everything dated about an employee: leave, warnings, wages paid, attendance (typed in now, the fingerprint
+--   device later, see "source"), documents (the file sits in the private "hr" storage bucket) and notes.
+-- Personal data: the app's server reads these with the service key only. No browser key can read them (policies below),
+-- and the "hr" bucket is private: a document opens through a short-lived signed link made for the signed-in owner.
+-- Additive only. Safe to run twice. Run after 0065.
+
+create table if not exists hr_employees (
+  id            uuid primary key default gen_random_uuid(),
+  venue_id      uuid not null references venues(id) on delete cascade,
+  staff_id      uuid references staff_users(id) on delete set null,
+  emp_no        integer not null,
+  name          text not null check (length(name) between 1 and 80),
+  cpr           text check (cpr is null or cpr ~ '^[0-9]{9}$'),
+  nationality   text check (nationality is null or length(nationality) <= 40),
+  phone         text check (phone is null or length(phone) <= 20),
+  department    text not null default 'other' check (department in ('kitchen', 'waiter', 'reception', 'cashier', 'hr', 'it', 'supplies', 'drivers', 'cleaning', 'management', 'other')),
+  position      text check (position is null or length(position) <= 60),
+  in_charge     text check (in_charge is null or length(in_charge) <= 80),
+  hire_source   text check (hire_source is null or length(hire_source) <= 80),
+  interviewed_by text check (interviewed_by is null or length(interviewed_by) <= 80),
+  hired_on      date,
+  contract_type text check (contract_type is null or contract_type in ('full_time', 'part_time', 'temporary', 'trial')),
+  contract_end  date,
+  wage_fils     integer check (wage_fils is null or wage_fils between 0 and 100000000),
+  status        text not null default 'active' check (status in ('active', 'on_leave', 'left')),
+  left_on       date,
+  notes         text check (notes is null or length(notes) <= 2000),
+  created_at    timestamptz not null default now(),
+  unique (venue_id, emp_no)
+);
+create unique index if not exists hr_employees_cpr on hr_employees (venue_id, cpr) where cpr is not null;
+
+create table if not exists hr_records (
+  id          uuid primary key default gen_random_uuid(),
+  venue_id    uuid not null references venues(id) on delete cascade,
+  employee_id uuid not null references hr_employees(id) on delete cascade,
+  kind        text not null check (kind in ('leave', 'warning', 'wage', 'attendance', 'document', 'note')),
+  sub         text check (sub is null or length(sub) <= 40),
+  day         date not null,
+  day_to      date,
+  time_in     text check (time_in is null or time_in ~ '^[0-2][0-9]:[0-5][0-9]$'),
+  time_out    text check (time_out is null or time_out ~ '^[0-2][0-9]:[0-5][0-9]$'),
+  amount_fils integer check (amount_fils is null or amount_fils between 0 and 100000000),
+  title       text check (title is null or length(title) <= 120),
+  detail      text check (detail is null or length(detail) <= 2000),
+  file_path   text,
+  source      text not null default 'manual' check (source in ('manual', 'fingerprint', 'import')),
+  created_by  uuid references staff_users(id) on delete set null,
+  created_at  timestamptz not null default now()
+);
+create index if not exists hr_records_employee on hr_records (employee_id, kind, day desc);
+create index if not exists hr_records_venue_day on hr_records (venue_id, kind, day desc);
+
+alter table hr_employees enable row level security;
+alter table hr_records enable row level security;
+drop policy if exists no_client_access on public.hr_employees;
+create policy no_client_access on public.hr_employees as restrictive for all to anon, authenticated using (false) with check (false);
+drop policy if exists no_client_access on public.hr_records;
+create policy no_client_access on public.hr_records as restrictive for all to anon, authenticated using (false) with check (false);
+
+insert into storage.buckets (id, name, public, file_size_limit) values ('hr', 'hr', false, 4194304) on conflict (id) do nothing;
 
 -- ===================================================================================================
 -- roshinah.sql

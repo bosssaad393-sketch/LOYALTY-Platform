@@ -1,0 +1,89 @@
+import "server-only";
+import { randomBytes } from "node:crypto";
+import { sampleMode } from "./demo";
+import { parseDoc, type Employee, type EmployeeInput, type HrRecord, type Kind, type RecordInput } from "./hr";
+import { db } from "./supabase";
+import { missing } from "./till/store";
+
+// HR files in the database. Every query is scoped to the signed-in venue. Personal data: nothing here is logged.
+
+type Raw = Record<string, unknown>;
+const s = (v: unknown) => (typeof v === "string" && v ? v : null);
+const BUCKET = "hr";
+
+const toEmployee = (r: Raw, login: Employee["login"]): Employee => ({ id: String(r.id), staffId: s(r.staff_id), empNo: Number(r.emp_no), name: String(r.name), cpr: s(r.cpr), nationality: s(r.nationality), phone: s(r.phone), department: String(r.department ?? "other"), position: s(r.position), inCharge: s(r.in_charge), hireSource: s(r.hire_source), interviewedBy: s(r.interviewed_by), hiredOn: s(r.hired_on), contractType: s(r.contract_type), contractEnd: s(r.contract_end), wageFils: r.wage_fils == null ? null : Number(r.wage_fils), status: String(r.status ?? "active"), leftOn: s(r.left_on), notes: s(r.notes), login });
+const toRecord = (r: Raw): HrRecord => ({ id: String(r.id), employeeId: String(r.employee_id), kind: String(r.kind) as Kind, sub: s(r.sub), day: String(r.day), dayTo: s(r.day_to), timeIn: s(r.time_in), timeOut: s(r.time_out), amountFils: r.amount_fils == null ? null : Number(r.amount_fils), title: s(r.title), detail: s(r.detail), hasFile: !!r.file_path, source: String(r.source ?? "manual"), at: String(r.created_at) });
+
+/** Null = the HR tables are not in this database yet (migration 0066). */
+export async function listEmployees(venueId: string): Promise<{ employees: Employee[]; logins: { id: string; name: string; role: string; active: boolean }[] } | null> {
+  const r = await db().from("hr_employees").select("*").eq("venue_id", venueId).order("emp_no");
+  if (r.error) { if (missing(r.error)) return null; throw new Error(r.error.message); }
+  const st = await db().from("staff_users").select("id, name, role, active").eq("venue_id", venueId).order("name");
+  if (st.error) throw new Error(st.error.message);
+  const logins = ((st.data ?? []) as Raw[]).map((x) => ({ id: String(x.id), name: String(x.name), role: String(x.role), active: x.active !== false }));
+  const byId = new Map(logins.map((l) => [l.id, l]));
+  return { employees: ((r.data ?? []) as Raw[]).map((e) => toEmployee(e, byId.get(String(e.staff_id)) ?? null)), logins };
+}
+
+export async function recordsOf(venueId: string, by: { employeeId?: string; kind?: Kind; from?: string; to?: string }): Promise<HrRecord[]> {
+  let q = db().from("hr_records").select("id, employee_id, kind, sub, day, day_to, time_in, time_out, amount_fils, title, detail, file_path, source, created_at").eq("venue_id", venueId);
+  if (by.employeeId) q = q.eq("employee_id", by.employeeId);
+  if (by.kind) q = q.eq("kind", by.kind);
+  if (by.from) q = q.gte("day", by.from);
+  if (by.to) q = q.lte("day", by.to);
+  const r = await q.order("day", { ascending: false }).limit(2000);
+  if (r.error) { if (missing(r.error)) return []; throw new Error(r.error.message); }
+  return ((r.data ?? []) as Raw[]).map(toRecord);
+}
+
+export async function saveEmployee(venueId: string, input: EmployeeInput): Promise<"ok" | "not_found" | "duplicate_cpr" | "not_ready"> {
+  const row = { staff_id: input.staffId ?? null, name: input.name, cpr: input.cpr ?? null, nationality: input.nationality ?? null, phone: input.phone ?? null, department: input.department, position: input.position ?? null, in_charge: input.inCharge ?? null, hire_source: input.hireSource ?? null, interviewed_by: input.interviewedBy ?? null, hired_on: input.hiredOn ?? null, contract_type: input.contractType ?? null, contract_end: input.contractEnd ?? null, wage_fils: input.wageFils ?? null, status: input.status, left_on: input.leftOn ?? null, notes: input.notes ?? null };
+  if (input.cpr) {
+    const same = await db().from("hr_employees").select("id").eq("venue_id", venueId).eq("cpr", input.cpr);
+    if (same.error) return missing(same.error) ? "not_ready" : Promise.reject(new Error(same.error.message));
+    if (((same.data ?? []) as Raw[]).some((x) => String(x.id) !== input.id)) return "duplicate_cpr";
+  }
+  if (input.id) {
+    const r = await db().from("hr_employees").update(row).eq("venue_id", venueId).eq("id", input.id).select("id");
+    if (r.error) return missing(r.error) ? "not_ready" : Promise.reject(new Error(r.error.message));
+    return (r.data ?? []).length ? "ok" : "not_found";
+  }
+  const last = await db().from("hr_employees").select("emp_no").eq("venue_id", venueId).order("emp_no", { ascending: false }).limit(1);
+  if (last.error) return missing(last.error) ? "not_ready" : Promise.reject(new Error(last.error.message));
+  const empNo = Number(((last.data ?? []) as Raw[])[0]?.emp_no ?? 0) + 1;
+  const r = await db().from("hr_employees").insert({ venue_id: venueId, emp_no: empNo, ...row });
+  if (r.error) throw new Error(r.error.message);
+  return "ok";
+}
+
+export async function addRecord(venueId: string, staffId: string, input: RecordInput): Promise<"ok" | "not_found" | "bad_file"> {
+  const own = await db().from("hr_employees").select("id").eq("venue_id", venueId).eq("id", input.employeeId);
+  if (own.error) throw new Error(own.error.message);
+  if (!(own.data ?? []).length) return "not_found";
+  let filePath: string | null = null;
+  if (input.kind === "document") {
+    const doc = input.file ? parseDoc(input.file) : null;
+    if (!doc) return "bad_file";
+    if (sampleMode()) filePath = input.file!; // shortcut: the sample has no storage, so the file stays in the record
+    else {
+      filePath = `${venueId}/${input.employeeId}/${randomBytes(8).toString("hex")}.${doc.ext}`;
+      const up = await db().storage.from(BUCKET).upload(filePath, doc.bytes, { contentType: doc.type, upsert: false });
+      if (up.error) throw new Error(up.error.message);
+    }
+  }
+  const r = await db().from("hr_records").insert({ venue_id: venueId, employee_id: input.employeeId, kind: input.kind, sub: input.sub ?? null, day: input.day, day_to: input.dayTo ?? null, time_in: input.timeIn ?? null, time_out: input.timeOut ?? null, amount_fils: input.amountFils ?? null, title: input.title ?? null, detail: input.detail ?? null, file_path: filePath, source: "manual", created_by: staffId });
+  if (r.error) throw new Error(r.error.message);
+  return "ok";
+}
+
+/** A link to one stored document that works for a minute. Null when the record is not this venue's or has no file. */
+export async function documentLink(venueId: string, recordId: string): Promise<string | null> {
+  const r = await db().from("hr_records").select("file_path").eq("venue_id", venueId).eq("id", recordId).eq("kind", "document");
+  if (r.error) throw new Error(r.error.message);
+  const path = s(((r.data ?? []) as Raw[])[0]?.file_path);
+  if (!path) return null;
+  if (path.startsWith("data:")) return path;
+  const link = await db().storage.from(BUCKET).createSignedUrl(path, 60);
+  if (link.error) throw new Error(link.error.message);
+  return link.data.signedUrl;
+}
