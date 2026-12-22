@@ -1,0 +1,69 @@
+/* Owner Sales dashboard and Stock overview. Phone first; tablets (768-1194) get two columns without anything cut off. */
+.sd { display: grid; gap: 20px; transition: opacity 0.2s; }
+.sd.is-busy { opacity: 0.55; }
+.sd-period { margin: 0; }
+
+.sd-filters { display: grid; gap: 12px; margin-bottom: 20px; }
+.sd-seg .ow-seg-row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.sd-seg .ow-seg-opt:nth-child(n + 4) span { border-top: 1px solid var(--ow-rule); }
+.sd-seg .ow-seg-opt:nth-child(4) span { border-inline-start: 0; }
+.sd-custom { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.sd-custom label { display: grid; gap: 6px; font: 700 12px/1.3 var(--sans); letter-spacing: 0.12em; text-transform: uppercase; color: var(--dim); }
+.sd-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.sd-chip { position: relative; }
+.sd-chip input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.sd-chip span { display: inline-grid; place-items: center; min-height: 44px; padding: 0 16px; border: 1px solid var(--ow-frame); border-radius: 999px; color: var(--muted); font: 600 13px var(--sans); }
+.sd-chip input:checked + span { background: var(--gold); border-color: var(--gold); color: var(--on-gold); }
+.sd-chip input:focus-visible + span { outline: 2px solid var(--text); outline-offset: 2px; }
+
+.sd-kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.sd-kpi { min-width: 0; display: grid; gap: 6px; align-content: start; padding: 16px; background: var(--surface); border: 1px solid var(--ow-frame); border-radius: var(--r-tight); }
+.sd-kpi-l { font: 700 12px/1.3 var(--sans); letter-spacing: 0.14em; text-transform: uppercase; color: var(--dim); }
+.sd-kpi b { font: 600 clamp(22px, 6vw, 30px)/1.15 var(--ow-fig); color: var(--text); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.sd-kpi em { min-height: 1.3em; font: 600 13px/1.3 var(--sans); font-style: normal; color: var(--muted); }
+.sd-kpi em.up { color: var(--ok, #6fbf8a); }
+.sd-kpi em.down { color: var(--bad, #e07a6a); }
+.sd-kpi small { color: var(--dim); font-size: var(--fs-xs); line-height: 1.4; }
+.sd-spark { display: block; width: 100%; height: 30px; }
+.sd-spark polyline { fill: none; stroke: var(--gold); stroke-width: 1.5; }
+.sd-bad { color: var(--bad, #e07a6a) !important; }
+
+.sd-two, .sd-three { display: grid; gap: 20px; }
+.sd-bar { fill: var(--gold); }
+.sd-more { justify-self: start; min-height: 44px; }
+
+.sd-rows { display: grid; margin: 0; }
+.sd-row { display: flex; justify-content: space-between; gap: 16px; padding: 10px 0; border-top: 1px solid var(--ow-rule); }
+.sd-row:first-child { border-top: 0; }
+.sd-row dt { color: var(--muted); }
+.sd-row dd { margin: 0; text-align: end; font-variant-numeric: tabular-nums; color: var(--text); }
+.sd-row.is-strong dt, .sd-row.is-strong dd { color: var(--text); font-weight: 700; }
+.sd-row.is-muted dd { color: var(--dim); font-size: var(--fs-xs); }
+
+.ow-item-main small { display: block; margin-top: 4px; color: var(--dim); font-size: var(--fs-xs); line-height: 1.4; }
+
+/* Wide tables scroll inside their panel, never the page. */
+.sd-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; margin-inline: -4px; padding-inline: 4px; }
+.sd-heat { border-collapse: separate; border-spacing: 3px; font: 600 12px/1 var(--sans); font-variant-numeric: tabular-nums; }
+.sd-heat th { padding: 6px 4px; color: var(--dim); font-weight: 700; text-align: center; }
+.sd-heat tbody th { text-align: start; padding-inline-end: 8px; }
+.sd-heat td { min-width: 30px; height: 30px; text-align: center; color: var(--text); border-radius: 4px; background: color-mix(in srgb, var(--text) 4%, transparent); }
+.sd-heat td.is-hot { color: var(--on-gold); }
+.sd-table { min-width: 460px; }
+.sd-table td, .sd-table th { white-space: nowrap; }
+
+@media (min-width: 640px) {
+  .sd-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .sd-seg .ow-seg-row { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .sd-seg .ow-seg-opt:nth-child(n + 4) span { border-top: 0; }
+  .sd-seg .ow-seg-opt:nth-child(4) span { border-inline-start: 1px solid var(--ow-rule); }
+}
+/* Portrait tablet (no side bar, about 720 px of content): four KPIs fit, the panels stay one under the other only when too narrow. */
+@media (min-width: 760px) {
+  .sd-two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sd-three { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+}
+/* Landscape tablet with the side bar: the content column narrows again, so the KPIs go to two rows of two. */
+@media (min-width: 900px) and (max-width: 1099px) {
+  .sd-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

@@ -3,6 +3,8 @@
  * Gulf-friendly Modern Standard Arabic, short like the English. tx() marks English kept in a list and translated
  * where it is shown, so tests/uiArabic.test.ts finds it too. Server error messages are at the end.
  */
+import { AR_DASH } from "./uiArabicDash";
+
 export const tx = (en: string) => en;
 
 export const AR: Record<string, string> = {
@@ -1910,4 +1912,5 @@ export const AR: Record<string, string> = {
   "Hub name": "اسم الجهاز",
   "Kitchen Mac": "ماك المطبخ",
   "Add hub": "إضافة جهاز",
+  ...AR_DASH,
 };

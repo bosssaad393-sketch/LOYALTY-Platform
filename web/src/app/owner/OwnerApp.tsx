@@ -22,6 +22,8 @@ import AutoMessages from "./AutoMessages";
 import Activity from "./Activity";
 import Bookings from "./Bookings";
 import Orders from "./Orders";
+import Sales from "./Sales";
+import StockOverview from "./StockOverview";
 import Games from "./Games";
 import VenueMark from "@/components/VenueMark";
 import type { Call, Me, Tab } from "./types";
@@ -36,7 +38,9 @@ import { tx } from "@/lib/uiArabic";
 const TABS: { id: Tab; label: string; ownerOnly?: boolean; pointsOnly?: boolean; visitOnly?: boolean; notVisit?: boolean }[] = [
   { id: "overview", label: tx("Overview") },
   { id: "service", label: tx("Tables and menu"), pointsOnly: true },
+  { id: "sales", label: tx("Sales"), pointsOnly: true },
   { id: "orders", label: tx("Orders"), pointsOnly: true },
+  { id: "stock", label: tx("Stock"), pointsOnly: true },
   { id: "bookings", label: tx("Bookings"), visitOnly: true },
   { id: "guests", label: tx("Profiles") },
   { id: "feedback", label: tx("Feedback") },
@@ -179,7 +183,9 @@ function OwnerScreen({ initialMe, initialTab = "overview", brand, sample = null,
             <>
               {current === "overview" && <Overview call={call} isOwner={isOwner} stampVenue={stampVenue} visitVenue={visitVenue} onOpen={(x) => { setCompose(0); setTab(x); }} onSendUpdate={() => { setCompose((c) => c + 1); setTab("offers"); }} />}
               {current === "service" && !stampVenue && <Service call={call} menuOnly={visitVenue} isOwner={isOwner} />}
+              {current === "sales" && !stampVenue && <Sales call={call} onOpen={(x) => { setCompose(0); setTab(x); }} />}
               {current === "orders" && !stampVenue && <Orders call={call} />}
+              {current === "stock" && !stampVenue && <StockOverview call={call} />}
               {current === "guests" && <Guests call={call} isOwner={isOwner} visitVenue={visitVenue} />}
               {current === "feedback" && <Feedback call={call} stampVenue={stampVenue} />}
               {current === "games" && visitVenue && <Games call={call} />}

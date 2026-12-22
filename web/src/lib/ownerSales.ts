@@ -237,7 +237,7 @@ export function salesReport(input: { period: Period; channel: SalesChannel | nul
     services: split(cur, (b) => b.channel),
     zones: split(cur, (b) => b.zone ?? ""),
     days,
-    bills: cur.slice(0, LIST_MAX).map(({ cardIds: _c, ...b }) => b),
+    bills: cur.slice(0, LIST_MAX).map((b) => { const o: Partial<SalesBill> = { ...b }; delete o.cardIds; return o as Omit<SalesBill, "cardIds">; }),
     billsTotal: cur.length,
   };
 }

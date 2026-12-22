@@ -150,26 +150,39 @@ function sampleReceipts(): { receipts: Row[]; receipt_items: Row[] } {
  * A venue's own menu (SAMPLE_MENU) gets a few weeks of past rounds with no bill attached, so the till's "often ordered
  * with this" and kitchen-wait chips have something to learn from in the demo. Invented, and never on the board.
  */
-function sampleRounds(): { orders: Row[]; order_items: Row[] } {
-  if (!OWN_MENU) return { orders: [], order_items: [] };
+type Rounds = { orders: Row[]; order_items: Row[]; tabs: Row[]; tab_adjustments: Row[]; away_orders: Row[] };
+function sampleRounds(): Rounds {
+  const none: Rounds = { orders: [], order_items: [], tabs: [], tab_adjustments: [], away_orders: [] };
+  if (!OWN_MENU) return none;
   const items = OWN_MENU.categories.flatMap((c, ci) => c.items.map((it, i) => ({ id: fakeId(41_000 + ci * 100 + i), en: it.en, ar: it.ar, fils: it.fils, cat: ci })));
   const drinks = items.filter((i) => /drink|tea|coffee|juice|beverage/i.test(OWN_MENU.categories[i.cat].en));
   const food = items.filter((i) => !drinks.includes(i));
-  if (food.length < 3 || drinks.length < 2) return { orders: [], order_items: [] };
+  if (food.length < 3 || drinks.length < 2) return none;
   const combos = [[food[0], drinks[0]], [food[0], drinks[0], food[1]], [food[1], drinks[1]], [food[2], drinks[0]], [food[1], drinks[1], food[0]]];
   const orders: Row[] = [], order_items: Row[] = [];
   const now = Date.now();
   let n = 0;
+  // Sample: every round is its own paid bill (owner Sales dashboard), a few of them pick-up or Talabat orders, some
+  // with a void, a discount or a loyalty card on them. Invented, like the rest of the sample.
+  const tabs: Row[] = [], tab_adjustments: Row[] = [];
+  const away_orders: Row[] = [{ id: fakeId(81_001), venue_id: VENUE, table_id: fakeId(17), channel: "pickup", no: 1, created_at: new Date(0).toISOString() }, { id: fakeId(81_002), venue_id: VENUE, table_id: fakeId(18), channel: "talabat", no: 2, created_at: new Date(0).toISOString() }];
+  const METHODS = ["cash", "card", "benefit", "card", "cash", "mixed"];
   const add = (at: number, took: number, combo: typeof items) => {
     const id = fakeId(60_000 + n++);
     const created = new Date(at).toISOString();
-    orders.push({ id, venue_id: VENUE, tab_id: null, table_id: fakeId(11 + (n % 6)), status: "served", source: "staff", ready_minutes: null, created_at: created, accepted_at: created, ready_at: new Date(at + took * 60_000).toISOString(), served_at: new Date(at + (took + 2) * 60_000).toISOString() });
-    for (const d of combo) order_items.push({ id: fakeId(70_000 + order_items.length), venue_id: VENUE, order_id: id, item_id: d.id, name_en: d.en, name_ar: d.ar, price_fils: d.fils, qty: 1, note: null, created_at: created });
+    const tabId = fakeId(80_000 + n);
+    const table = n % 9 === 0 ? fakeId(17) : n % 11 === 0 ? fakeId(18) : fakeId(11 + (n % 6));
+    orders.push({ id, venue_id: VENUE, tab_id: tabId, table_id: table, status: "served", source: "staff", ready_minutes: null, created_at: created, accepted_at: created, ready_at: new Date(at + took * 60_000).toISOString(), served_at: new Date(at + (took + 2) * 60_000).toISOString() });
+    for (const d of combo) order_items.push({ id: fakeId(70_000 + order_items.length), venue_id: VENUE, order_id: id, item_id: d.id, name_en: d.en, name_ar: d.ar, price_fils: d.fils, qty: 1 + (n % 4 === 0 ? 1 : 0), note: null, created_at: created });
+    const away = table === fakeId(17) || table === fakeId(18);
+    tabs.push({ id: tabId, venue_id: VENUE, table_id: table, status: "paid", opened_at: created, closed_at: new Date(Math.min(Date.now() - 60_000, at + (took + 25) * 60_000)).toISOString(), paid_method: table === fakeId(18) ? "talabat" : METHODS[n % METHODS.length], receipt_no: n, covers: away ? null : 1 + (n % 4), card_id: n % 3 === 0 ? guests.cards[n % guests.cards.length]?.id ?? null : null });
+    if (n % 13 === 0) tab_adjustments.push({ id: fakeId(82_000 + n), venue_id: VENUE, tab_id: tabId, kind: "void", amount_fils: combo[0].fils, percent_bp: null, item_name: combo[0].en, price_fils: combo[0].fils, qty: 1, reason: "Sample: sent by mistake", removed_at: null, created_at: created, approved_by: fakeId(900) });
+    if (n % 17 === 0) tab_adjustments.push({ id: fakeId(83_000 + n), venue_id: VENUE, tab_id: tabId, kind: "discount", amount_fils: null, percent_bp: 1000, item_name: null, price_fils: null, qty: null, reason: "Sample: regular guest", removed_at: null, created_at: created, approved_by: fakeId(900) });
   };
   for (let day = 1; day <= 20; day++) for (let k = 0; k < combos.length; k++) add(now - day * 86_400_000 - k * 3_600_000, 10 + ((day + k) % 6), combos[k]);
   // Today: rounds made ready in the last two hours, for the kitchen wait.
   for (let k = 0; k < 5; k++) add(now - (110 - k * 20) * 60_000, [12, 9, 15, 11, 13][k], combos[k]);
-  return { orders, order_items };
+  return { orders, order_items, tabs, tab_adjustments, away_orders };
 }
 
 /** The sample data as it starts. Practice mode's "Start again" puts it back (resetSampleData). */
@@ -223,7 +236,7 @@ function seedStore(): Record<string, Row[]> {
   // Sample reservations for the till's diary (0050), relative to now so the demo always has today's bookings.
   stock_items: OWN_MENU ? SAMPLE_STOCK.map(([n, name, unit, onHand, lowAt]) => ({ id: fakeId(n), venue_id: VENUE, name, unit, on_hand: onHand, low_at: lowAt, auto_sold_out: true, active: true, created_at: new Date().toISOString() })) : [],
   recipe_lines: OWN_MENU ? SAMPLE_RECIPES.flatMap(([dish, stock, qty], i) => { const item = ownItemId(dish); return item ? [{ id: fakeId(46_000 + i), venue_id: VENUE, item_id: item, stock_id: fakeId(stock), qty }] : []; }) : [],
-  stock_moves: [],
+  stock_moves: OWN_MENU ? [[45_001, "sale", -6, 2], [45_003, "receive", 4000, 20], [45_004, "waste", -20, 26], [45_001, "count", -2, 30]].map(([stock, kind, delta, hoursAgo], i) => ({ id: fakeId(47_000 + i), venue_id: VENUE, stock_id: fakeId(stock as number), kind, delta, order_id: null, note: kind === "waste" ? "Sample: spilled" : null, staff_id: fakeId(902), created_at: new Date(Date.now() - (hoursAgo as number) * 3_600_000).toISOString() })) : [],
   bookings: [
     { mins: 45, name: "Hashem Al-Sayed", phone: "+97333000101", party: 4, status: "confirmed", source: "staff", table: 13, note: "Birthday: cake at 21:00" },
     { mins: 120, name: "Maryam", phone: "+97333000102", party: 2, status: "pending", source: "guest", table: null, note: null },
@@ -237,14 +250,17 @@ function seedStore(): Record<string, Row[]> {
   push_keys: [],
   push_subscriptions: [],
   ...sampleReceipts(),
-  venue_tables: [1, 2, 3, 4, 5, 6].map((n) => ({ id: fakeId(n + 10), venue_id: VENUE, label: String(n), token: `orbyn-table-code-${n}`, active: true })),
+  venue_tables: [
+    ...[1, 2, 3, 4, 5, 6].map((n) => ({ id: fakeId(n + 10), venue_id: VENUE, label: String(n), token: `orbyn-table-code-${n}`, active: true, ...(OWN_MENU ? { kind: "table", zone: n <= 4 ? "Inside" : "Outdoor" } : {}) })),
+    // Sample: the hidden "tables" of a pick-up and a Talabat order (0046).
+    ...(OWN_MENU ? [17, 18].map((n) => ({ id: fakeId(n), venue_id: VENUE, label: `away-${n}`, token: `orbyn-away-${n}`, active: false, kind: "away" })) : []),
+  ],
   menu_categories: OWN_MENU
     ? OWN_MENU.categories.map((c, i) => ({ id: fakeId(40_000 + i), venue_id: VENUE, name_en: c.en, name_ar: c.ar, sort: i, active: true }))
     : sampleCategories.map((c, i) => ({ id: fakeId(c.n), venue_id: VENUE, name_en: c.en, name_ar: c.ar, sort: i, active: true })),
   menu_items: OWN_MENU
     ? OWN_MENU.categories.flatMap((c, ci) => c.items.map((it, i) => ({ id: fakeId(41_000 + ci * 100 + i), venue_id: VENUE, category_id: fakeId(40_000 + ci), name_en: it.en, name_ar: it.ar, note_en: it.noteEn, note_ar: it.noteAr, image_url: it.photo ? `/venues/${OWN_MENU_NAME}/menu/${it.photo}.webp` : null, price_fils: it.fils, available: true, active: true, sort: i, choices: SAMPLE_CHOICES[it.en] ?? null })))
     : sampleItems.map(([n, cat, en, ar, fils, photo], i) => ({ id: fakeId(n), venue_id: VENUE, category_id: fakeId(cat), name_en: en, name_ar: ar, note_en: null, note_ar: null, image_url: `/menu-photos/${photo}.webp`, price_fils: fils, available: true, active: true, sort: i })),
-  tabs: [],
   ...sampleRounds(),
   table_requests: [],
   payments: [],
