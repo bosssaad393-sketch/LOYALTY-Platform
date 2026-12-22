@@ -1995,4 +1995,5 @@ export const AR: Record<string, string> = {
   "Add an add-on": "أضف إضافة",
   "Add an answer to question 2": "أضف إجابة للسؤال الثاني",
   "Add an answer": "أضف إجابة",
+  "Size": "الحجم",
 };

@@ -219,16 +219,16 @@ export default function TableApp({ token, label, venueName, venueSlug, menu: ini
         const picks = chosenOptions(i.choices, mine).filter((c) => groupKey(c) === r.key).length;
         return (
           <div key={r.key} className="tb-choices" role="group" aria-label={(ar && r.ar) || r.en || t(r.multi ? "extras" : "choose")}>
-            <small className="tb-choicecap">{(ar && r.ar) || r.en || t(r.multi ? "extras" : "choose")} · {hint(r)}</small>
+            <small className="tb-choicecap">{(ar && r.ar) || r.en || t(r.multi ? "extras" : i.choices!.some((c) => c.size && groupKey(c) === r.key) ? "size" : "choose")} · {hint(r)}</small>
             {i.choices!.map((c, k) => {
               if (groupKey(c) !== r.key) return null;
               const n = optCount(mine, k);
               const price = c.size ? money(c.fils ?? 0) : c.fils ? `+${money(c.fils)}` : "";
               if (r.multi && (c.max ?? 1) > 1 && n > 0) return (
                 <span key={k} className="tb-choice on tb-choicestep">
-                  <button type="button" aria-label={t("less", { name: optName(c) })} onClick={() => choose(i, k, -1)}>−</button>
+                  <button type="button" aria-label={t("less", { item: optName(c) })} onClick={() => choose(i, k, -1)}>−</button>
                   <span>{n}× {optName(c)}{price && <span dir="ltr"> {price}</span>}</span>
-                  <button type="button" aria-label={t("more", { name: optName(c) })} disabled={n >= (c.max ?? 1) || picks >= r.max} onClick={() => choose(i, k, 1)}>+</button>
+                  <button type="button" aria-label={t("more", { item: optName(c) })} disabled={n >= (c.max ?? 1) || picks >= r.max} onClick={() => choose(i, k, 1)}>+</button>
                 </span>
               );
               return (

@@ -23,8 +23,8 @@ export function ruleHint(t: T, r: GroupRule): string {
   return r.min ? t("At least {n}", { n: r.min }) : t("Optional");
 }
 
-const groupTitle = (t: T, r: GroupRule, n: number, many: boolean) =>
-  (t.lang === "ar" && r.ar) || r.en || (r.multi ? t("Extras") : many ? t("Choice {n}: pick one", { n }) : t("Pick one"));
+const groupTitle = (t: T, r: GroupRule, n: number, many: boolean, sizes: boolean) =>
+  (t.lang === "ar" && r.ar) || r.en || (r.multi ? t("Extras") : sizes ? t("Size") : many ? t("Choice {n}: pick one", { n }) : t("Pick one"));
 
 /**
  * The extras sheet (POS ideas 1 to 6): tapping a dish with options slides this up on the till and the waiter's phone.
@@ -70,9 +70,11 @@ export default function ExtrasSheet({ dish, max = 20, start, onAdd, onClose, pre
   }
 
   const qNo = new Map(rules.filter((r) => !r.multi).map((r, i) => [r.key, i + 1]));
+  // The preview sits inside the owner's own form, and a form may not hold another form.
+  const Root = preview ? "div" : "form";
   const body = (
-    <form className={`xs${preview ? " xs-preview" : ""}`} role={preview ? undefined : "dialog"} aria-modal={preview ? undefined : true} aria-labelledby={`xs-h-${dish.id}`}
-      onSubmit={(e) => { e.preventDefault(); add(); }}>
+    <Root className={`xs${preview ? " xs-preview" : ""}`} role={preview ? undefined : "dialog"} aria-modal={preview ? undefined : true} aria-labelledby={`xs-h-${dish.id}`}
+      onSubmit={preview ? undefined : (e: React.FormEvent) => { e.preventDefault(); add(); }}>
       <header className="xs-head">
         <div className="xs-title">
           <h2 id={`xs-h-${dish.id}`} ref={head} tabIndex={-1}>{(t.lang === "ar" && dish.nameAr) || dish.name}</h2>
@@ -88,7 +90,7 @@ export default function ExtrasSheet({ dish, max = 20, start, onAdd, onClose, pre
           return (
             <fieldset key={r.key} className={`xs-group${open && tried ? " need" : ""}`}>
               <legend>
-                <span>{groupTitle(t, r, qNo.get(r.key) ?? 1, asks > 1)}</span>
+                <span>{groupTitle(t, r, qNo.get(r.key) ?? 1, asks > 1, choices.some((c) => c.size && groupKey(c) === r.key))}</span>
                 <small className={open ? "xs-req" : ""}>{ruleHint(t, r)}{r.multi && r.max < 99 ? ` · ${picked}/${r.max}` : ""}</small>
               </legend>
               <div className="xs-opts">
@@ -133,7 +135,7 @@ export default function ExtrasSheet({ dish, max = 20, start, onAdd, onClose, pre
           <b dir="ltr">{filsMoney(unit * qty)}</b>
         </button>
       </footer>
-    </form>
+    </Root>
   );
   if (preview) return body;
   return <div className="xs-scrim" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>{body}</div>;

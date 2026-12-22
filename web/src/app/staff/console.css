@@ -9,7 +9,8 @@
 /* ---- the venue's photo behind the screen, as on the board: the glass finish (glass.css) draws it on body::before;
    the staff screens only stop covering it. Sheets (order, bill) frost over it instead of a flat colour. */
 :root :is(.tl, .kd, .wt) { background: transparent; }
-:root .tl-order { background: rgb(var(--shade-rgb) / 0.6); backdrop-filter: blur(26px) saturate(1.2); -webkit-backdrop-filter: blur(26px) saturate(1.2); }
+/* The order screen is worked on for minutes: the till behind it must not show through (tablets, POS ideas). */
+:root .tl-order { background: rgb(var(--shade-rgb) / 0.94); backdrop-filter: blur(26px) saturate(1.2); -webkit-backdrop-filter: blur(26px) saturate(1.2); }
 /* the demo strip sits under open sheets, so it never hides a sheet's header */
 :root body:has(:is(.tl-scrim, .wt-sheet, [role=dialog])) .practice-bar { z-index: 25; }
 :root :is(.tl-top, .wt-bar) { background: rgb(var(--shade-rgb) / 0.45); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
