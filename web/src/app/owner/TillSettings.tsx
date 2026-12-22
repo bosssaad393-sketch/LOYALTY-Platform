@@ -6,6 +6,7 @@ import type { Call, Note } from "./types";
 import { useT } from "@/lib/uiLang";
 import { tx } from "@/lib/uiArabic";
 import { shrinkPhoto } from "./shrinkPhoto";
+import TillPayments from "./TillPayments";
 
 type Settings = { ready: boolean; vatRateBp: number | null; pricesIncludeVat: boolean; vatNumber: string | null; header: string | null; footer: string | null; features: Record<string, boolean>; /** The training till (PRACTICE_URL), if set. */ practiceUrl?: string | null };
 
@@ -95,6 +96,7 @@ export default function TillSettings({ call, isOwner }: { call: Call; isOwner: b
       )}
       <Msg note={note} />
     </form>
+    <TillPayments call={call} isOwner={isOwner} />
     <BenefitQr call={call} isOwner={isOwner} />
     <VenueHubs call={call} isOwner={isOwner} />
     </>

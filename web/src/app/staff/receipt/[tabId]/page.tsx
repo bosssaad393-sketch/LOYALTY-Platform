@@ -30,11 +30,13 @@ export default async function ReceiptPage({ params, searchParams }: PageProps<"/
   if (!/^[0-9a-f-]{36}$/i.test(tabId)) notFound();
   const r = await receiptData(staff.venueId, tabId);
   if (!r) notFound();
-  const auto = (await searchParams).print === "1";
+  const sp = await searchParams;
+  const auto = sp.print === "1";
+  const gift = sp.gift === "1";
   // An open bill carries the venue's BenefitPay QR (0057) so the guest can pay from the table.
   const qr = !r.closed && r.bill.totalFils > 0 ? await benefitQrOf(staff.venueId) : null;
   return (
-    <ReceiptView r={r} qr={qr}>
+    <ReceiptView r={r} qr={gift ? null : qr} gift={gift}>
       <PrintNow auto={auto} />
     </ReceiptView>
   );

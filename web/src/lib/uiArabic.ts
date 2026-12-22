@@ -3,9 +3,12 @@
  * Gulf-friendly Modern Standard Arabic, short like the English. tx() marks English kept in a list and translated
  * where it is shown, so tests/uiArabic.test.ts finds it too. Server error messages are at the end.
  */
+import { AR_PAY } from "./uiArabicPay";
+
 export const tx = (en: string) => en;
 
 export const AR: Record<string, string> = {
+  ...AR_PAY,
   "No games played yet. Guests find them on their table page under Table games.": "لم تُلعب أي لعبة بعد. يجدها الضيوف في صفحة طاولتهم تحت ألعاب الطاولة.",
   "By day": "حسب اليوم",
   "By game": "حسب اللعبة",

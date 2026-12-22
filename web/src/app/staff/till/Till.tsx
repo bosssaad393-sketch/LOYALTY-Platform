@@ -9,6 +9,7 @@ import { tx } from "@/lib/uiArabic";
 import { LangToggle, UiLangProvider, useT, type T, type UiLang } from "@/lib/uiLang";
 import OrderSheet from "./OrderSheet";
 import BillTools from "./BillTools";
+import PaySheet from "./PaySheet";
 import FloorPlan from "./FloorPlan";
 import TabName from "./TabName";
 import Reservations from "./Reservations";
@@ -58,12 +59,12 @@ function chime(ctx: AudioContext) {
   }
 }
 
-/** A button for something that cannot be taken back: the first tap asks, a second within four seconds does it (as on the board). */
+/** A button for something that cannot be taken back: the first tap asks, a second within eight seconds does it (as on the board). */
 function Sure({ label, again, className, disabled, onSure }: { label: string; again: string; className: string; disabled?: boolean; onSure: () => void }) {
   const [armed, setArmed] = useState(false);
   useEffect(() => {
     if (!armed) return;
-    const timer = setTimeout(() => setArmed(false), 4000);
+    const timer = setTimeout(() => setArmed(false), 8000);
     return () => clearTimeout(timer);
   }, [armed]);
   return (
@@ -431,7 +432,7 @@ function TillScreen({ venue, role, locked: startLocked = false }: { venue: strin
               <div className="tl-panelscrim" aria-hidden="true" onClick={closePanel} />
               <TablePanel key={pickedTable.id} label={pickedTable.label} tile={picked} data={data} now={now} act={act} onClose={closePanel}
                 targets={tiles.filter((x) => x.id !== pickedTable.id && !awayOf(data.away, x.label)).map((x) => ({ id: x.id, label: x.label, busy: x.state !== "free" || x.calls.length > 0 }))}
-                onMoved={(toId) => setSelected(toId)} onTake={() => setTaking(pickedTable.id)} isManager={isManager}
+                onMoved={(toId) => setSelected(toId)} onTake={() => setTaking(pickedTable.id)} isManager={isManager} error={error} refresh={() => void load()}
                 hold={holds.get(pickedTable.id) ?? null} onReserve={bookingsOn && !awayOf(data.away, pickedTable.label) ? () => setDiary(pickedTable.id) : null} />
             </>
           )}
@@ -464,7 +465,7 @@ function Lines({ lines }: { lines: BoardLine[] }) {
 /** Why a round is cancelled: the usual reasons as one tap, or the cashier's own words. The owner reads it in the activity log. */
 const CANCEL_REASONS = [tx("Guest changed their mind"), tx("Sold out"), tx("Entered by mistake"), tx("Guest left")];
 
-function TablePanel({ label, tile, data, now, act, onClose, targets, onMoved, onTake, isManager, hold, onReserve }: { /** The booking holding this table now (0050). */ hold: Reservation | null; /** Opens the diary on a new booking for this table; null when reservations are off. */ onReserve: (() => void) | null; isManager: boolean; label: string; tile: Tile; data: BoardData; now: string; act: (path: string, body: unknown) => Promise<boolean>; onClose: () => void; /** The other tables, to move this bill to. `busy` = it has its own bill: moving there joins the two. */ targets: MoveTarget[]; onMoved: (toTableId: string) => void; /** Opens Take order for this table. */ onTake: () => void }) {
+function TablePanel({ label, tile, data, now, act, onClose, targets, onMoved, onTake, isManager, hold, onReserve, error, refresh }: { /** The till's last error and a reload, for the payment screen. */ error: string | null; refresh: () => void; /** The booking holding this table now (0050). */ hold: Reservation | null; /** Opens the diary on a new booking for this table; null when reservations are off. */ onReserve: (() => void) | null; isManager: boolean; label: string; tile: Tile; data: BoardData; now: string; act: (path: string, body: unknown) => Promise<boolean>; onClose: () => void; /** The other tables, to move this bill to. `busy` = it has its own bill: moving there joins the two. */ targets: MoveTarget[]; onMoved: (toTableId: string) => void; /** Opens Take order for this table. */ onTake: () => void }) {
   const t = useT();
   // Cancelling asks for a reason first (Saad, 2026-12-01). `cancelling` is the round being cancelled.
   const [cancelling, setCancelling] = useState<string | null>(null);
@@ -474,6 +475,7 @@ function TablePanel({ label, tile, data, now, act, onClose, targets, onMoved, on
   const [moveTo, setMoveTo] = useState("");
   const [busy, setBusy] = useState(false);
   const [showQr, setShowQr] = useState(false);
+  const [paySheet, setPaySheet] = useState(false);
   const why = reason.trim();
   async function cancelRound(orderId: string) {
     if (why.length < 3 || busy) return;
@@ -637,12 +639,12 @@ function TablePanel({ label, tile, data, now, act, onClose, targets, onMoved, on
               <Sure className="tl-btn tl-close" disabled={!tab.canClose} label={t("Paid through {app}", { app: t(CHANNEL[away.channel]) })} again={t("Tap again to close the tab")} onSure={() => act("close", { tabId: tab.id, method: away.channel })} />
             </div>
             ) : (
-            <div className="tl-pay">
-              <Sure className="tl-btn tl-close" disabled={!tab.canClose} label={t("Cash")} again={t("Tap again to close the tab")} onSure={() => act("close", { tabId: tab.id, method: "cash" })} />
-              <Sure className="tl-btn tl-close" disabled={!tab.canClose} label={t("Card")} again={t("Tap again to close the tab")} onSure={() => act("close", { tabId: tab.id, method: "card" })} />
-              <Sure className="tl-btn tl-close" disabled={!tab.canClose} label={t("Benefit")} again={t("Tap again to close the tab")} onSure={() => act("close", { tabId: tab.id, method: "benefit" })} />
+            <div className="tl-pay one">
+              {/* The payment screen (PaySheet.tsx): ways to pay, split, change, tips, and a clear confirm. */}
+              <button type="button" className="tl-btn tl-close tl-do" disabled={!tab.canClose || tab.balanceFils <= 0} onClick={() => setPaySheet(true)}>{t("Pay {money}", { money: money(tab.balanceFils) })}</button>
             </div>
             )}
+            {paySheet && data.till && <PaySheet key={tab.balanceFils} tab={tab} till={data.till} act={act} isManager={isManager} error={error} refresh={refresh} onClose={() => setPaySheet(false)} />}
             {!away && data.till?.benefitQr && (
               <button type="button" className="tl-quiet tl-movebtn" onClick={() => setShowQr(true)}>{t("Show BenefitPay QR")}</button>
             )}

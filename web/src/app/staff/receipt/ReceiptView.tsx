@@ -4,7 +4,7 @@ import type { receiptData } from "@/lib/till/store";
 import "./receipt.css";
 
 const METHOD: Record<string, [string, string]> = {
-  cash: ["Cash", "نقداً"], card: ["Card", "بطاقة"], benefit: ["BenefitPay", "بنفت"], talabat: ["Talabat", "طلبات"], keeta: ["Keeta", "كيتا"], mixed: ["Mixed", "مختلط"], tap: ["Online", "إلكتروني"],
+  cash: ["Cash", "نقداً"], card: ["Card", "بطاقة"], benefit: ["BenefitPay", "بنفت"], talabat: ["Talabat", "طلبات"], keeta: ["Keeta", "كيتا"], voucher: ["Voucher", "قسيمة"], gift: ["Gift card", "بطاقة هدية"], debt: ["On account", "على الحساب"], cheque: ["Cheque", "شيك"], wallet: ["Wallet", "محفظة"], mixed: ["Mixed", "مختلط"], tap: ["Online", "إلكتروني"],
 };
 const methodName = (m: string) => (METHOD[m] ?? (m.startsWith("online") ? METHOD.tap : [m, m]));
 const when = (iso: string) => new Date(iso).toLocaleString("en-GB", { timeZone: "Asia/Bahrain", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false });
@@ -12,11 +12,29 @@ const when = (iso: string) => new Date(iso).toLocaleString("en-GB", { timeZone: 
 export type Receipt = NonNullable<Awaited<ReturnType<typeof receiptData>>>;
 
 /** The bill or receipt, 80 mm wide, English and Arabic: printed at the till and shown to the guest from their WhatsApp link. */
-export default function ReceiptView({ r, qr, children }: { r: Receipt; qr?: string | null; children?: ReactNode }) {
+/** `gift` = a gift receipt: the dishes and quantities only, no prices, totals or payments. */
+export default function ReceiptView({ r, qr, gift = false, children }: { r: Receipt; qr?: string | null; gift?: boolean; children?: ReactNode }) {
   const b = r.bill;
   const taxInvoice = r.closed && b.rateBp != null && !!r.vatNumber;
   const pct = b.rateBp != null ? `${b.rateBp / 100}%` : "";
-  const change = r.payments.reduce((s, p) => s + (p.tenderedFils != null ? p.tenderedFils - p.amountFils : 0), 0);
+  const change = r.payments.reduce((s, p) => s + (p.tenderedFils != null ? p.tenderedFils - p.amountFils - (p.tipFils ?? 0) : 0), 0);
+  const tips = r.payments.reduce((s, p) => s + (p.tipFils ?? 0), 0);
+  if (gift) {
+    return (
+      <main className="rc">
+        <header className="rc-head"><h1>{r.venueName}</h1>{r.header && <p className="rc-pre">{r.header}</p>}<h2>GIFT RECEIPT / إيصال هدية</h2></header>
+        <dl className="rc-meta">
+          {r.receiptNo != null && <><dt>Check No. / رقم الفاتورة</dt><dd>{r.receiptNo}</dd></>}
+          <dt>Date / التاريخ</dt><dd dir="ltr">{when(r.closedAt ?? new Date().toISOString())}</dd>
+        </dl>
+        <table className="rc-lines"><tbody>
+          {r.lines.map((l) => <tr key={`${l.name}|${l.priceFils}`}><td className="q">{l.qty}×</td><td>{l.name}{l.nameAr && <span className="ar">{l.nameAr}</span>}</td></tr>)}
+        </tbody></table>
+        <footer className="rc-foot">{r.footer ? <p className="rc-pre">{r.footer}</p> : <p>Thank you / شكراً لزيارتكم</p>}</footer>
+        {children}
+      </main>
+    );
+  }
   return (
     <main className="rc">
       <header className="rc-head">
@@ -72,6 +90,7 @@ export default function ReceiptView({ r, qr, children }: { r: Receipt; qr?: stri
       {r.payments.length > 0 && (
         <dl className="rc-pay">
           {r.payments.map((p, i) => { const [en, ar] = methodName(p.method); return <Fragment key={i}><dt>{en} / {ar}</dt><dd>{bhd(p.tenderedFils ?? p.amountFils)}</dd></Fragment>; })}
+          {tips > 0 && <><dt>Tip / إكرامية</dt><dd>{bhd(tips)}</dd></>}
           {change > 0 && <><dt>Change / الباقي</dt><dd>{bhd(change)}</dd></>}
         </dl>
       )}

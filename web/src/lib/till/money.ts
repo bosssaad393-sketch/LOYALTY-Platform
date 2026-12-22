@@ -83,8 +83,12 @@ export function splitEven(balanceFils: number, ways: number): number[] {
   return Array.from({ length: n }, (_, i) => base + (i < odd ? 1 : 0));
 }
 
-/** How a payment at the till was taken. Talabat and Keeta are paid through the delivery app. */
-export const PAY_METHODS = ["cash", "card", "benefit", "talabat", "keeta"] as const;
+/**
+ * How a payment at the till was taken. Talabat and Keeta are paid through the delivery app. Voucher and gift card come
+ * off a code's balance, debt goes on a named guest's account (paid back later), cheque and wallet are recorded as given
+ * (migration 0064).
+ */
+export const PAY_METHODS = ["cash", "card", "benefit", "talabat", "keeta", "voucher", "gift", "debt", "cheque", "wallet"] as const;
 export type PayMethodTill = (typeof PAY_METHODS)[number];
 
 export type ShiftTotals = {
@@ -95,6 +99,12 @@ export type ShiftTotals = {
   /** Cash that should be in the drawer: float + cash taken + cash in - cash out. */
   expectedCashFils: number;
   countedCashFils: number | null;
+  /** Tips taken with payments, by method. Not sales: they belong to the staff. Cash tips sit in the drawer. */
+  tipsFils: number;
+  tipsByMethod: Record<string, number>;
+  /** Debts paid back in the shift, by method (0064). Not sales: the sale was counted when the bill went on the account. */
+  debtPaidFils: number;
+  debtPaidByMethod: Record<string, number>;
   /** Counted minus expected: negative = cash short, positive = cash over. Null until the cash is counted. */
   overShortFils: number | null;
   bills: number;
@@ -110,17 +120,27 @@ export type ShiftTotals = {
  */
 export function shiftTotals(input: {
   floatFils: number;
-  payments: { method: string; amountFils: number }[];
+  payments: { method: string; amountFils: number; tipFils?: number }[];
+  /** Debts paid back at the till in this shift (0064). */
+  debtPaid?: { method: string; amountFils: number }[];
   onlineFils?: number;
   moves: { kind: "in" | "out"; amountFils: number }[];
   bills: { totalFils: number; discountFils: number; voidFils: number; vatFils: number }[];
   countedCashFils?: number | null;
 }): ShiftTotals {
-  const byMethod: ShiftTotals["byMethod"] = { cash: 0, card: 0, benefit: 0, talabat: 0, keeta: 0, online: input.onlineFils ?? 0 };
-  for (const p of input.payments) if (p.method in byMethod) byMethod[p.method as PayMethodTill] += p.amountFils;
+  const byMethod = { ...Object.fromEntries(PAY_METHODS.map((m) => [m, 0])), online: input.onlineFils ?? 0 } as ShiftTotals["byMethod"];
+  const tipsByMethod: Record<string, number> = {};
+  const debtPaidByMethod: Record<string, number> = {};
+  for (const p of input.payments) {
+    if (p.method in byMethod) byMethod[p.method as PayMethodTill] += p.amountFils;
+    if (p.tipFils) tipsByMethod[p.method] = (tipsByMethod[p.method] ?? 0) + p.tipFils;
+  }
+  for (const d of input.debtPaid ?? []) debtPaidByMethod[d.method] = (debtPaidByMethod[d.method] ?? 0) + d.amountFils;
+  const total = (r: Record<string, number>) => Object.values(r).reduce((s, v) => s + v, 0);
   const cashInFils = input.moves.filter((m) => m.kind === "in").reduce((s, m) => s + m.amountFils, 0);
   const cashOutFils = input.moves.filter((m) => m.kind === "out").reduce((s, m) => s + m.amountFils, 0);
-  const expectedCashFils = input.floatFils + byMethod.cash + cashInFils - cashOutFils;
+  // Cash tips and debts paid back in cash are in the drawer too.
+  const expectedCashFils = input.floatFils + byMethod.cash + (tipsByMethod.cash ?? 0) + (debtPaidByMethod.cash ?? 0) + cashInFils - cashOutFils;
   const counted = input.countedCashFils ?? null;
   const sum = (k: "totalFils" | "discountFils" | "voidFils" | "vatFils") => input.bills.reduce((s, b) => s + b[k], 0);
   return {
@@ -130,6 +150,10 @@ export function shiftTotals(input: {
     cashOutFils,
     expectedCashFils,
     countedCashFils: counted,
+    tipsFils: total(tipsByMethod),
+    tipsByMethod,
+    debtPaidFils: total(debtPaidByMethod),
+    debtPaidByMethod,
     overShortFils: counted == null ? null : counted - expectedCashFils,
     bills: input.bills.length,
     salesFils: sum("totalFils"),
@@ -138,6 +162,23 @@ export function shiftTotals(input: {
     vatFils: sum("vatFils"),
   };
 }
+
+/**
+ * One payment on the payment screen, before it is taken: what is left on the bill after it, and the change for cash.
+ * Cash handed over must cover the amount and the tip; other methods have no change. `error` says why it cannot go yet.
+ */
+export function payPreview(p: { balanceFils: number; amountFils: number; tipFils?: number; tenderedFils?: number | null; cash: boolean }):
+  { leftFils: number; changeFils: number; error: null | "amount" | "over" | "short" } {
+  const tip = Math.max(0, p.tipFils ?? 0);
+  const leftFils = p.balanceFils - p.amountFils;
+  if (!(p.amountFils > 0)) return { leftFils: p.balanceFils, changeFils: 0, error: "amount" };
+  if (leftFils < 0) return { leftFils, changeFils: 0, error: "over" };
+  const change = p.cash ? changeFor(p.amountFils + tip, p.tenderedFils ?? null) : 0;
+  return change == null ? { leftFils, changeFils: 0, error: "short" } : { leftFils, changeFils: change, error: null };
+}
+
+/** How much of the bill a voucher or gift card pays: all of it when the card has enough, else what is on the card. */
+export const fromBalance = (cardFils: number, wantFils: number) => Math.max(0, Math.min(cardFils, wantFils));
 
 /** "BHD 1.500" style, three decimals as Bahrain prints money. */
 export const bhd = (fils: number) => `${fils < 0 ? "-" : ""}${(Math.abs(fils) / 1000).toFixed(3)}`;

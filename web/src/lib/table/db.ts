@@ -7,7 +7,9 @@ import { randomBytes } from "node:crypto";
 import { db } from "../supabase";
 import { tapOnFor } from "../tap/client";
 import { payingNow, recentCardPayments, tabMoney } from "../tap/payments";
-import { adjustmentsOf, missing, openShiftOf, recordTillPayment, stampReceipt, tillPaymentsOf, venueTax, withMoneyLock } from "../till/store";
+import { PAY_METHODS } from "../till/money";
+import { payMethodsOf } from "../till/tenders";
+import { adjustmentsOf, missing, openShiftOf, recordTillPayment, type PaymentExtra, stampReceipt, tillPaymentsOf, venueTax, withMoneyLock } from "../till/store";
 import { payState } from "../tap/rules";
 import { redeemByGuest } from "../ledgerDb";
 import { cardNames, guestBriefs, linkCard, pointsFor, rewardFor, shareOf, tabCards, tabGuestsMany, venueRate } from "./points";
@@ -330,7 +332,7 @@ export async function readBoard(venueId: string) {
     now: new Date().toISOString(),
     tables,
     away,
-    till: { shift: shift ? { id: shift.id, zNo: shift.z_no, openedAt: shift.opened_at } : null, vatRateBp: tax.rateBp, pricesIncludeVat: tax.inclusive, features: tax.features, lowStock: tax.features.stock ? await lowStockCount(venueId) : 0, benefitQr: await benefitQrOf(venueId) },
+    till: { shift: shift ? { id: shift.id, zNo: shift.z_no, openedAt: shift.opened_at } : null, vatRateBp: tax.rateBp, pricesIncludeVat: tax.inclusive, features: tax.features, lowStock: tax.features.stock ? await lowStockCount(venueId) : 0, benefitQr: await benefitQrOf(venueId), payMethods: await payMethodsOf(venueId) },
     reservations,
     calls: calls.map((c) => ({
       id: c.id, table: label(c.table_id), kind: c.kind, at: c.created_at,
@@ -434,14 +436,14 @@ export async function handleRequest(venueId: string, requestId: string, staffId:
 }
 
 /** How the cashier says the bill was paid at the till (0038): cash, the venue's card machine, or BenefitPay. */
-export const TILL_METHODS = ["cash", "card", "benefit", "talabat", "keeta"] as const;
+export const TILL_METHODS = PAY_METHODS;
 export type TillMethod = (typeof TILL_METHODS)[number];
 
 /**
  * Marks the rest of a tab paid at the till and closes it, with any calls still open on it. `method` is what the
  * cashier chose (cash when not said). A tab already part-paid online through the guest's phone is "mixed".
  */
-export async function closeTabCash(venueId: string, tabId: string, staffId: string, method: TillMethod = "cash", tenderedFils?: number | null): Promise<"ok" | "not_found" | "unfinished" | "wrong_method" | "busy"> {
+export async function closeTabCash(venueId: string, tabId: string, staffId: string, method: TillMethod = "cash", tenderedFils?: number | null, extra?: PaymentExtra): Promise<"ok" | "not_found" | "unfinished" | "wrong_method" | "busy"> {
   const tab = must(await db().from("tabs").select("id").eq("id", tabId).eq("venue_id", venueId).eq("status", "open").maybeSingle());
   if (!tab) return "not_found";
   // A Talabat or Keeta order is paid through the app, and only such an order may be closed that way (0046).
@@ -462,7 +464,7 @@ export async function closeTabCash(venueId: string, tabId: string, staffId: stri
     if (!closed.length) return "not_found" as const;
     // What is left is taken now, in the method the cashier chose, so the shift report counts it (0048).
     try {
-      if (m.balanceFils > 0) await recordTillPayment(venueId, tabId, method, m.balanceFils, tenderedFils ?? null, staffId);
+      if (m.balanceFils > 0) await recordTillPayment(venueId, tabId, method, m.balanceFils, tenderedFils ?? null, staffId, extra);
     } catch (e) {
       await db().from("tabs").update({ status: "open", paid_method: null, closed_at: null, closed_by: null }).eq("id", tabId).eq("venue_id", venueId);
       throw e;

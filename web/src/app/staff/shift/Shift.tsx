@@ -13,9 +13,10 @@ const toFils = (s: string) => {
   const v = Number(s.replace(",", "."));
   return Number.isFinite(v) && v >= 0 ? Math.round(v * 1000) : -1;
 };
-const METHOD: [string, string][] = [["cash", tx("Cash")], ["card", tx("Card")], ["benefit", tx("Benefit")], ["online", tx("Paid online")], ["talabat", tx("Talabat")], ["keeta", tx("Keeta")]];
+const METHOD: [string, string][] = [["cash", tx("Cash")], ["card", tx("Card")], ["benefit", tx("Benefit")], ["online", tx("Paid online")], ["talabat", tx("Talabat")], ["keeta", tx("Keeta")], ["voucher", tx("Voucher")], ["gift", tx("Gift card")], ["debt", tx("Debt (on account)")], ["cheque", tx("Cheque")], ["wallet", tx("Wallet")]];
+const label = (k: string) => METHOD.find(([m]) => m === k)?.[1] ?? k;
 
-type Totals = { floatFils: number; byMethod: Record<string, number>; cashInFils: number; cashOutFils: number; expectedCashFils: number; countedCashFils: number | null; overShortFils: number | null; bills: number; salesFils: number; discountFils: number; voidFils: number; vatFils: number };
+type Totals = { floatFils: number; byMethod: Record<string, number>; cashInFils: number; cashOutFils: number; expectedCashFils: number; countedCashFils: number | null; overShortFils: number | null; tipsFils?: number; tipsByMethod?: Record<string, number>; debtPaidFils?: number; debtPaidByMethod?: Record<string, number>; bills: number; salesFils: number; discountFils: number; voidFils: number; vatFils: number };
 type Report = { shift: { id: string; zNo: number; openedAt: string; closedAt: string | null; note: string | null }; totals: Totals; moves: { kind: "in" | "out"; amountFils: number; reason: string; at: string }[] };
 type Data = { ready: boolean; open: string | null; report: Report | null; past: { id: string; zNo: number; openedAt: string; closedAt: string | null }[]; settled: { id: string; table: string; closedAt: string; method: string | null; receiptNo: number | null; totalFils: number | null }[] };
 
@@ -43,7 +44,9 @@ function ShiftScreen({ venue, isManager }: { venue: string; isManager: boolean }
 
   async function post(body: unknown): Promise<boolean> {
     setBusy(true); setError(null);
-    const res = await fetch("/api/staff/shift", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
+    const b = body as { settle?: boolean };
+    // A debt paid back goes to the till's tender route (0064); the rest is the shift's own.
+    const res = await fetch(b.settle ? "/api/staff/board/tender" : "/api/staff/shift", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b.settle ? { ...b, settle: undefined, action: "settle" } : body) }).catch(() => null);
     setBusy(false);
     if (!res) { setError(t("No connection. Try again.")); return false; }
     const d = await res.json().catch(() => ({}));
@@ -72,6 +75,7 @@ function ShiftScreen({ venue, isManager }: { venue: string; isManager: boolean }
             {!data.open && !view && <OpenForm busy={busy} onOpen={(floatFils) => post({ action: "open", floatFils })} />}
             {r && <ReportView report={r} />}
             {open && !view && <CashForm busy={busy} onSave={(kind, amountFils, reason) => post({ action: "cash", kind, amountFils, reason })} />}
+            {open && !view && <DebtForm busy={busy} onSettle={(accountId, method, amountFils) => post({ settle: true, accountId, method, amountFils })} />}
             {open && !view && <CloseForm busy={busy} isManager={isManager} expected={r.totals.expectedCashFils} onClose={(countedCashFils, note, pin) => post({ action: "close", countedCashFils, note, ...(pin ? { pin } : {}) })} />}
             {r && <button type="button" className="tl-btn sh-print" onClick={() => window.print()}>{r.shift.closedAt ? t("Print Z report") : t("Print X report")}</button>}
           </section>
@@ -122,9 +126,28 @@ function ReportView({ report }: { report: Report }) {
       <dl className="sh-grid">
         {METHOD.filter(([k]) => (x.byMethod[k] ?? 0) > 0 || k === "cash").map(([k, label]) => <Fragment key={k}><dt>{t(label)}</dt><dd>{money(x.byMethod[k] ?? 0)}</dd></Fragment>)}
       </dl>
+      {!!x.tipsFils && (
+        <>
+          <h3 className="tl-gh">{t("Tips (for the staff, not sales)")}</h3>
+          <dl className="sh-grid">
+            {Object.entries(x.tipsByMethod ?? {}).map(([k, v]) => <Fragment key={k}><dt>{t(label(k))}</dt><dd>{money(v)}</dd></Fragment>)}
+            <dt><b>{t("Tips")}</b></dt><dd><b>{money(x.tipsFils)}</b></dd>
+          </dl>
+        </>
+      )}
+      {!!x.debtPaidFils && (
+        <>
+          <h3 className="tl-gh">{t("Debts paid back (not sales)")}</h3>
+          <dl className="sh-grid">
+            {Object.entries(x.debtPaidByMethod ?? {}).map(([k, v]) => <Fragment key={k}><dt>{t(label(k))}</dt><dd>{money(v)}</dd></Fragment>)}
+          </dl>
+        </>
+      )}
       <h3 className="tl-gh">{t("Cash drawer")}</h3>
       <dl className="sh-grid">
         <dt>{t("Float")}</dt><dd>{money(x.floatFils)}</dd>
+        {!!x.tipsByMethod?.cash && <><dt>{t("Cash tips")}</dt><dd>{money(x.tipsByMethod.cash)}</dd></>}
+        {!!x.debtPaidByMethod?.cash && <><dt>{t("Debts paid back in cash")}</dt><dd>{money(x.debtPaidByMethod.cash)}</dd></>}
         <dt>{t("Cash in")}</dt><dd>{money(x.cashInFils)}</dd>
         <dt>{t("Cash out")}</dt><dd>{x.cashOutFils ? `−${money(x.cashOutFils)}` : money(0)}</dd>
         <dt><b>{t("Cash expected")}</b></dt><dd><b>{money(x.expectedCashFils)}</b></dd>
@@ -192,6 +215,42 @@ function CloseForm({ busy, isManager, expected, onClose }: { busy: boolean; isMa
       <label className="tl-whyfield"><span>{t("Note (optional)")}</span><input value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} /></label>
       {!isManager && <label className="tl-whyfield"><span>{t("Manager's PIN")}</span><input type="password" inputMode="numeric" maxLength={8} value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))} /></label>}
       <button type="submit" className="tl-btn tl-do" disabled={busy || !ready}>{t("Close shift and print Z")}</button>
+    </form>
+  );
+}
+
+type Account = { id: string; name: string; balanceFils: number };
+
+/** A guest pays back what they owe (debt, 0064), into this shift. Shown only when the venue has accounts. */
+function DebtForm({ busy, onSettle }: { busy: boolean; onSettle: (accountId: string, method: string, amountFils: number) => Promise<boolean> }) {
+  const t = useT();
+  const [accounts, setAccounts] = useState<Account[] | null>(null);
+  const [id, setId] = useState("");
+  const [method, setMethod] = useState("cash");
+  const [amount, setAmount] = useState("");
+  const load = useCallback(async () => {
+    const d = await fetch("/api/staff/board/tender").then((r) => r.json()).catch(() => null);
+    setAccounts(Array.isArray(d?.accounts) ? d.accounts.filter((a: Account) => a.balanceFils > 0) : []);
+  }, []);
+  useEffect(() => { const first = setTimeout(() => void load(), 0); return () => clearTimeout(first); }, [load]);
+  const acc = accounts?.find((a) => a.id === id);
+  const fils = toFils(amount);
+  const ready = !!acc && fils > 0 && fils <= acc.balanceFils;
+  if (!accounts?.length) return null;
+  return (
+    <form className="tl-why" onSubmit={async (e) => { e.preventDefault(); if (ready && (await onSettle(id, method, fils))) { setAmount(""); setId(""); void load(); } }}>
+      <h2>{t("A guest pays back a debt")}</h2>
+      <label className="tl-whyfield"><span>{t("Guest's account")}</span>
+        <select value={id} onChange={(e) => { setId(e.target.value); const a = accounts.find((x) => x.id === e.target.value); setAmount(a ? (a.balanceFils / 1000).toFixed(3) : ""); }}>
+          <option value="">{t("Pick the guest")}</option>
+          {accounts.map((a) => <option key={a.id} value={a.id}>{a.name} · {t("owes {money}", { money: money(a.balanceFils) })}</option>)}
+        </select>
+      </label>
+      <div className="tl-whychips">
+        {["cash", "card", "benefit", "cheque"].map((m) => <button key={m} type="button" className={`bt-chip${method === m ? " on" : ""}`} onClick={() => setMethod(m)}>{t(label(m))}</button>)}
+      </div>
+      <label className="tl-whyfield"><span>{t("Amount (BHD)")}</span><input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} /></label>
+      <button type="submit" className="tl-btn tl-do" disabled={busy || !ready}>{t("Take the payment")}</button>
     </form>
   );
 }
