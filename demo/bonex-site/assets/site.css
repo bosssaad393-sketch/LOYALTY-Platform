@@ -159,7 +159,7 @@ a:hover>.pill{background:var(--navy);border-color:var(--navy);color:#fff}a.t3:ho
 .journey h3{font-size:23px;margin-bottom:8px}.journey p{font-size:16px;color:var(--mut)}
 .journey small{display:inline-block;background:var(--sand);color:#5d4522;border-radius:999px;padding:3px 12px;font-size:14px;font-weight:600;margin-bottom:8px}
 @media (prefers-reduced-motion:no-preference){.js .journey li::before{transform:scaleX(0);transition:transform .6s var(--ease)}.js .journey.in li::before{transform:none}.js .journey li:nth-child(2)::before{transition-delay:.25s}.js .journey li:nth-child(3)::before{transition-delay:.5s}.js .journey li:nth-child(4)::before{transition-delay:.75s}}
-@media (min-width:1001px){.journey li{padding:0 16px;text-align:center}.journey .n{margin-inline:auto}.journey li::before{inset-inline:calc(50% + 40px) calc(-50% + 40px)}}
+@media (min-width:1001px){.journey li{padding:0 16px;text-align:center}.journey p{text-wrap:balance}.journey .n{margin-inline:auto}.journey li::before{inset-inline:calc(50% + 40px) calc(-50% + 40px)}}
 /* photo and text rows */
 .alt{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(28px,5.6vw,88px);align-items:center;margin-bottom:clamp(28px,4vw,60px)}
 .alt .img{border-radius:var(--r);aspect-ratio:3/2}.alt .img img{width:100%;height:100%;object-fit:cover}
