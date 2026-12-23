@@ -1,0 +1,153 @@
+// The server side of Orbyn Events: one small router. It knows no vendor: `rpc(name, args)` calls a database function
+// (../db), so the same code runs in the edge function (index.ts) and in the local test server (../dev.mjs).
+
+const b64u = (bytes) => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const unb64u = (s) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+const utf8 = (s) => new TextEncoder().encode(s);
+export const sha256 = async (s) => b64u(await crypto.subtle.digest("SHA-256", utf8(s)));
+
+// ---- PINs ------------------------------------------------------------------------------------------------------------
+
+async function stretch(pin, salt, rounds) {
+  const key = await crypto.subtle.importKey("raw", utf8(pin), "PBKDF2", false, ["deriveBits"]);
+  return b64u(await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt, iterations: rounds }, key, 256));
+}
+export async function hashPin(pin) {
+  const salt = crypto.getRandomValues(new Uint8Array(16)), rounds = 100000;
+  return `${rounds}.${b64u(salt)}.${await stretch(pin, salt, rounds)}`;
+}
+async function pinIs(pin, stored) {
+  const [rounds, salt, want] = stored.split(".");
+  const got = await stretch(pin, unb64u(salt), Number(rounds));
+  let diff = got.length ^ want.length;
+  for (let i = 0; i < want.length; i++) diff |= got.charCodeAt(i) ^ want.charCodeAt(i);
+  return diff === 0;
+}
+const isPin = (p) => typeof p === "string" && /^\d{6,10}$/.test(p);
+
+// ---- alerts on the guest's phone (Web Push, without text: the page's own worker writes "your order is ready") -----------
+
+export function pushHostOk(endpoint) {
+  try {
+    const u = new URL(endpoint), h = u.hostname.toLowerCase();
+    return u.protocol === "https:" && endpoint.length < 1000 && (h === "fcm.googleapis.com" || h.endsWith(".push.apple.com") || h.endsWith(".push.services.mozilla.com") || h.endsWith(".notify.windows.com"));
+  } catch { return false; }
+}
+export async function newKeys() {
+  const pair = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
+  return { publicKey: b64u(await crypto.subtle.exportKey("raw", pair.publicKey)), privateKey: (await crypto.subtle.exportKey("jwk", pair.privateKey)).d };
+}
+export async function vapid(endpoint, keys, now = Date.now()) {
+  const pub = unb64u(keys.publicKey);
+  const key = await crypto.subtle.importKey("jwk", { kty: "EC", crv: "P-256", x: b64u(pub.slice(1, 33)), y: b64u(pub.slice(33, 65)), d: keys.privateKey }, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
+  const part = (o) => b64u(utf8(JSON.stringify(o)));
+  const head = `${part({ typ: "JWT", alg: "ES256" })}.${part({ aud: new URL(endpoint).origin, exp: Math.floor(now / 1000) + 12 * 3600, sub: "https://orbyn.co" })}`;
+  return `vapid t=${head}.${b64u(await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, utf8(head)))}, k=${keys.publicKey}`;
+}
+
+// ---- the router ------------------------------------------------------------------------------------------------------
+
+const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
+class Refuse extends Error { constructor(status, why) { super(why); this.status = status; } }
+const text = (v, max) => { if (v == null) return ""; if (typeof v !== "string" || v.length > max) throw new Refuse(400, "text"); return v.trim(); };
+const uuid = (v) => { if (typeof v !== "string" || !/^[0-9a-f-]{36}$/i.test(v)) throw new Refuse(400, "id"); return v; };
+
+/** What the owner may change about the dishes: names, prices. Ids stay: the figures are grouped by them. */
+function dishes(v) {
+  if (!Array.isArray(v) || !v.length || v.length > 6) throw new Refuse(400, "items");
+  return v.map((i) => {
+    if (!Number.isInteger(i?.price) || i.price < 0 || i.price > 100000) throw new Refuse(400, "price");
+    const options = Array.isArray(i.options) ? i.options.slice(0, 6) : [];
+    const one = (x) => ({ id: /^[a-z0-9-]{1,40}$/.test(x?.id) ? x.id : (() => { throw new Refuse(400, "items"); })(), en: text(x.en, 40) || (() => { throw new Refuse(400, "name"); })(), ar: text(x.ar, 40) });
+    return { ...one(i), price: i.price, options: options.map(one) };
+  });
+}
+
+/** `later(promise)` keeps the server alive for work the caller need not wait for. */
+export function api({ rpc, fetch: send = fetch, later = () => {} }) {
+  let keys = null;
+  const pushKeys = async () => { if (!keys) { const k = await newKeys(); keys = await rpc("ev_push_keys", { p_public: k.publicKey, p_private: k.privateKey }); } return keys; };
+  const alertAll = async (endpoints) => {
+    const k = await pushKeys();
+    await Promise.allSettled(endpoints.filter(pushHostOk).map(async (e) => {
+      const r = await send(e, { method: "POST", headers: { authorization: await vapid(e, k), ttl: "3600", urgency: "high", "content-length": "0" }, signal: AbortSignal.timeout(6000) });
+      if (r.status === 404 || r.status === 410) await rpc("ev_forget", { p_endpoint: e });
+    }));
+  };
+
+  const routes = {
+    async login(b, ctx) {
+      if (b.role !== "owner" && b.role !== "staff") throw new Refuse(400, "role");
+      if (!isPin(b.pin)) throw new Refuse(401, "wrong_pin");
+      const t = await rpc("ev_try", { p_ip: ctx.ip });
+      if (t.blocked) throw new Refuse(429, "wait");
+      if (!t[b.role]) throw new Refuse(409, "not_set_up");
+      if (!(await pinIs(b.pin, t[b.role]))) throw new Refuse(401, "wrong_pin");
+      const token = b64u(crypto.getRandomValues(new Uint8Array(32)));
+      return { token, ...(await rpc("ev_session", { p_role: b.role, p_token: await sha256(token), p_ip: ctx.ip })) };
+    },
+    async setup(b, ctx) {
+      if (!isPin(b.owner) || !isPin(b.staff)) throw new Refuse(400, "pin");
+      if (b.owner === b.staff) throw new Refuse(400, "same_pin");
+      if (typeof b.code !== "string" || b.code.length < 20) throw new Refuse(403, "used");
+      if ((await rpc("ev_try", { p_ip: ctx.ip })).blocked) throw new Refuse(429, "wait");
+      if (!(await rpc("ev_setup", { p_code: await sha256(b.code), p_owner: await hashPin(b.owner), p_staff: await hashPin(b.staff), p_ip: ctx.ip }))) throw new Refuse(403, "used");
+      return { ok: true };
+    },
+    async sync(b, ctx) {
+      if (!Array.isArray(b.orders) || b.orders.length > 100) throw new Refuse(400, "orders");
+      const { alert, ...r } = await rpc("ev_sync", { p_token: ctx.token, p_orders: b.orders });
+      if (alert.length) later(alertAll(alert));
+      return r;
+    },
+    async track(b) {
+      const o = typeof b.o === "string" && /^[\w-]{16}$/.test(b.o) ? await rpc("ev_track", { p_order: b.o }) : null;
+      return { order: o };
+    },
+    async alertkey() { return { key: (await pushKeys()).publicKey }; },
+    async alert(b) {
+      if (typeof b.o !== "string" || !pushHostOk(b.endpoint)) throw new Refuse(400, "endpoint");
+      return { ok: await rpc("ev_alert", { p_order: b.o, p_endpoint: b.endpoint }) };
+    },
+    async report(b, ctx) {
+      if (b.day != null && !/^\d{4}-\d\d-\d\d$/.test(b.day)) throw new Refuse(400, "day");
+      return rpc("ev_report", { p_token: ctx.token, p_day: b.day ?? null, p_all_orders: b.all === true });
+    },
+    async cancel(b, ctx) { return { ok: await rpc("ev_cancel", { p_token: ctx.token, p_id: uuid(b.id) }) }; },
+    async remove(b, ctx) { return { ok: await rpc("ev_remove", { p_token: ctx.token, p_id: uuid(b.id) }) }; },
+    async save(b, ctx) {
+      const event = text(b.event, 40);
+      if (!event) throw new Refuse(400, "event");
+      const vatNumber = text(b.vatNumber, 20);
+      if (vatNumber && !/^\d{9,15}$/.test(vatNumber)) throw new Refuse(400, "vat_number");
+      return { settings: await rpc("ev_save", { p_token: ctx.token, p: { event, items: dishes(b.items), vatNumber, header: text(b.header, 200), footer: text(b.footer, 200) } }) };
+    },
+    async pin(b, ctx) {
+      if ((b.role !== "owner" && b.role !== "staff") || !isPin(b.pin)) throw new Refuse(400, "pin");
+      return { ok: await rpc("ev_pin", { p_token: ctx.token, p_role: b.role, p_pin: await hashPin(b.pin) }) };
+    },
+  };
+
+  return async function handle(req) {
+    try {
+      const name = new URL(req.url).pathname.split("/").filter(Boolean).at(-1);
+      const route = Object.hasOwn(routes, name) ? routes[name] : null;
+      if (!route) return json({ error: "not_found" }, 404);
+      if (req.method !== "POST") return json({ error: "method" }, 405);
+      const raw = await req.text();
+      if (raw.length > 400000) return json({ error: "too_big" }, 413);
+      let body;
+      try { body = JSON.parse(raw || "{}"); } catch { return json({ error: "json" }, 400); }
+      if (!body || typeof body !== "object") return json({ error: "json" }, 400);
+      const token = req.headers.get("x-events-token") ?? "";
+      // A forwarded address can be made up, so it only spreads the limit; ev_try also counts everybody together.
+      const ip = (req.headers.get("x-real-ip") || (req.headers.get("x-forwarded-for") ?? "").split(",")[0] || "?").trim().slice(0, 60);
+      return json(await route(body, { ip: await sha256(ip), token: token ? await sha256(token) : "-" }));
+    } catch (e) {
+      if (e instanceof Refuse) return json({ error: e.message }, e.status);
+      if (String(e?.message).includes("signed_out")) return json({ error: "signed_out" }, 401);
+      console.error("events", e?.message);
+      return json({ error: "server" }, 500);
+    }
+  };
+}
