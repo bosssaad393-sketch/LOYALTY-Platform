@@ -58,7 +58,7 @@ html[lang=ar] .eyebrow,html[lang=ar] .kick{letter-spacing:0;font-size:15px;text-
 .util{background:var(--deep);color:#dfe7f0;font-size:14px}
 .util .wrap{display:flex;gap:28px;align-items:center;min-height:38px}.util .sp{flex:1}
 .util a{text-decoration:none;color:#fff;padding:8px 0}.util a:hover{text-decoration:underline}
-.hdr{position:sticky;top:0;z-index:60;background:rgba(252,250,246,.97);border-bottom:1px solid var(--line)}
+.hdr{position:sticky;top:0;z-index:60;background:var(--off);border-bottom:1px solid var(--line)}
 .bar{display:flex;align-items:center;justify-content:space-between;gap:24px;min-height:76px}
 .nav{display:flex;gap:4px}
 .nav a{padding:12px 13px;font-size:16px;font-weight:500;text-decoration:none;color:var(--ink);border-radius:8px;white-space:nowrap}
@@ -90,7 +90,7 @@ html[lang=ar] .hero h1{line-height:1.35;font-size:clamp(38px,4.8vw,64px)}
 .chips a{display:inline-flex;align-items:center;min-height:44px;padding:0 20px;background:#fff;border:1px solid var(--sand2);border-radius:999px;text-decoration:none;font-weight:500;color:var(--navy);transition:background-color .2s,color .2s}
 .chips a:hover{background:var(--navy);color:#fff}
 /* section tabs */
-.stabs{position:sticky;top:77px;z-index:50;background:rgba(252,250,246,.97);border-bottom:1px solid var(--line)}
+.stabs{position:sticky;top:77px;z-index:50;background:var(--off);border-bottom:1px solid var(--line)}
 .stabs .wrap{display:flex;justify-content:center;gap:4px;overflow-x:auto;scrollbar-width:none}
 .stabs a{flex:none;padding:14px 16px;font-size:15px;font-weight:500;color:var(--mut);text-decoration:none;border-bottom:2px solid transparent;margin-bottom:-1px}
 .stabs a:hover{color:var(--navy)}.stabs a.on{color:var(--navy);border-color:var(--navy)}
