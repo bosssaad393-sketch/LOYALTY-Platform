@@ -27,7 +27,7 @@ export function billEscpos(r: Receipt, width = 32): Uint8Array {
   // Centred text wrapped at word boundaries so no line is wider than the paper.
   const para = (s: string) => {
     let cur = "";
-    for (const w of clean(s).split(" ")) {
+    for (const w of clean(s).split(/(?<!\bVAT) /)) { // "VAT (10%)" stays on one line
       if (cur && (cur + " " + w).length > width) { line(cur); cur = w; } else cur = cur ? cur + " " + w : w;
     }
     if (cur) line(cur);
@@ -44,23 +44,31 @@ export function billEscpos(r: Receipt, width = 32): Uint8Array {
   if (r.receiptNo) line(`Check No ${r.receiptNo}`);
   align("left"); rule();
   const rate = r.bill.rateBp;
+  // The rate stands next to the word VAT everywhere on the paper (Saad, 23 Dec 2026).
+  const vat = rate != null ? `VAT ${(rate / 100).toFixed(rate % 100 ? 2 : 0)}%` : "";
   for (const l of r.lines) {
     for (let i = 0, n = clean(l.name); i < n.length; i += width) line(n.slice(i, i + width));
-    pair(`${l.qty} x ${(l.priceFils / 1000).toFixed(3)}${rate != null && r.bill.inclusive ? ` VAT ${(Math.round((l.priceFils * l.qty * rate) / (10000 + rate)) / 1000).toFixed(3)}` : ""}`, (l.priceFils * l.qty / 1000).toFixed(3));
+    const sum = (l.priceFils * l.qty / 1000).toFixed(3), each = `${l.qty} x ${(l.priceFils / 1000).toFixed(3)}`;
+    const inside = rate != null && r.bill.inclusive ? `${vat} ${(Math.round((l.priceFils * l.qty * rate) / (10000 + rate)) / 1000).toFixed(3)}` : "";
+    // Big amounts do not fit on one line of narrow paper: the VAT then goes under, never cut short.
+    const fits = `${each} ${inside} ${sum}`.length <= width;
+    pair(inside && fits ? `${each} ${inside}` : each, sum);
+    if (inside && !fits) line(inside);
   }
   rule();
   const b = r.bill;
   if (b.voidFils) pair("Voids", `-${bhd(b.voidFils)}`);
   if (b.discountFils) pair("Discount", `-${bhd(b.discountFils)}`);
   bold(true); pair("TOTAL", bhd(b.totalFils)); bold(false);
-  if (b.rateBp != null && b.vatFils) pair(`${b.inclusive ? "incl. " : ""}VAT ${(b.rateBp / 100).toFixed(b.rateBp % 100 ? 2 : 0)}%`, bhd(b.vatFils));
+  if (b.rateBp != null && b.vatFils) pair(`${b.inclusive ? "incl. " : ""}${vat}`, bhd(b.vatFils));
   if (rate != null) {
-    rule(); align("center"); line(`VAT ${(rate / 100).toFixed(rate % 100 ? 2 : 0)}% Summary`); align("left");
-    pair("Net", bhd(b.totalFils - b.vatFils)); pair("VAT", bhd(b.vatFils)); pair("Total", bhd(b.totalFils));
+    rule(); align("center"); line(`${vat} Summary`); align("left");
+    pair("Net", bhd(b.totalFils - b.vatFils)); pair(vat, bhd(b.vatFils)); pair("Total", bhd(b.totalFils));
   }
   align("center");
   if (r.closed) { bold(true); line("**Paid Order**"); bold(false); }
-  if (rate != null && b.inclusive) para(`All prices are inclusive of VAT (${(rate / 100).toFixed(rate % 100 ? 2 : 0)}%)`);
+  // Not twice when the owner's own receipt text already says it (as on the printed page).
+  if (rate != null && b.inclusive && !r.footer?.includes("inclusive")) para(`All prices are inclusive of ${vat}`);
   for (const f of String(r.footer ?? "").split("\n").filter(Boolean)) para(f);
   raw(LF, LF, LF, GS, 0x56, 0x42, 0x00);
   return Uint8Array.from(out);
