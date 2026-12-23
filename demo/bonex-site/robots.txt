@@ -1,4 +1,4 @@
-# Concept site: keep out of search until BONEX approves launch.
+# Concept site: pages are marked noindex until BONEX approves launch. Opening them by link is fine.
 User-agent: *
-Disallow: /
-# Sitemap: https://bonex.orbyn.co/sitemap.xml
+Allow: /
+# Sitemap: https://bonex-new.orbyn.co/sitemap.xml
