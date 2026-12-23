@@ -1,4 +1,36 @@
 {
+ "redirects": [
+  {
+   "source": "/specialties",
+   "destination": "/services",
+   "permanent": false
+  },
+  {
+   "source": "/specialties/:x*",
+   "destination": "/services",
+   "permanent": false
+  },
+  {
+   "source": "/treatments",
+   "destination": "/services",
+   "permanent": false
+  },
+  {
+   "source": "/ar/specialties",
+   "destination": "/ar/services",
+   "permanent": false
+  },
+  {
+   "source": "/ar/specialties/:x*",
+   "destination": "/ar/services",
+   "permanent": false
+  },
+  {
+   "source": "/ar/treatments",
+   "destination": "/ar/services",
+   "permanent": false
+  }
+ ],
  "cleanUrls": true,
  "trailingSlash": false,
  "headers": [

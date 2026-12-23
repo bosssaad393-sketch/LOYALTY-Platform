@@ -1,63 +1,59 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-<url><loc>https://bonex-klinik-demo.vercel.app/</loc></url>
-<url><loc>https://bonex-klinik-demo.vercel.app/about</loc></url>
-<url><loc>https://bonex-klinik-demo.vercel.app/ar/</loc></url>
-<url><loc>https://bonex-klinik-demo.vercel.app/ar/about</loc></url>
-<url><loc>https://bonex-klinik-demo.vercel.app/ar/book</loc></url>
-<url><loc>https://bonex-klinik-demo.vercel.app/ar/conditions</loc></url>
-<url><loc>https://bonex-klinik-demo.vercel.app/ar/conditions/back-pain</loc></url>
-<url><loc>https://bonex-klinik-demo.vercel.app/ar/conditions/fractures</loc></url>
-<url><loc>https://bonex-klinik-demo.vercel.app/ar/conditions/hip-conditions</loc></url>
-<url><loc>https://bonex-klinik-demo.vercel.app/ar/conditions/joint-degeneration</loc></url>
-<url><loc>https://bonex-klinik-demo.vercel.app/ar/conditions/knee-injuries</loc></url>
-<url><loc>https://bonex-klinik-demo.vercel.app/ar/conditions/neck-pain</loc></url>
-<url><loc>https://bonex-klinik-demo.vercel.app/ar/conditions/shoulder-injuries</loc></url>
-<url><loc>https://bonex-klinik-demo.vercel.app/ar/conditions/sports-injuries</loc></url>
-<url><loc>https://bonex-klinik-demo.vercel.app/ar/contact</loc></url>
-<url><loc>https://bonex-klinik-demo.vercel.app/ar/doctors</loc></url>
-<url><loc>https://bonex-klinik-demo.vercel.app/ar/doctors/ibrahim-elganzoury</loc></url>
-<url><loc>https://bonex-klinik-demo.vercel.app/ar/doctors/omar-almrabhi</loc></url>
-<url><loc>https://bonex-klinik-demo.vercel.app/ar/doctors/osama-attia</loc></url>
-<url><loc>https://bonex-klinik-demo.vercel.app/ar/insurance</loc></url>
-<url><loc>https://bonex-klinik-demo.vercel.app/ar/legal</loc></url>
-<url><loc>https://bonex-klinik-demo.vercel.app/ar/resources</loc></url>
-<url><loc>https://bonex-klinik-demo.vercel.app/ar/specialties</loc></url>
-<url><loc>https://bonex-klinik-demo.vercel.app/ar/specialties/diagnostic-imaging</loc></url>
-<url><loc>https://bonex-klinik-demo.vercel.app/ar/specialties/joint-care</loc></url>
-<url><loc>https://bonex-klinik-demo.vercel.app/ar/specialties/minimally-invasive-surgery</loc></url>
-<url><loc>https://bonex-klinik-demo.vercel.app/ar/specialties/pain-management</loc></url>
-<url><loc>https://bonex-klinik-demo.vercel.app/ar/specialties/physiotherapy</loc></url>
-<url><loc>https://bonex-klinik-demo.vercel.app/ar/specialties/spine-care</loc></url>
-<url><loc>https://bonex-klinik-demo.vercel.app/ar/specialties/sports-medicine</loc></url>
-<url><loc>https://bonex-klinik-demo.vercel.app/ar/technology</loc></url>
-<url><loc>https://bonex-klinik-demo.vercel.app/ar/treatments</loc></url>
-<url><loc>https://bonex-klinik-demo.vercel.app/book</loc></url>
-<url><loc>https://bonex-klinik-demo.vercel.app/conditions</loc></url>
-<url><loc>https://bonex-klinik-demo.vercel.app/conditions/back-pain</loc></url>
-<url><loc>https://bonex-klinik-demo.vercel.app/conditions/fractures</loc></url>
-<url><loc>https://bonex-klinik-demo.vercel.app/conditions/hip-conditions</loc></url>
-<url><loc>https://bonex-klinik-demo.vercel.app/conditions/joint-degeneration</loc></url>
-<url><loc>https://bonex-klinik-demo.vercel.app/conditions/knee-injuries</loc></url>
-<url><loc>https://bonex-klinik-demo.vercel.app/conditions/neck-pain</loc></url>
-<url><loc>https://bonex-klinik-demo.vercel.app/conditions/shoulder-injuries</loc></url>
-<url><loc>https://bonex-klinik-demo.vercel.app/conditions/sports-injuries</loc></url>
-<url><loc>https://bonex-klinik-demo.vercel.app/contact</loc></url>
-<url><loc>https://bonex-klinik-demo.vercel.app/doctors</loc></url>
-<url><loc>https://bonex-klinik-demo.vercel.app/doctors/ibrahim-elganzoury</loc></url>
-<url><loc>https://bonex-klinik-demo.vercel.app/doctors/omar-almrabhi</loc></url>
-<url><loc>https://bonex-klinik-demo.vercel.app/doctors/osama-attia</loc></url>
-<url><loc>https://bonex-klinik-demo.vercel.app/insurance</loc></url>
-<url><loc>https://bonex-klinik-demo.vercel.app/legal</loc></url>
-<url><loc>https://bonex-klinik-demo.vercel.app/resources</loc></url>
-<url><loc>https://bonex-klinik-demo.vercel.app/specialties</loc></url>
-<url><loc>https://bonex-klinik-demo.vercel.app/specialties/diagnostic-imaging</loc></url>
-<url><loc>https://bonex-klinik-demo.vercel.app/specialties/joint-care</loc></url>
-<url><loc>https://bonex-klinik-demo.vercel.app/specialties/minimally-invasive-surgery</loc></url>
-<url><loc>https://bonex-klinik-demo.vercel.app/specialties/pain-management</loc></url>
-<url><loc>https://bonex-klinik-demo.vercel.app/specialties/physiotherapy</loc></url>
-<url><loc>https://bonex-klinik-demo.vercel.app/specialties/spine-care</loc></url>
-<url><loc>https://bonex-klinik-demo.vercel.app/specialties/sports-medicine</loc></url>
-<url><loc>https://bonex-klinik-demo.vercel.app/technology</loc></url>
-<url><loc>https://bonex-klinik-demo.vercel.app/treatments</loc></url>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+<url><loc>https://bonex.orbyn.co/</loc><xhtml:link rel="alternate" hreflang="en" href="https://bonex.orbyn.co/"/><xhtml:link rel="alternate" hreflang="ar" href="https://bonex.orbyn.co/ar/"/></url>
+<url><loc>https://bonex.orbyn.co/about</loc><xhtml:link rel="alternate" hreflang="en" href="https://bonex.orbyn.co/about"/><xhtml:link rel="alternate" hreflang="ar" href="https://bonex.orbyn.co/ar/about"/></url>
+<url><loc>https://bonex.orbyn.co/services</loc><xhtml:link rel="alternate" hreflang="en" href="https://bonex.orbyn.co/services"/><xhtml:link rel="alternate" hreflang="ar" href="https://bonex.orbyn.co/ar/services"/></url>
+<url><loc>https://bonex.orbyn.co/services/non-surgical-back-neck-treatment</loc><xhtml:link rel="alternate" hreflang="en" href="https://bonex.orbyn.co/services/non-surgical-back-neck-treatment"/><xhtml:link rel="alternate" hreflang="ar" href="https://bonex.orbyn.co/ar/services/non-surgical-back-neck-treatment"/></url>
+<url><loc>https://bonex.orbyn.co/services/minimally-invasive-spine-surgery</loc><xhtml:link rel="alternate" hreflang="en" href="https://bonex.orbyn.co/services/minimally-invasive-spine-surgery"/><xhtml:link rel="alternate" hreflang="ar" href="https://bonex.orbyn.co/ar/services/minimally-invasive-spine-surgery"/></url>
+<url><loc>https://bonex.orbyn.co/services/sports-injuries-keyhole-surgery</loc><xhtml:link rel="alternate" hreflang="en" href="https://bonex.orbyn.co/services/sports-injuries-keyhole-surgery"/><xhtml:link rel="alternate" hreflang="ar" href="https://bonex.orbyn.co/ar/services/sports-injuries-keyhole-surgery"/></url>
+<url><loc>https://bonex.orbyn.co/services/knee-osteoarthritis</loc><xhtml:link rel="alternate" hreflang="en" href="https://bonex.orbyn.co/services/knee-osteoarthritis"/><xhtml:link rel="alternate" hreflang="ar" href="https://bonex.orbyn.co/ar/services/knee-osteoarthritis"/></url>
+<url><loc>https://bonex.orbyn.co/services/regenerative-medicine</loc><xhtml:link rel="alternate" hreflang="en" href="https://bonex.orbyn.co/services/regenerative-medicine"/><xhtml:link rel="alternate" hreflang="ar" href="https://bonex.orbyn.co/ar/services/regenerative-medicine"/></url>
+<url><loc>https://bonex.orbyn.co/services/physiotherapy-rehabilitation</loc><xhtml:link rel="alternate" hreflang="en" href="https://bonex.orbyn.co/services/physiotherapy-rehabilitation"/><xhtml:link rel="alternate" hreflang="ar" href="https://bonex.orbyn.co/ar/services/physiotherapy-rehabilitation"/></url>
+<url><loc>https://bonex.orbyn.co/conditions</loc><xhtml:link rel="alternate" hreflang="en" href="https://bonex.orbyn.co/conditions"/><xhtml:link rel="alternate" hreflang="ar" href="https://bonex.orbyn.co/ar/conditions"/></url>
+<url><loc>https://bonex.orbyn.co/conditions/back-pain</loc><xhtml:link rel="alternate" hreflang="en" href="https://bonex.orbyn.co/conditions/back-pain"/><xhtml:link rel="alternate" hreflang="ar" href="https://bonex.orbyn.co/ar/conditions/back-pain"/></url>
+<url><loc>https://bonex.orbyn.co/conditions/neck-pain</loc><xhtml:link rel="alternate" hreflang="en" href="https://bonex.orbyn.co/conditions/neck-pain"/><xhtml:link rel="alternate" hreflang="ar" href="https://bonex.orbyn.co/ar/conditions/neck-pain"/></url>
+<url><loc>https://bonex.orbyn.co/conditions/knee-injuries</loc><xhtml:link rel="alternate" hreflang="en" href="https://bonex.orbyn.co/conditions/knee-injuries"/><xhtml:link rel="alternate" hreflang="ar" href="https://bonex.orbyn.co/ar/conditions/knee-injuries"/></url>
+<url><loc>https://bonex.orbyn.co/conditions/shoulder-injuries</loc><xhtml:link rel="alternate" hreflang="en" href="https://bonex.orbyn.co/conditions/shoulder-injuries"/><xhtml:link rel="alternate" hreflang="ar" href="https://bonex.orbyn.co/ar/conditions/shoulder-injuries"/></url>
+<url><loc>https://bonex.orbyn.co/conditions/hip-conditions</loc><xhtml:link rel="alternate" hreflang="en" href="https://bonex.orbyn.co/conditions/hip-conditions"/><xhtml:link rel="alternate" hreflang="ar" href="https://bonex.orbyn.co/ar/conditions/hip-conditions"/></url>
+<url><loc>https://bonex.orbyn.co/conditions/sports-injuries</loc><xhtml:link rel="alternate" hreflang="en" href="https://bonex.orbyn.co/conditions/sports-injuries"/><xhtml:link rel="alternate" hreflang="ar" href="https://bonex.orbyn.co/ar/conditions/sports-injuries"/></url>
+<url><loc>https://bonex.orbyn.co/conditions/joint-degeneration</loc><xhtml:link rel="alternate" hreflang="en" href="https://bonex.orbyn.co/conditions/joint-degeneration"/><xhtml:link rel="alternate" hreflang="ar" href="https://bonex.orbyn.co/ar/conditions/joint-degeneration"/></url>
+<url><loc>https://bonex.orbyn.co/conditions/fractures</loc><xhtml:link rel="alternate" hreflang="en" href="https://bonex.orbyn.co/conditions/fractures"/><xhtml:link rel="alternate" hreflang="ar" href="https://bonex.orbyn.co/ar/conditions/fractures"/></url>
+<url><loc>https://bonex.orbyn.co/doctors</loc><xhtml:link rel="alternate" hreflang="en" href="https://bonex.orbyn.co/doctors"/><xhtml:link rel="alternate" hreflang="ar" href="https://bonex.orbyn.co/ar/doctors"/></url>
+<url><loc>https://bonex.orbyn.co/doctors/osama-attia</loc><xhtml:link rel="alternate" hreflang="en" href="https://bonex.orbyn.co/doctors/osama-attia"/><xhtml:link rel="alternate" hreflang="ar" href="https://bonex.orbyn.co/ar/doctors/osama-attia"/></url>
+<url><loc>https://bonex.orbyn.co/doctors/ibrahim-elganzoury</loc><xhtml:link rel="alternate" hreflang="en" href="https://bonex.orbyn.co/doctors/ibrahim-elganzoury"/><xhtml:link rel="alternate" hreflang="ar" href="https://bonex.orbyn.co/ar/doctors/ibrahim-elganzoury"/></url>
+<url><loc>https://bonex.orbyn.co/doctors/omar-almrabhi</loc><xhtml:link rel="alternate" hreflang="en" href="https://bonex.orbyn.co/doctors/omar-almrabhi"/><xhtml:link rel="alternate" hreflang="ar" href="https://bonex.orbyn.co/ar/doctors/omar-almrabhi"/></url>
+<url><loc>https://bonex.orbyn.co/technology</loc><xhtml:link rel="alternate" hreflang="en" href="https://bonex.orbyn.co/technology"/><xhtml:link rel="alternate" hreflang="ar" href="https://bonex.orbyn.co/ar/technology"/></url>
+<url><loc>https://bonex.orbyn.co/insurance</loc><xhtml:link rel="alternate" hreflang="en" href="https://bonex.orbyn.co/insurance"/><xhtml:link rel="alternate" hreflang="ar" href="https://bonex.orbyn.co/ar/insurance"/></url>
+<url><loc>https://bonex.orbyn.co/resources</loc><xhtml:link rel="alternate" hreflang="en" href="https://bonex.orbyn.co/resources"/><xhtml:link rel="alternate" hreflang="ar" href="https://bonex.orbyn.co/ar/resources"/></url>
+<url><loc>https://bonex.orbyn.co/contact</loc><xhtml:link rel="alternate" hreflang="en" href="https://bonex.orbyn.co/contact"/><xhtml:link rel="alternate" hreflang="ar" href="https://bonex.orbyn.co/ar/contact"/></url>
+<url><loc>https://bonex.orbyn.co/book</loc><xhtml:link rel="alternate" hreflang="en" href="https://bonex.orbyn.co/book"/><xhtml:link rel="alternate" hreflang="ar" href="https://bonex.orbyn.co/ar/book"/></url>
+<url><loc>https://bonex.orbyn.co/legal</loc><xhtml:link rel="alternate" hreflang="en" href="https://bonex.orbyn.co/legal"/><xhtml:link rel="alternate" hreflang="ar" href="https://bonex.orbyn.co/ar/legal"/></url>
+<url><loc>https://bonex.orbyn.co/ar/</loc><xhtml:link rel="alternate" hreflang="en" href="https://bonex.orbyn.co/"/><xhtml:link rel="alternate" hreflang="ar" href="https://bonex.orbyn.co/ar/"/></url>
+<url><loc>https://bonex.orbyn.co/ar/about</loc><xhtml:link rel="alternate" hreflang="en" href="https://bonex.orbyn.co/about"/><xhtml:link rel="alternate" hreflang="ar" href="https://bonex.orbyn.co/ar/about"/></url>
+<url><loc>https://bonex.orbyn.co/ar/services</loc><xhtml:link rel="alternate" hreflang="en" href="https://bonex.orbyn.co/services"/><xhtml:link rel="alternate" hreflang="ar" href="https://bonex.orbyn.co/ar/services"/></url>
+<url><loc>https://bonex.orbyn.co/ar/services/non-surgical-back-neck-treatment</loc><xhtml:link rel="alternate" hreflang="en" href="https://bonex.orbyn.co/services/non-surgical-back-neck-treatment"/><xhtml:link rel="alternate" hreflang="ar" href="https://bonex.orbyn.co/ar/services/non-surgical-back-neck-treatment"/></url>
+<url><loc>https://bonex.orbyn.co/ar/services/minimally-invasive-spine-surgery</loc><xhtml:link rel="alternate" hreflang="en" href="https://bonex.orbyn.co/services/minimally-invasive-spine-surgery"/><xhtml:link rel="alternate" hreflang="ar" href="https://bonex.orbyn.co/ar/services/minimally-invasive-spine-surgery"/></url>
+<url><loc>https://bonex.orbyn.co/ar/services/sports-injuries-keyhole-surgery</loc><xhtml:link rel="alternate" hreflang="en" href="https://bonex.orbyn.co/services/sports-injuries-keyhole-surgery"/><xhtml:link rel="alternate" hreflang="ar" href="https://bonex.orbyn.co/ar/services/sports-injuries-keyhole-surgery"/></url>
+<url><loc>https://bonex.orbyn.co/ar/services/knee-osteoarthritis</loc><xhtml:link rel="alternate" hreflang="en" href="https://bonex.orbyn.co/services/knee-osteoarthritis"/><xhtml:link rel="alternate" hreflang="ar" href="https://bonex.orbyn.co/ar/services/knee-osteoarthritis"/></url>
+<url><loc>https://bonex.orbyn.co/ar/services/regenerative-medicine</loc><xhtml:link rel="alternate" hreflang="en" href="https://bonex.orbyn.co/services/regenerative-medicine"/><xhtml:link rel="alternate" hreflang="ar" href="https://bonex.orbyn.co/ar/services/regenerative-medicine"/></url>
+<url><loc>https://bonex.orbyn.co/ar/services/physiotherapy-rehabilitation</loc><xhtml:link rel="alternate" hreflang="en" href="https://bonex.orbyn.co/services/physiotherapy-rehabilitation"/><xhtml:link rel="alternate" hreflang="ar" href="https://bonex.orbyn.co/ar/services/physiotherapy-rehabilitation"/></url>
+<url><loc>https://bonex.orbyn.co/ar/conditions</loc><xhtml:link rel="alternate" hreflang="en" href="https://bonex.orbyn.co/conditions"/><xhtml:link rel="alternate" hreflang="ar" href="https://bonex.orbyn.co/ar/conditions"/></url>
+<url><loc>https://bonex.orbyn.co/ar/conditions/back-pain</loc><xhtml:link rel="alternate" hreflang="en" href="https://bonex.orbyn.co/conditions/back-pain"/><xhtml:link rel="alternate" hreflang="ar" href="https://bonex.orbyn.co/ar/conditions/back-pain"/></url>
+<url><loc>https://bonex.orbyn.co/ar/conditions/neck-pain</loc><xhtml:link rel="alternate" hreflang="en" href="https://bonex.orbyn.co/conditions/neck-pain"/><xhtml:link rel="alternate" hreflang="ar" href="https://bonex.orbyn.co/ar/conditions/neck-pain"/></url>
+<url><loc>https://bonex.orbyn.co/ar/conditions/knee-injuries</loc><xhtml:link rel="alternate" hreflang="en" href="https://bonex.orbyn.co/conditions/knee-injuries"/><xhtml:link rel="alternate" hreflang="ar" href="https://bonex.orbyn.co/ar/conditions/knee-injuries"/></url>
+<url><loc>https://bonex.orbyn.co/ar/conditions/shoulder-injuries</loc><xhtml:link rel="alternate" hreflang="en" href="https://bonex.orbyn.co/conditions/shoulder-injuries"/><xhtml:link rel="alternate" hreflang="ar" href="https://bonex.orbyn.co/ar/conditions/shoulder-injuries"/></url>
+<url><loc>https://bonex.orbyn.co/ar/conditions/hip-conditions</loc><xhtml:link rel="alternate" hreflang="en" href="https://bonex.orbyn.co/conditions/hip-conditions"/><xhtml:link rel="alternate" hreflang="ar" href="https://bonex.orbyn.co/ar/conditions/hip-conditions"/></url>
+<url><loc>https://bonex.orbyn.co/ar/conditions/sports-injuries</loc><xhtml:link rel="alternate" hreflang="en" href="https://bonex.orbyn.co/conditions/sports-injuries"/><xhtml:link rel="alternate" hreflang="ar" href="https://bonex.orbyn.co/ar/conditions/sports-injuries"/></url>
+<url><loc>https://bonex.orbyn.co/ar/conditions/joint-degeneration</loc><xhtml:link rel="alternate" hreflang="en" href="https://bonex.orbyn.co/conditions/joint-degeneration"/><xhtml:link rel="alternate" hreflang="ar" href="https://bonex.orbyn.co/ar/conditions/joint-degeneration"/></url>
+<url><loc>https://bonex.orbyn.co/ar/conditions/fractures</loc><xhtml:link rel="alternate" hreflang="en" href="https://bonex.orbyn.co/conditions/fractures"/><xhtml:link rel="alternate" hreflang="ar" href="https://bonex.orbyn.co/ar/conditions/fractures"/></url>
+<url><loc>https://bonex.orbyn.co/ar/doctors</loc><xhtml:link rel="alternate" hreflang="en" href="https://bonex.orbyn.co/doctors"/><xhtml:link rel="alternate" hreflang="ar" href="https://bonex.orbyn.co/ar/doctors"/></url>
+<url><loc>https://bonex.orbyn.co/ar/doctors/osama-attia</loc><xhtml:link rel="alternate" hreflang="en" href="https://bonex.orbyn.co/doctors/osama-attia"/><xhtml:link rel="alternate" hreflang="ar" href="https://bonex.orbyn.co/ar/doctors/osama-attia"/></url>
+<url><loc>https://bonex.orbyn.co/ar/doctors/ibrahim-elganzoury</loc><xhtml:link rel="alternate" hreflang="en" href="https://bonex.orbyn.co/doctors/ibrahim-elganzoury"/><xhtml:link rel="alternate" hreflang="ar" href="https://bonex.orbyn.co/ar/doctors/ibrahim-elganzoury"/></url>
+<url><loc>https://bonex.orbyn.co/ar/doctors/omar-almrabhi</loc><xhtml:link rel="alternate" hreflang="en" href="https://bonex.orbyn.co/doctors/omar-almrabhi"/><xhtml:link rel="alternate" hreflang="ar" href="https://bonex.orbyn.co/ar/doctors/omar-almrabhi"/></url>
+<url><loc>https://bonex.orbyn.co/ar/technology</loc><xhtml:link rel="alternate" hreflang="en" href="https://bonex.orbyn.co/technology"/><xhtml:link rel="alternate" hreflang="ar" href="https://bonex.orbyn.co/ar/technology"/></url>
+<url><loc>https://bonex.orbyn.co/ar/insurance</loc><xhtml:link rel="alternate" hreflang="en" href="https://bonex.orbyn.co/insurance"/><xhtml:link rel="alternate" hreflang="ar" href="https://bonex.orbyn.co/ar/insurance"/></url>
+<url><loc>https://bonex.orbyn.co/ar/resources</loc><xhtml:link rel="alternate" hreflang="en" href="https://bonex.orbyn.co/resources"/><xhtml:link rel="alternate" hreflang="ar" href="https://bonex.orbyn.co/ar/resources"/></url>
+<url><loc>https://bonex.orbyn.co/ar/contact</loc><xhtml:link rel="alternate" hreflang="en" href="https://bonex.orbyn.co/contact"/><xhtml:link rel="alternate" hreflang="ar" href="https://bonex.orbyn.co/ar/contact"/></url>
+<url><loc>https://bonex.orbyn.co/ar/book</loc><xhtml:link rel="alternate" hreflang="en" href="https://bonex.orbyn.co/book"/><xhtml:link rel="alternate" hreflang="ar" href="https://bonex.orbyn.co/ar/book"/></url>
+<url><loc>https://bonex.orbyn.co/ar/legal</loc><xhtml:link rel="alternate" hreflang="en" href="https://bonex.orbyn.co/legal"/><xhtml:link rel="alternate" hreflang="ar" href="https://bonex.orbyn.co/ar/legal"/></url>
 </urlset>
