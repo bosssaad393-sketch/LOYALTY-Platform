@@ -21,6 +21,8 @@ Concept website: facts below are pending confirmation by the clinic.
 
 ## Doctors
 - [Dr Osama Attia](https://bonex-new.orbyn.co/doctors/osama-attia): Consultant orthopaedic surgeon, spine subspecialty
+- [Dr Ghassan Elgeadi](https://bonex-new.orbyn.co/doctors/ghassan-elgeadi): Consultant orthopaedic and spine surgeon
+- [Dr Mohamed Elfekky](https://bonex-new.orbyn.co/doctors/mohamed-elfekky): Consultant orthopaedic knee surgeon
 - [Dr Ibrahim Elganzoury](https://bonex-new.orbyn.co/doctors/ibrahim-elganzoury): Consultant orthopaedic surgeon
 - [Dr Omar Almrabhi](https://bonex-new.orbyn.co/doctors/omar-almrabhi): General practitioner
 

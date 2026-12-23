@@ -14,15 +14,8 @@ d.addEventListener("click",function(e){var a=e.target.closest("[data-track]");if
  v.addEventListener("ended",end);v.addEventListener("error",end);var wait=setTimeout(end,3000);v.addEventListener("playing",function(){clearTimeout(wait);setTimeout(end,9000)});
  v.src=v.getAttribute("data-src");var p=v.play();if(p&&p.catch)p.catch(end)})();
 
-// hero film: the still shows first, the film fades in when it can play
-(function(){var v=d.querySelector(".hero video[data-src]");if(!v)return;
- if((window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches)||(navigator.connection&&navigator.connection.saveData))return;
- function start(){v.src=v.getAttribute("data-src");v.addEventListener("playing",function(){v.classList.add("on")},{once:true});var p=v.play();if(p&&p.catch)p.catch(function(){})}
- if(d.readyState==="complete")start();else window.addEventListener("load",start);
- new IntersectionObserver(function(es){es.forEach(function(en){if(!v.src)return;if(en.isIntersecting){var p=v.play();if(p&&p.catch)p.catch(function(){})}else v.pause()})}).observe(v)})();
-
 // header line and shadow once the page has moved
-(function(){var h=d.querySelector(".hdr"),on=null;function f(){var v=window.scrollY>40;if(v!==on){on=v;h.classList.toggle("sc",v)}}window.addEventListener("scroll",f,{passive:true});f()})();
+(function(){var h=d.querySelector(".hdr"),on=null;function f(){var v=window.scrollY>40;if(v!==on){on=v;h.classList.toggle("sc",v)}d.documentElement.classList.toggle('far',scrollY>260)}window.addEventListener("scroll",f,{passive:true});f()})();
 
 // photos settle and the journey line draws, once. Nothing is hidden while it waits.
 (function(){var els=d.querySelectorAll(".st");if(!("IntersectionObserver" in window)){els.forEach(function(x){x.classList.add("in")});return}
@@ -40,11 +33,20 @@ if(burger){burger.addEventListener("click",function(){setMenu(true)});closeBtn.a
 // find care by where it hurts
 var bm=d.querySelector("[data-bodymap]");
 if(bm){var tabs=[].slice.call(bm.querySelectorAll("[role=tab]"));
- var sel=function(id,focus){tabs.forEach(function(t){var on=t.dataset.region===id;t.setAttribute("aria-selected",on);t.tabIndex=on?0:-1;if(on&&focus)t.focus();d.getElementById(t.getAttribute("aria-controls")).hidden=!on});track("finder_select",{region:id})};
+ var fill=function(){bm.querySelectorAll('[data-srcset],[data-src]').forEach(function(x){['srcset','src'].forEach(function(k){if(x.dataset[k]){x.setAttribute(k,x.dataset[k]);x.removeAttribute('data-'+k)}})})};
+ if('IntersectionObserver' in window)new IntersectionObserver(function(es,o){if(es[0].isIntersecting){o.disconnect();setTimeout(fill,500)}},{rootMargin:'300px'}).observe(bm);else fill();
+ var sel=function(id,focus){fill();tabs.forEach(function(t){var on=t.dataset.region===id;t.setAttribute("aria-selected",on);t.tabIndex=on?0:-1;if(on&&focus)t.focus();d.getElementById(t.getAttribute("aria-controls")).hidden=!on});track("finder_select",{region:id})};
  tabs.forEach(function(t,i){t.addEventListener("click",function(){sel(t.dataset.region)});
   t.addEventListener("keydown",function(e){var k=e.key,n=null,rtl=html.dir==="rtl";if(k==="ArrowDown")n=i+1;if(k==="ArrowUp")n=i-1;if(k==="ArrowRight")n=rtl?i-1:i+1;if(k==="ArrowLeft")n=rtl?i+1:i-1;if(k==="Home")n=0;if(k==="End")n=tabs.length-1;
    if(n!==null){e.preventDefault();n=(n+tabs.length)%tabs.length;sel(tabs[n].dataset.region,true)}})});
  d.querySelectorAll("[data-go]").forEach(function(a){a.addEventListener("click",function(){sel(a.dataset.go)})})}
+
+// treatments list in the menu
+(function(){var h=d.querySelector(".has");if(!h)return;var b=h.querySelector("button");function set(o){h.classList.toggle("open",o);b.setAttribute("aria-expanded",o)}
+ b.addEventListener("click",function(){set(!h.classList.contains("open"))});h.addEventListener("keydown",function(e){if(e.key==="Escape"){set(false);b.focus()}});h.addEventListener("focusout",function(e){if(!h.contains(e.relatedTarget))set(false)});d.addEventListener("click",function(e){if(!h.contains(e.target))set(false)})})();
+
+// reviews, one at a time
+(function(){var l=[].slice.call(d.querySelectorAll(".rl li")),i=0;d.querySelectorAll("[data-rev]").forEach(function(b){b.addEventListener("click",function(){l[i].classList.remove("on");i=(i+ +b.dataset.rev+l.length)%l.length;l[i].classList.add("on")})})})();
 
 // assistant: matches a question to answers written for this site. No AI service, nothing is stored or sent.
 (function(){var box=d.getElementById("ask");if(!box)return;var D=JSON.parse(d.getElementById("askd").textContent),log=box.querySelector(".al"),inp=box.querySelector("input"),fab=d.querySelector(".askb"),last=null;
