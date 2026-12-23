@@ -17,7 +17,7 @@ describe("58 mm bill", () => {
     expect(text).toContain("Table 5");
     expect(text).toContain("Chicken Mandi");
     expect(text).toContain("2 x 5.500 VAT 10% 1.000");
-    expect(text).toContain("inclusive of VAT");
+    expect(text).toMatch(/inclusive of\s+VAT 10%/);
     expect(text).toContain("BHD 11.500");
     expect(text).toContain("incl. VAT 10%");
     expect(text).toContain("BHD 1.045");
