@@ -57,10 +57,20 @@ export function brandVoice(env: Env = process.env): { agentId: string; name: str
 export function brandVoiceFor(tableLabel: string | null | undefined, env: Env = process.env): { agentId: string; name: string } | null {
   const voice = brandVoice(env);
   if (!voice) return null;
-  const only = (env.BRAND_VOICE_TABLES ?? "").split(",").map((x) => x.trim().toLowerCase()).filter(Boolean);
-  if (!only.length) return voice;
-  return tableLabel && only.includes(tableLabel.trim().toLowerCase()) ? voice : null;
+  return onList(env.BRAND_VOICE_TABLES, tableLabel) ? voice : null;
 }
+
+/** Is this table on a comma separated list of table names? An empty list means every table (and every page). */
+function onList(list: string | undefined, tableLabel: string | null | undefined): boolean {
+  const only = (list ?? "").split(",").map((x) => x.trim().toLowerCase()).filter(Boolean);
+  return !only.length || (!!tableLabel && only.includes(tableLabel.trim().toLowerCase()));
+}
+
+/**
+ * May this table's code send orders, once the owner's ordering switch is on? BRAND_ORDER_TABLES ("O-23") keeps ordering
+ * to those tables and leaves the rest with the menu to read (Saad, 23 Dec 2026). No list = every table.
+ */
+export const orderTable = (tableLabel: string, env: Env = process.env): boolean => onList(env.BRAND_ORDER_TABLES, tableLabel);
 
 /** Rows of the guest page a client can switch off (BRAND_GUEST_HIDE, comma separated). Unknown names are ignored. */
 export const GUEST_ROWS = ["directions", "review", "instagram", "contact", "wifi"] as const;

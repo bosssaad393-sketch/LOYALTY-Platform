@@ -9,6 +9,7 @@ import { rememberSentOrder, sentOrdersFrom } from "@/lib/table/sentOrders";
 import { LIMITS, allowed } from "@/lib/rateLimitDb";
 import { getVenue } from "@/lib/supabase";
 import { tableOrdersOn } from "@/lib/tableOrders";
+import { orderTable } from "@/lib/brand";
 
 const limiter = createRateLimiter({ limit: 12, windowMs: 60_000 });
 
@@ -25,7 +26,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/table/[code
   // A visit-card venue takes orders from the table only while its owner has that switched on (0030). The page hides
   // the button; this stops a phone that sends the order anyway.
   const venue = await Promise.resolve().then(() => getVenue(table.venueSlug)).catch(() => null);
-  if (venue?.card_mode === "visits" && !(await tableOrdersOn(venue.id))) return fail("table_unavailable", 404);
+  if (venue?.card_mode === "visits" && !(orderTable(table.label) && (await tableOrdersOn(venue.id)))) return fail("table_unavailable", 404);
   // Counted in the database, so the cap holds across every server instance.
   if (!(await allowed(LIMITS.orderPerCaller(table.id, request.headers), LIMITS.orderPerTable(table.id)))) return fail("too_many", 429);
   // Seats are for staff (0063): a guest's order never carries one.

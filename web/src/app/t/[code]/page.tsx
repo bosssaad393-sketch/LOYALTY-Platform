@@ -9,7 +9,7 @@ import { Go, Save } from "@/components/doorIcons";
 import LanguageSwitch from "@/components/LanguageSwitch";
 import NetworkBackdrop from "@/components/NetworkBackdrop";
 import { directionOf } from "@/i18n/locale";
-import { brandLanguages, brandVoiceFor, orbynLink, poweredBy } from "@/lib/brand";
+import { brandLanguages, brandVoiceFor, orbynLink, orderTable, poweredBy } from "@/lib/brand";
 import { findTable, readMenu, tableView } from "@/lib/table/db";
 import { GUEST_CARD_COOKIE, guestCardFrom, venueCard } from "@/lib/table/points";
 import { SENT_COOKIE, sentOrdersFrom } from "@/lib/table/sentOrders";
@@ -49,7 +49,7 @@ export default async function TablePage({ params, searchParams }: PageProps<"/t/
   if (venue && visitCard) {
     // With the owner's switch on (0030) the guest page also offers ordering; a guest who is ordering or paying goes
     // straight back to the table. Otherwise the code only opens the guest page.
-    const ordering = await tableOrdersOn(venue.id);
+    const ordering = orderTable(table.label) && (await tableOrdersOn(venue.id));
     // "view=home" is the Back link from the ordering page: it always shows the guest page, even mid-order.
     const home = q.view === "home";
     const midOrder = !home && (Boolean(q.view || q.pay || q.tap_id) || sentOrders.size > 0);

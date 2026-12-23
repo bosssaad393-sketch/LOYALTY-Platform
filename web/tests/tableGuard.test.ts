@@ -54,6 +54,18 @@ describe("ordering switch", () => {
     expect(orders()).toHaveLength(1);
     expect(h.state.tables.order_items[0]).toMatchObject({ price_fils: 1000, qty: 2 });
   });
+  it("a list of tables keeps ordering to those tables, and the owner's switch still stops them all", async () => {
+    venue().table_orders_on = true;
+    vi.stubEnv("BRAND_ORDER_TABLES", "O-23");
+    expect((await orderPOST(json(cart), tok)).status).toBe(404);
+    expect(orders()).toHaveLength(0);
+    h.state.tables.venue_tables[0].label = "O-23";
+    expect((await orderPOST(json(cart), tok)).status).toBe(200);
+    venue().table_orders_on = false;
+    expect((await orderPOST(json(cart), tok)).status).toBe(404);
+    expect(orders()).toHaveLength(1);
+    vi.unstubAllEnvs();
+  });
   it("calls are refused while both switches are off", async () => {
     expect((await requestPOST(json({ kind: "waiter" }), tok)).status).toBe(404);
     expect(h.state.tables.table_requests).toHaveLength(0);
