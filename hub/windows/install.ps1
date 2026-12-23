@@ -62,18 +62,35 @@ function Set-FolderRights([string]$Path, [string]$LocalService) {
 # Windows' selected printer, unless its address is one of the two kitchens: a guest's bill must never come out there.
 function Test-BillPrinter([string]$Address) { $Address -notin '192.168.100.64', '192.168.100.150' }
 
+# Asked with the hub's own node.exe, as the hub will ask: Windows on an old till may not know the site's certificate.
+function Test-HubKey([string]$NodeExe, [string]$Cloud, [string]$Key) {
+  $env:ORBYN_KEY = $Key; $env:ORBYN_CLOUD = $Cloud
+  try {
+    & $NodeExe -e "fetch(process.env.ORBYN_CLOUD + '/api/hub/board?only=kitchen', { headers: { authorization: 'Bearer ' + process.env.ORBYN_KEY }, signal: AbortSignal.timeout(20000) }).then((r) => console.log(r.status), (e) => console.log(e.cause?.code || e.message))"
+  } finally { Remove-Item Env:ORBYN_KEY, Env:ORBYN_CLOUD }
+}
+
+# Edge, or Chrome on a till that has no new Edge. Both take the same settings.
+function Find-Browser {
+  foreach ($b in 'msedge.exe', 'chrome.exe') { foreach ($hive in 'HKLM:', 'HKCU:') {
+    $path = (Get-ItemProperty "$hive\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\$b" -ErrorAction SilentlyContinue).'(default)'
+    if ($path) { $path = $path.Trim('"'); if (Test-Path -LiteralPath $path) { return $path } }
+  } }
+}
+
 function New-Shortcut([string]$Name, [string]$Url, [string]$More = '') {
-  $edge = (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\msedge.exe').'(default)'
   $s = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path ([Environment]::GetFolderPath('CommonDesktopDirectory')) "$Name.lnk"))
-  $s.TargetPath = $edge; $s.Arguments = "--app=$Url $More".Trim(); $s.Save()
+  $s.TargetPath = Find-Browser; $s.Arguments = "--app=$Url $More".Trim(); $s.Save()
 }
 
 function Install-Hub {
   $src = Split-Path -Parent $PSScriptRoot
   $srcNode = Join-Path $PSScriptRoot 'node.exe'
   if (-not (Test-Path -LiteralPath $srcNode)) { throw "node.exe is missing next to install.ps1. Use the complete Orbyn folder." }
-  $sign = Get-AuthenticodeSignature -LiteralPath $srcNode
-  if ($sign.Status -ne 'Valid' -or $sign.SignerCertificate.Subject -notmatch 'OpenJS Foundation') { throw 'node.exe is not the original from the Node.js makers. Nothing was installed.' }
+  # The makers' own fingerprint (nodejs.org/dist/v24.19.0/SHASUMS256.txt, win-x64/node.exe). Not the Windows signature
+  # check: a till without updates does not know Microsoft's 2020 root and refuses the real file.
+  if ((Get-FileHash -LiteralPath $srcNode -Algorithm SHA256).Hash -ne '3602f2bb1a10f2cbab4c36886218a33c1ab3db87290e73b033c46c77147d0237') { throw 'node.exe is damaged or not the original from the Node.js makers. Nothing was installed.' }
+  if (-not (Find-Browser)) { throw 'This PC has no Microsoft Edge or Google Chrome. Install one of them first. Nothing was installed.' }
 
   # Any user may make folders in ProgramData: settings that an administrator did not put there are not trusted.
   if (Test-Path -LiteralPath $Store) {
@@ -87,9 +104,9 @@ function Install-Hub {
     $secret = Read-Host 'Paste the hub key (Owner screen > Rules > Till settings > Venue hub)' -AsSecureString
     $key = (New-Object System.Net.NetworkCredential('', $secret)).Password.Trim()
     if ($key -notmatch '^hub_[A-Za-z0-9_-]+$') { throw 'That is not a hub key. It starts with hub_. Nothing was installed.' }
-    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-    try { Invoke-WebRequest -UseBasicParsing -Uri "$Cloud/api/hub/board?only=kitchen" -Headers @{ authorization = "Bearer $key" } -TimeoutSec 20 | Out-Null }
-    catch { throw "The key could not be checked with $Cloud. Is the internet on, and is the key right? Nothing was installed. ($($_.Exception.Message))" }
+    $answer = Test-HubKey $srcNode $Cloud $key
+    if ($answer -eq '401') { throw 'The owner screen does not know this key. Add a hub there again and copy the new key. Nothing was installed.' }
+    if ($answer -ne '200') { throw "The key could not be checked with $Cloud. Is the internet on, and are the date and time right? Nothing was installed. ($answer)" }
   }
   $cfg = New-HubConfig $old $key $Cloud $Port $Print $Store
 

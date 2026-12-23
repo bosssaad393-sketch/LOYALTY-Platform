@@ -44,7 +44,8 @@ closing a shift, and signing in a device for the first time.
    owner screen.
 
 To keep it running after a restart:
-- **Windows**: use the installer, not the steps above. In `windows/`, with Node's own signed `node.exe` beside `install.ps1`,
+- **Windows**: use the installer, not the steps above. In `windows/`, with Node's own `node.exe` (24.19.0, win-x64; `install.ps1`
+  holds its published fingerprint, change both together) beside `install.ps1`,
   double-click `install.cmd`. It never touches the other till program, and it never changes the printer selected in Windows.
   - It asks for the hub key once, starts with Windows as LOCAL SERVICE, and **prints no kitchen tickets** until
     `install.cmd -Print on`. Run it again to update; the settings and the waiting orders stay.
