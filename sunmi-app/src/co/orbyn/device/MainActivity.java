@@ -62,29 +62,34 @@ public class MainActivity extends Activity {
     String url = u.toString();
     if (url.startsWith("rawbt:base64,")) {
       final byte[] bytes = Base64.decode(url.substring("rawbt:base64,".length()), Base64.DEFAULT);
-      new Thread(new Runnable() { @Override public void run() { if (!inner(bytes)) try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("rawbt:base64," + Base64.encodeToString(bytes, Base64.NO_WRAP)))); } catch (Exception e) { /* no RawBT either: nothing to print on */ } } }).start();
+      // Saad, 23 Dec 2026: a bill prints at once, like the old POS. Never hand it to another app (RawBT opened on top).
+      new Thread(new Runnable() { @Override public void run() {
+        final boolean ok = inner(bytes);
+        runOnUiThread(new Runnable() { @Override public void run() { android.widget.Toast.makeText(MainActivity.this, ok ? "Printing the bill" : "Bill not printed: turn Bluetooth on in Settings, then try again", ok ? android.widget.Toast.LENGTH_SHORT : android.widget.Toast.LENGTH_LONG).show(); } });
+      } }).start();
       return true;
     }
     return !"https".equals(u.getScheme()) || host == null || !host.equals(u.getHost());
   }
 
-  /** The Sunmi's built-in printer shows up as a paired Bluetooth printer called InnerPrinter. */
+  /** The Sunmi's built-in printer is a Bluetooth printer called InnerPrinter, always at the address below (Sunmi's own documents). */
   private boolean inner(byte[] bytes) {
     try {
       BluetoothAdapter a = BluetoothAdapter.getDefaultAdapter();
       if (a == null || !a.isEnabled()) return false;
-      for (BluetoothDevice d : a.getBondedDevices()) {
-        if (!"InnerPrinter".equals(d.getName())) continue;
-        BluetoothSocket s = d.createRfcommSocketToServiceRecord(UUID.fromString("00001101-0000-1000-8000-00805F9B34FB"));
+      BluetoothDevice printer = null;
+      for (BluetoothDevice d : a.getBondedDevices()) if ("InnerPrinter".equals(d.getName())) printer = d;
+      // Not in the paired list on some units: the fixed address still reaches it.
+      if (printer == null) printer = a.getRemoteDevice("00:11:22:33:44:55");
+      BluetoothSocket s = printer.createRfcommSocketToServiceRecord(UUID.fromString("00001101-0000-1000-8000-00805F9B34FB"));
+      try {
         s.connect();
         s.getOutputStream().write(bytes);
         s.getOutputStream().flush();
         Thread.sleep(400);
-        s.close();
         return true;
-      }
-    } catch (Exception e) { /* fall back to RawBT */ }
-    return false;
+      } finally { s.close(); }
+    } catch (Exception e) { return false; }
   }
 
   @Override public boolean onKeyDown(int code, KeyEvent e) {
