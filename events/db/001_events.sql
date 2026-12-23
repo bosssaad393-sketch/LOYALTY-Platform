@@ -58,7 +58,7 @@ create table if not exists events.alerts (
   primary key (order_id, endpoint)
 );
 
-create table if not exists events.tries (ip text not null, at timestamptz not null default now());
+create table if not exists events.tries (ip text not null, role text not null, at timestamptz not null default now());
 
 alter table events.settings enable row level security;
 alter table events.devices enable row level security;
@@ -84,16 +84,17 @@ end $$;
 
 -- ---- signing in ----------------------------------------------------------------------------------------------------
 
-/* One sign-in attempt: counted BEFORE the PIN is looked at. 5 in 15 minutes for one address, 40 for everybody. */
-create or replace function public.ev_try(p_ip text) returns jsonb language plpgsql security definer set search_path = events, pg_temp
+/* One sign-in attempt: counted BEFORE the PIN is looked at. 5 in 15 minutes for one address, 40 for everybody.
+   Each PIN has its own count: somebody who knows the Sunmi PIN must not get more guesses at the dashboard PIN. */
+create or replace function public.ev_try(p_ip text, p_role text) returns jsonb language plpgsql security definer set search_path = events, pg_temp
 as $$
 declare s events.settings; mine int; everyone int;
 begin
   perform pg_advisory_xact_lock(815002);
   delete from events.tries where at < now() - interval '15 minutes';
-  select count(*) filter (where ip = p_ip), count(*) into mine, everyone from events.tries;
+  select count(*) filter (where ip = p_ip), count(*) into mine, everyone from events.tries where role = p_role;
   if mine >= 5 or everyone >= 40 then return jsonb_build_object('blocked', true); end if;
-  insert into events.tries (ip) values (p_ip);
+  insert into events.tries (ip, role) values (p_ip, p_role);
   select * into s from events.settings where id = 1;
   return jsonb_build_object('blocked', false, 'owner', s.owner_pin, 'staff', s.staff_pin, 'setup', s.setup_code);
 end $$;
@@ -103,7 +104,7 @@ create or replace function public.ev_session(p_role text, p_token text, p_ip tex
 as $$
 declare l text := ''; d events.devices; nxt int;
 begin
-  delete from events.tries where ip = p_ip;
+  delete from events.tries where ip = p_ip and role = p_role;
   if p_role = 'staff' then
     perform pg_advisory_xact_lock(815001);
     select x into l from (select i, case when i = 1 then '' when i <= 26 then chr(64 + i) else chr(64 + (i - 1) / 26) || chr(65 + (i - 1) % 26) end x from generate_series(1, 600) i) q
@@ -120,7 +121,7 @@ as $$
 begin
   update events.settings set owner_pin = p_owner, staff_pin = p_staff, setup_code = null where id = 1 and setup_code is not null and setup_code = p_code;
   if not found then return false; end if;
-  delete from events.tries where ip = p_ip;
+  delete from events.tries where ip = p_ip and role = 'setup';
   return true;
 end $$;
 
@@ -128,7 +129,8 @@ end $$;
 
 /*
  * The Sunmi hands over the orders it has not had an answer for and gets back what is still open on every Sunmi.
- * An order is made on the device (its id, number and link), so sending it twice changes nothing. The newest status wins.
+ * An order is made on the device (its id, number and link), so sending it twice changes nothing. The newest status wins,
+ * except that a cancelled order stays cancelled: the money went back.
  */
 create or replace function public.ev_sync(p_token text, p_orders jsonb) returns jsonb language plpgsql security definer set search_path = events, pg_temp
 as $$
@@ -149,8 +151,8 @@ begin
           (select sum((l->>'qty')::int) from jsonb_array_elements(o->'lines') l), (o->>'total')::int, o->>'method', st, at_, made,
           case when st in ('ready', 'done') then at_ end);
         if st = 'ready' then ready := ready || (o->>'id')::uuid; end if;
-      elsif old.status <> 'cancelled' and old.status <> st and at_ >= old.status_at then
-        update events.orders set status = st, status_at = at_, ready_at = case when st = 'making' then null when st = 'cancelled' then ready_at else coalesce(ready_at, at_) end where id = old.id;
+      elsif old.status <> 'cancelled' and old.status <> st and (st = 'cancelled' or at_ >= old.status_at) then
+        update events.orders set status = st, status_at = greatest(at_, old.status_at), ready_at = case when st = 'making' then null when st = 'cancelled' then ready_at else coalesce(ready_at, at_) end where id = old.id;
         if st = 'ready' then ready := ready || old.id; end if;
       end if;
       saved := saved || jsonb_build_array(o->>'id');
@@ -160,7 +162,8 @@ begin
     end;
   end loop;
   return jsonb_build_object(
-    'now', now(), 'saved', saved, 'refused', refused, 'letter', d.letter, 'settings', events.public_settings(),
+    'now', now(), 'saved', saved, 'refused', refused, 'letter', d.letter, 'settings', events.public_settings(), 'day', events.day_of(now()),
+    'last', (select coalesce(max(n), 0) from events.orders where day = events.day_of(now()) and letter = d.letter),
     'orders', (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'token', token, 'day', day, 'letter', letter, 'n', n, 'lines', lines, 'total', total_fils, 'method', method, 'status', status, 'statusAt', status_at, 'at', created_at) order by created_at), '[]')
       from events.orders where (status in ('making', 'ready') and created_at > now() - interval '20 hours') or (status in ('done', 'cancelled') and status_at > now() - interval '30 minutes')),
     'alert', (select coalesce(jsonb_agg(endpoint), '[]') from events.alerts where order_id = any(ready)));
@@ -231,11 +234,13 @@ begin
   return found;
 end $$;
 
-create or replace function public.ev_save(p_token text, p jsonb) returns jsonb language plpgsql security definer set search_path = events, pg_temp
+/* p_was = the settings the form was filled from. Null back = somebody else changed them since; nothing is saved. */
+create or replace function public.ev_save(p_token text, p_was jsonb, p jsonb) returns jsonb language plpgsql security definer set search_path = events, pg_temp
 as $$
 begin
   perform events.device(p_token, 'owner');
-  update events.settings set event_name = p->>'event', items = p->'items', vat_number = nullif(p->>'vatNumber', ''), receipt_header = nullif(p->>'header', ''), receipt_footer = nullif(p->>'footer', '') where id = 1;
+  update events.settings set event_name = p->>'event', items = p->'items', vat_number = nullif(p->>'vatNumber', ''), receipt_header = nullif(p->>'header', ''), receipt_footer = nullif(p->>'footer', '') where id = 1 and events.public_settings() = p_was;
+  if not found then return null; end if;
   return events.public_settings();
 end $$;
 

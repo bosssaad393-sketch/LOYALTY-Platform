@@ -95,6 +95,20 @@ test("undo works, an old status never beats a newer one, and cancelled stays can
   assert.equal((await call("track", { o: o.token })).body.order.status, "cancelled");
 });
 
+test("a cancel made with no internet wins, even when another Sunmi pressed Ready later", async () => {
+  const o = order(9); await sync(a, o); await wait(30);
+  const cancel = later(o, "cancelled", 5);
+  await sync(b, later(o, "ready", 20)); await sync(a, cancel);
+  assert.equal((await call("track", { o: o.token })).body.order.status, "cancelled");
+  await db.query("delete from events.orders where id = $1", [o.id]);
+});
+
+test("the Sunmi is always told the last number it gave out", async () => {
+  const r = await sync(a);
+  assert.deepEqual([r.last, r.day], [7, DAY]);
+  assert.equal((await sync(b)).last, 0);
+});
+
 test("orders taken with no internet arrive later, with their own time and ready already pressed", async () => {
   const at = new Date(Date.now() - 40 * 60_000).toISOString();
   const o = order(8, { at, status: "done", statusAt: at, method: "benefit" });
@@ -117,13 +131,16 @@ test("the dashboard adds up, and cancelled orders are not sales", async () => {
 
 test("the owner changes the price; the old sales keep theirs", async () => {
   const s = (await call("report", {}, owner)).body.settings;
-  const bad = (over) => call("save", { ...s, ...over }, owner).then((r) => r.status);
+  const bad = (over) => call("save", { was: s, ...s, ...over }, owner).then((r) => r.status);
   assert.equal(await bad({ items: [{ ...s.items[0], price: 3.8 }] }), 400);
   assert.equal(await bad({ items: [] }), 400);
   assert.equal(await bad({ event: "" }), 400);
   assert.equal(await bad({ vatNumber: "12ab" }), 400);
-  assert.equal((await call("save", { ...s, items: [{ ...s.items[0], price: 4000 }] }, a)).status, 401);
-  assert.equal((await call("save", { ...s, items: [{ ...s.items[0], price: 4000 }] }, owner)).body.settings.items[0].price, 4000);
+  assert.equal((await call("save", { was: s, ...s, items: [{ ...s.items[0], price: 4000 }] }, a)).status, 401);
+  assert.equal((await call("save", { was: s, ...s, items: [{ ...s.items[0], price: 4000 }] }, owner)).body.settings.items[0].price, 4000);
+  assert.equal((await sync(a)).settings.items[0].price, 4000);
+  // A form that was opened before that change must not put the old price back.
+  assert.equal((await call("save", { was: s, ...s, footer: "Thank you" }, owner)).body.error, "changed");
   assert.equal((await sync(a)).settings.items[0].price, 4000);
   assert.equal((await call("report", { day: DAY }, owner)).body.sales, 22800);
 });
@@ -146,6 +163,16 @@ test("five wrong PINs lock that address for a while, forty lock everybody", asyn
   let blocked = 0;
   for (let i = 0; i < 45; i++) if ((await call("login", { role: "owner", pin: "000000" }, "", `7.7.7.${i}`)).status === 429) blocked++;
   assert.ok(blocked >= 5);
+});
+
+test("knowing the Sunmi PIN gives no extra guesses at the dashboard PIN", async () => {
+  await db.query("delete from events.tries");
+  const seen = [];
+  for (let i = 0; i < 6; i++) {
+    seen.push((await call("login", { role: "owner", pin: "000000" }, "", "6.6.6.6")).status);
+    assert.equal((await call("login", { role: "staff", pin: "777888" }, "", "6.6.6.6")).status, 200);
+  }
+  assert.deepEqual(seen, [401, 401, 401, 401, 401, 429]);
 });
 
 test("wrong requests get a plain no", async () => {

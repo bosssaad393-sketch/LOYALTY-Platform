@@ -21,11 +21,12 @@ export function h(tag, props = {}, ...kids) {
 export function sure(label, again, run, cls = "quiet") {
   const b = h("button", { type: "button", class: cls }, label);
   let armed = null;
+  const off = () => { clearTimeout(armed); armed = null; b.textContent = label; b.removeAttribute("data-armed"); document.removeEventListener("pointerdown", away, true); };
+  const away = (e) => { if (!b.contains(e.target)) off(); }; // touching anything else means no
   b.addEventListener("click", () => {
-    const off = () => { clearTimeout(armed); armed = null; b.textContent = label; b.removeAttribute("data-armed"); };
     if (armed) { off(); run(b); return; }
     b.textContent = again; b.setAttribute("data-armed", ""); // the page is not redrawn while a button waits for its second tap
-    armed = setTimeout(off, 4000);
+    armed = setTimeout(off, 4000); document.addEventListener("pointerdown", away, true);
   });
   return b;
 }
@@ -33,7 +34,7 @@ export function sure(label, again, run, cls = "quiet") {
 export class Refused extends Error { constructor(status, why) { super(why); this.status = status; } }
 /** Throws Refused when the server says no, and any other error when it cannot be reached. */
 export async function call(name, body = {}, token = "") {
-  const r = await fetch(`/api/${name}`, { method: "POST", headers: { "content-type": "application/json", "x-events-token": token }, body: JSON.stringify(body), signal: AbortSignal.timeout(12000) });
+  const r = await fetch(`/api/${name}`, { method: "POST", headers: { "content-type": "application/json", "x-events-token": token }, body: JSON.stringify(body), signal: AbortSignal.timeout?.(12000) });
   const data = await r.json().catch(() => null);
   if (!r.ok || !data) throw r.status >= 400 && r.status < 500 && data ? new Refused(r.status, data.error) : new Error("server");
   return data;
@@ -41,7 +42,7 @@ export async function call(name, body = {}, token = "") {
 export const SAYS = {
   wrong_pin: "That PIN is not right.", wait: "Too many wrong tries. Wait 15 minutes.", not_set_up: "The PINs are not set yet. Open the set-up link first.",
   used: "This link was used already, or it is not complete.", same_pin: "Choose two different PINs.", pin: "A PIN is 6 to 10 numbers.",
-  price: "Check the price.", name: "Every item needs an English name.", event: "Give the event a name.", vat_number: "A VAT number is numbers only, 9 to 15 of them.",
+  price: "Check the price.", changed: "Not saved: somebody changed this on another phone. Close this part, open it again and check.", name: "Every item needs an English name.", event: "Give the event a name.", vat_number: "A VAT number is numbers only, 9 to 15 of them.",
 };
 export const why = (e) => (e instanceof Refused ? SAYS[e.message] ?? "That did not work. Try again." : "No connection. Try again.");
 

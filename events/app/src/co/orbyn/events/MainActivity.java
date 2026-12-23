@@ -94,8 +94,13 @@ public class MainActivity extends Activity {
     return "https".equals(u.getScheme()) && HOST != null && HOST.equals(u.getHost());
   }
 
-  /** window.OrbynEvents.print(base64): the page hands over a receipt; window.printed(true or false) is the answer. */
+  /** window.OrbynEvents: keep(json) and kept(); print(base64): the page hands over a receipt; window.printed(true or false) is the answer. */
   final class Bridge {
+    /** The page's sales, on the disk before the receipt prints: a dead battery must not lose them. */
+    @JavascriptInterface public boolean keep(String all) {
+      return ours && all != null && getSharedPreferences("sales", MODE_PRIVATE).edit().putString("all", all).commit();
+    }
+    @JavascriptInterface public String kept() { return ours ? getSharedPreferences("sales", MODE_PRIVATE).getString("all", "") : ""; }
     @JavascriptInterface public void print(String base64) {
       if (!ours || base64 == null || base64.length() > 200000) { answer(false); return; }
       final byte[] bytes;

@@ -12,7 +12,7 @@ const which = () => (day === "all" ? null : day === "today" ? new Date(Date.now(
 async function load() {
   if (!token) return out();
   const asked = which();
-  try { const x = await ask("report", { day: asked }); if (asked !== which()) return; r = x; note = ""; } catch (e) { if (e instanceof Refused && e.status === 401) return out(); note = "No connection. These figures may be old."; }
+  try { const x = await ask("report", { day: asked }); if (asked !== which()) return; r = x; note = ""; } catch (e) { if (e instanceof Refused && e.message === "signed_out") return out(); note = "No connection. These figures may be old."; }
   draw();
 }
 function out() {
@@ -61,7 +61,8 @@ async function download() {
 }
 
 function settings() {
-  const s = r.settings, said = h("p", { role: "status" });
+  let s = r.settings;
+  const said = h("p", { role: "status" });
   const f = (id, label, value, props = {}) => h("div", { class: "f" }, h("label", { for: id }, label), props.area ? h("textarea", { id, maxlength: "200" }, value ?? "") : h("input", { id, value: value ?? "", autocomplete: "off", ...props }));
   const v = (id) => $(`#${id}`).value.trim(), tell = (t, bad) => { said.textContent = t; said.className = bad ? "bad" : ""; };
   const pinForm = (role, label) => h("form", { class: "f", onsubmit: async (e) => {
@@ -72,7 +73,7 @@ function settings() {
     h("form", { class: "form", onsubmit: async (e) => {
       e.preventDefault();
       const items = s.items.map((i) => ({ ...i, en: v(`en-${i.id}`), ar: v(`ar-${i.id}`), price: Math.round(Number(v(`price-${i.id}`).replace(",", ".")) * 1000) }));
-      try { await ask("save", { event: v("event"), items, vatNumber: v("vat"), header: v("header"), footer: v("footer") }); tell("Saved. The Sunmi shows it within a few seconds."); } catch (x) { tell(why(x), true); }
+      try { s = (await ask("save", { was: s, event: v("event"), items, vatNumber: v("vat"), header: v("header"), footer: v("footer") })).settings; tell("Saved. The Sunmi shows it within a few seconds."); } catch (x) { tell(why(x), true); }
     } },
       s.items.map((i) => h("fieldset", {}, h("legend", {}, i.en), f(`price-${i.id}`, "Price, BHD", bhd(i.price), { inputmode: "decimal", required: true }), h("div", { class: "pair" }, f(`en-${i.id}`, "Name", i.en, { maxlength: "40", required: true }), f(`ar-${i.id}`, "Arabic name", i.ar, { maxlength: "40", dir: "rtl" })))),
       f("event", "Event name", s.event, { maxlength: "40", required: true }),
@@ -88,7 +89,7 @@ function draw() {
   const kept = $("#set");
   const pick = h("select", { "aria-label": "Day", onchange: (e) => { day = e.target.value; load(); } }, h("option", { value: "today", selected: day === "today" }, `Today, ${dayName(r.today)}`), r.days.filter((d) => d !== r.today).map((d) => h("option", { value: d, selected: day === d }, dayName(d))), h("option", { value: "all", selected: day === "all" }, "All days"));
   // The settings are left as they are while they are open: somebody may be typing in them.
-  const set = open && kept ? kept : h("details", { class: "panel", id: "set", ontoggle: (e) => { open = e.target.open; } }, h("summary", {}, "Price, receipt and PINs"), settings());
+  const set = open && kept ? kept : h("details", { class: "panel", id: "set", ontoggle: (e) => { open = e.target.open; if (!open) draw(); } }, h("summary", {}, "Price, receipt and PINs"), settings());
   const y = scrollY, had = document.activeElement;
   const top = h("div", { class: "dash", id: "figures" }, h("header", {}, h("div", {}, h("p", { class: "brand" }, "Orbyn Events"), h("h1", {}, r.settings.event)), pick), note ? h("p", { class: "note bad", role: "alert" }, note) : "", ...figures().filter(Boolean));
   if (set === kept) $("#figures").replaceWith(top); // never move an open form: the keyboard would close

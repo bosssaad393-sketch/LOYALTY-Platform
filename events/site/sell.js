@@ -5,8 +5,20 @@ import { receipt } from "./receipt.js";
 
 const KEY = "orbyn-events", app = $("#app");
 /** token, letter, day + last (the number given out last), settings, orders (what is open or not sent yet), clock (server - device, ms) */
-const s = JSON.parse(localStorage.getItem(KEY) ?? "null") ?? { token: "", orders: [], letter: "", day: "", last: 0, settings: null, clock: 0 };
-const save = () => localStorage.setItem(KEY, JSON.stringify(s));
+// The browser writes its own storage to the disk seconds later, so a dead battery could lose sales. The app writes its copy
+// at once (keep), and the newer of the two is used at the start.
+const read = (get) => { try { return JSON.parse(get() || "null"); } catch { return null; } };
+const s = [read(() => localStorage.getItem(KEY)), read(() => window.OrbynEvents?.kept?.())].filter(Boolean).sort((a, b) => (b.seq ?? 0) - (a.seq ?? 0))[0]
+  ?? { token: "", orders: [], letter: "", day: "", last: 0, settings: null, clock: 0 };
+/** True when at least one of the two copies was written. */
+function save() {
+  s.seq = (s.seq ?? 0) + 1;
+  const all = JSON.stringify(s);
+  let ok = false;
+  try { localStorage.setItem(KEY, all); ok = true; } catch { /* full */ }
+  try { if (window.OrbynEvents?.keep?.(all)) ok = true; } catch { /* an app without it */ }
+  return ok;
+}
 let tab = "sell", cart = {}, shown = null, online = true, printed = "", signedOut = !s.token;
 
 const now = () => Date.now() + (s.clock || 0);
@@ -29,14 +41,18 @@ function pay(method) {
   if (!l.length) return;
   const day = today(), before = { day: s.day, last: s.last };
   if (s.day !== day) { s.day = day; s.last = 0; }
+  s.last = Math.max(s.last, ...s.orders.filter((o) => o.day === day && o.letter === s.letter).map((o) => o.n)); // never a number twice
   const at = iso();
   const o = { id: crypto.randomUUID(), token: secret(), day, letter: s.letter, n: ++s.last, lines: l, total: l.reduce((t, x) => t + x.qty * x.price, 0), method, status: "making", statusAt: at, at, pending: true };
   s.orders.push(o);
-  try { save(); } catch { s.orders.pop(); Object.assign(s, before); alert("This device's memory is full. The sale was NOT saved."); return; }
+  if (!save()) { s.orders.pop(); Object.assign(s, before); alert("This device's memory is full. The sale was NOT saved."); return; }
   cart = {}; shown = o.id;
   print(o); render(); sync();
 }
-function setStatus(o, status) {
+function setStatus(was, status) {
+  // The button may be older than the last answer from the server, which brings new copies of the orders.
+  let o = s.orders.find((x) => x.id === was.id);
+  if (!o) s.orders.push(o = { ...was });
   o.status = status; o.statusAt = new Date(Math.max(now(), Date.parse(o.statusAt) + 1)).toISOString(); o.pending = true;
   save(); render(); sync();
 }
@@ -66,6 +82,7 @@ async function sync() {
     online = true;
     s.clock = Math.round(Date.parse(r.now) - (t0 + Date.now()) / 2); if (Math.abs(s.clock) < 2000) s.clock = 0;
     s.settings = r.settings; s.letter = r.letter;
+    if (r.day > s.day) { s.day = r.day; s.last = r.last; } else if (r.day === s.day) s.last = Math.max(s.last, r.last);
     // Only what the server has answered for is let go; a button pressed while this was on its way is still to be sent.
     for (const o of s.orders) if (sent[o.id] === o.statusAt) { if (r.saved.includes(o.id)) o.pending = false; else if (r.refused.includes(o.id)) { o.pending = false; o.refused = true; } }
     const held = s.orders.filter((o) => o.pending || o.refused), ours = new Set(held.map((o) => o.id)), theirs = r.orders.filter((o) => !ours.has(o.id));
@@ -74,7 +91,7 @@ async function sync() {
     save();
     if (unsent().length && batch.length === 50) again = true;
   } catch (e) {
-    if (e instanceof Refused && e.status === 401) { signedOut = true; s.token = ""; save(); } else online = false;
+    if (e instanceof Refused && e.message === "signed_out") { signedOut = true; s.token = ""; save(); } else online = false;
   }
   busy = false;
   render();
@@ -144,7 +161,7 @@ function render() {
   if (finger || $("[data-armed]")) { late = true; return; }
   drawn = sig;
   if (signedOut) {
-    app.replaceChildren(signIn("staff", "Sign in on this Sunmi", (r) => { Object.assign(s, { token: r.token, letter: r.letter, day: r.day, last: r.last }); signedOut = false; save(); render(); sync(); }), ...(left ? [h("p", { class: "sign bad" }, `${left} sale(s) are kept on this device and are sent after you sign in.`)] : []));
+    app.replaceChildren(signIn("staff", "Sign in on this Sunmi", (r) => { Object.assign(s, { token: r.token, last: r.day === s.day && r.letter === s.letter ? Math.max(s.last, r.last) : r.last, letter: r.letter, day: r.day }); signedOut = false; save(); render(); sync(); }), ...(left ? [h("p", { class: "sign bad" }, `${left} sale(s) are kept on this device and are sent after you sign in.`)] : []));
     return;
   }
   const y = scrollY, t = (id, label) => h("button", { type: "button", role: "tab", "aria-selected": String(tab === id), onclick: () => { tab = id; render(); scrollTo(0, 0); } }, label);

@@ -79,7 +79,7 @@ export function api({ rpc, fetch: send = fetch, later = () => {} }) {
     async login(b, ctx) {
       if (b.role !== "owner" && b.role !== "staff") throw new Refuse(400, "role");
       if (!isPin(b.pin)) throw new Refuse(401, "wrong_pin");
-      const t = await rpc("ev_try", { p_ip: ctx.ip });
+      const t = await rpc("ev_try", { p_ip: ctx.ip, p_role: b.role });
       if (t.blocked) throw new Refuse(429, "wait");
       if (!t[b.role]) throw new Refuse(409, "not_set_up");
       if (!(await pinIs(b.pin, t[b.role]))) throw new Refuse(401, "wrong_pin");
@@ -90,7 +90,7 @@ export function api({ rpc, fetch: send = fetch, later = () => {} }) {
       if (!isPin(b.owner) || !isPin(b.staff)) throw new Refuse(400, "pin");
       if (b.owner === b.staff) throw new Refuse(400, "same_pin");
       if (typeof b.code !== "string" || b.code.length < 20) throw new Refuse(403, "used");
-      if ((await rpc("ev_try", { p_ip: ctx.ip })).blocked) throw new Refuse(429, "wait");
+      if ((await rpc("ev_try", { p_ip: ctx.ip, p_role: "setup" })).blocked) throw new Refuse(429, "wait");
       if (!(await rpc("ev_setup", { p_code: await sha256(b.code), p_owner: await hashPin(b.owner), p_staff: await hashPin(b.staff), p_ip: ctx.ip }))) throw new Refuse(403, "used");
       return { ok: true };
     },
@@ -120,7 +120,9 @@ export function api({ rpc, fetch: send = fetch, later = () => {} }) {
       if (!event) throw new Refuse(400, "event");
       const vatNumber = text(b.vatNumber, 20);
       if (vatNumber && !/^\d{9,15}$/.test(vatNumber)) throw new Refuse(400, "vat_number");
-      return { settings: await rpc("ev_save", { p_token: ctx.token, p: { event, items: dishes(b.items), vatNumber, header: text(b.header, 200), footer: text(b.footer, 200) } }) };
+      const settings = await rpc("ev_save", { p_token: ctx.token, p_was: b.was ?? {}, p: { event, items: dishes(b.items), vatNumber, header: text(b.header, 200), footer: text(b.footer, 200) } });
+      if (!settings) throw new Refuse(409, "changed");
+      return { settings };
     },
     async pin(b, ctx) {
       if ((b.role !== "owner" && b.role !== "staff") || !isPin(b.pin)) throw new Refuse(400, "pin");
@@ -140,8 +142,9 @@ export function api({ rpc, fetch: send = fetch, later = () => {} }) {
       try { body = JSON.parse(raw || "{}"); } catch { return json({ error: "json" }, 400); }
       if (!body || typeof body !== "object") return json({ error: "json" }, 400);
       const token = req.headers.get("x-events-token") ?? "";
+      // The site passes requests on, so the visitor is the first address in the list, not the one that connects.
       // A forwarded address can be made up, so it only spreads the limit; ev_try also counts everybody together.
-      const ip = (req.headers.get("x-real-ip") || (req.headers.get("x-forwarded-for") ?? "").split(",")[0] || "?").trim().slice(0, 60);
+      const ip = ((req.headers.get("x-forwarded-for") ?? "").split(",")[0] || req.headers.get("x-real-ip") || "?").trim().slice(0, 60);
       return json(await route(body, { ip: await sha256(ip), token: token ? await sha256(token) : "-" }));
     } catch (e) {
       if (e instanceof Refuse) return json({ error: e.message }, e.status);

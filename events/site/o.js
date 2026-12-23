@@ -1,15 +1,16 @@
 // The customer's page: their number, how it is going, and a way to be told when it is ready. Arabic first.
 import { $, call, h } from "./lib.js";
 
-const app = $("#app"), token = location.pathname.split("/").at(-1);
+const app = $("#app"), token = location.pathname.split("/").pop();
 const canPush = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
 let order = null, looked = false, offline = false, asked = "", sound = null, lock = null, was = "";
 
 const both = (ar, en) => [h("p", { class: "ar", lang: "ar" }, ar), h("p", { class: "en", lang: "en", dir: "ltr" }, en)];
 
-function ring() {
+async function ring() {
   navigator.vibrate?.([400, 200, 400, 200, 800]);
   if (!sound) return;
+  try { await sound.resume(); } catch { return; } // a phone call or a locked screen puts it to sleep
   for (let i = 0; i < 6; i++) {
     const o = sound.createOscillator(), g = sound.createGain(), t = sound.currentTime + i * 0.45;
     o.frequency.value = i % 2 ? 880 : 1175;
@@ -21,6 +22,8 @@ const awake = async () => { try { lock = await navigator.wakeLock?.request("scre
 
 /** One tap: the page may ring from now on, and where the phone allows it a real alert is set up too. */
 async function wakeMe() {
+  // Without this an iPhone on silent makes no sound at all.
+  try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch { /* older iPhones */ }
   try { sound ??= new (window.AudioContext ?? window.webkitAudioContext)(); await sound.resume(); } catch { sound = null; }
   asked = "page"; awake(); render();
   if (!canPush) return;
@@ -54,7 +57,7 @@ function render() {
     h("ol", { class: "steps", role: "list" }, h("li", { class: "on" }, "نحضّر طلبك", h("span", { lang: "en" }, "Being made")), h("li", {}, "جاهز للاستلام", h("span", { lang: "en" }, "Ready to pick up"))),
     ahead ? both(ahead === 1 ? "طلب واحد قبلك" : ahead === 2 ? "طلبان قبلك" : `الطلبات قبلك: ${ahead}`, ahead === 1 ? "1 order before yours" : `${ahead} orders before yours`) : both("طلبك هو التالي", "Yours is next"),
     asked === "push" ? h("div", { class: "say" }, both("سنرسل لك تنبيهاً عندما يجهز. يمكنك التجول الآن.", "We'll alert your phone when it's ready. You can walk around now."))
-      : asked === "page" ? h("div", { class: "say" }, both("اترك هذه الصفحة مفتوحة وارفع الصوت. سيرن هاتفك عندما يجهز طلبك.", "Keep this page open and your sound on. It rings when your order is ready."))
+      : asked === "page" ? h("div", { class: "say" }, both("اترك هذه الصفحة مفتوحة وارفع الصوت وانظر إليها من وقت لآخر. ستتغير عندما يجهز طلبك.", "Keep this page open, turn your sound up and look at it now and then. It changes when your order is ready."))
       : h("button", { type: "button", class: "main wake", onclick: wakeMe }, h("span", { lang: "ar" }, "نبّهني عندما يجهز"), h("br"), h("span", { lang: "en", dir: "ltr" }, "Tell me when it's ready")),
     offline ? both("لا يوجد اتصال. نحاول مرة أخرى.", "No connection. Trying again.") : null);
 }
@@ -72,5 +75,5 @@ async function look() {
   timer = setTimeout(look, end ? 60_000 : document.hidden ? 15_000 : 6000);
 }
 try { if (canPush && Notification.permission === "granted" && localStorage.getItem(`told-${token}`)) asked = "push"; } catch { /* private window */ }
-document.addEventListener("visibilitychange", () => { if (document.hidden) return; look(); if (asked) awake(); });
+document.addEventListener("visibilitychange", () => { if (document.hidden) return; sound?.resume().catch(() => {}); look(); if (asked) awake(); });
 render(); look();
