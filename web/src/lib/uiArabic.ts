@@ -2194,6 +2194,8 @@ export const AR: Record<string, string> = {
   "Sent to the kitchen: {n} kept orders.": "أُرسلت إلى المطبخ: {n} طلبات محفوظة.",
   "No internet: kept on this device, it goes to the kitchen when the connection is back.": "لا يوجد إنترنت: حُفظ الطلب على هذا الجهاز ويُرسل إلى المطبخ عند عودة الاتصال.",
   "Sent to the kitchen.": "أُرسل إلى المطبخ.",
+  "Sending to the kitchen…": "جارٍ الإرسال إلى المطبخ…",
+  "Not placed (sold out or changed). Tell the guests:": "لم تُرسل (نفدت أو تغيّرت). أخبر الضيوف:",
   "Leave this table? The {n} items not sent yet will be dropped.": "مغادرة هذه الطاولة؟ ستُحذف {n} أصناف لم تُرسل بعد.",
   "Back to tables": "العودة إلى الطاولات",
   "Offline": "بدون اتصال",

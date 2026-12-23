@@ -51,6 +51,8 @@ function readArea(): Area | null {
   return v === "inside" || v === "outside" ? v : null;
 }
 
+const NONE: Set<string> = new Set();
+
 export default function Device({ lang = "en", sample = null, ...props }: { venue: string; staffName: string; role: string; lang?: UiLang; locked?: boolean; sample?: "practice" | "demo" | null }) {
   return <UiLangProvider lang={lang}>{sample && <PracticeBar kind={sample} />}<DeviceScreen {...props} /></UiLangProvider>;
 }
@@ -86,8 +88,35 @@ function DeviceScreen({ venue, staffName, role, locked: startLocked = false }: {
   const [outbox, setOutbox] = useState<Queued[]>([]);
   const [refused, setRefused] = useState<Queued[]>([]);
   const flushing = useRef(false);
+  /** Calls and rounds just tapped Done / Served: off the list at once, until the server's next board says so itself. */
+  const [gone, setGone] = useState<Set<string>>(NONE);
   const upsell = useUpsell(!locked);
   const store = () => (typeof window === "undefined" ? null : window.localStorage);
+
+  // Orders and "served" go onto this device first and to the server behind the screen, so a tap never waits for the
+  // network (Saad, 23 Dec 2026: "still a little too slow"). The same queue as the offline till: sent in order, once.
+  const pushOutbox = useCallback(async () => {
+    const st = store();
+    if (!st || flushing.current || !readOutbox(st, venue).length) return;
+    flushing.current = true;
+    let fresh: BoardData | null = null;
+    const r = await flush(st, venue, async (q) => {
+      const sent = await fetch(`/api/staff/board/${q.path}`, { method: "POST", headers: { "content-type": "application/json", ...boardHeaders() }, body: JSON.stringify(q.body) }).catch(() => null);
+      if (!sent || sent.status >= 500 || sent.status === 423 || sent.status === 401) return "offline";
+      if (!sent.ok) return "refused";
+      const d = wholeBoard((await sent.json().catch(() => null)) as BoardData | null);
+      fresh = d && Array.isArray(d.tables) && d.menu ? d : null;
+      return "sent";
+    }).finally(() => { flushing.current = false; });
+    setOutbox(readOutbox(st, venue));
+    // A refused "served" was already served or cancelled: nothing to tell anyone.
+    const lost = r.refused.filter((q) => q.path === "add");
+    if (lost.length) setRefused((x) => [...x, ...lost]);
+    if (r.left) { setOffline(true); setNotice(t("No internet: kept on this device, it goes to the kitchen when the connection is back.")); return; }
+    if (r.sent) setNotice(t("Sent to the kitchen."));
+    const board = (fresh as BoardData | null) ?? (r.sent || r.refused.length ? (await loadBoard<BoardData>())?.board ?? null : null);
+    if (board) { setData(board); setGone(NONE); setNow(new Date().toISOString()); }
+  }, [venue, t]);
 
   const load = useCallback(async () => {
     if (lockedRef.current) return;
@@ -105,25 +134,12 @@ function DeviceScreen({ venue, staffName, role, locked: startLocked = false }: {
     setOffline(false);
     if (!res.same) {
       setData(d);
+      setGone(NONE);
       setNow(new Date().toISOString());
       try { sessionStorage.setItem("device-board", JSON.stringify(d)); } catch { /* no room: no copy */ }
     }
-    const st = store();
-    if (st && !flushing.current && readOutbox(st, venue).length) {
-      flushing.current = true;
-      const r = await flush(st, venue, async (q) => {
-        const sent = await fetch(`/api/staff/board/${q.path}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(q.body) }).catch(() => null);
-        if (!sent || sent.status >= 500 || sent.status === 423 || sent.status === 401) return "offline";
-        return sent.ok ? "sent" : "refused";
-      }).finally(() => { flushing.current = false; });
-      setOutbox(readOutbox(st, venue));
-      if (r.refused.length) setRefused((x) => [...x, ...r.refused]);
-      if (r.sent || r.refused.length) {
-        const again = await loadBoard<BoardData>();
-        if (again?.board) setData(again.board);
-      }
-    }
-  }, [setLocked, venue]);
+    await pushOutbox();
+  }, [setLocked, pushOutbox]);
 
   useEffect(() => {
     const first = setTimeout(() => { const st = store(); if (st) setOutbox(readOutbox(st, venue)); setNow(new Date().toISOString()); void load(); }, 0);
@@ -178,18 +194,20 @@ function DeviceScreen({ venue, staffName, role, locked: startLocked = false }: {
   async function send(path: string, rawBody: unknown): Promise<boolean> {
     setError(null);
     const body = path === "add" ? { clientRef: newRef(), ...(rawBody as Record<string, unknown>) } : rawBody;
+    const st = store();
+    if (st && canQueue(path, body)) {
+      const b = body as Record<string, unknown>;
+      const where = data?.tables.find((x) => x.id === b.tableId)?.label ?? data?.orders.find((o) => o.id === b.orderId)?.table ?? "";
+      const label = path === "add" ? t("Table {label}: {n} items", { label: where, n: ((b.items as { qty: number }[]) ?? []).reduce((n, i) => n + i.qty, 0) }) : t("Table {label}: served", { label: where });
+      // "served" keeps one entry per order, so a second tap before the board catches up adds nothing.
+      setOutbox(enqueue(st, venue, { ref: path === "add" ? String(b.clientRef) : `serve-${String(b.orderId)}`, path: path as Queued["path"], body: b, at: new Date().toISOString(), label }));
+      if (path === "add") setNotice(t("Sending to the kitchen…"));
+      else setGone((g) => new Set(g).add(String(b.orderId)));
+      void pushOutbox();
+      return true;
+    }
     const res = await fetch(`/api/staff/board/${path}`, { method: "POST", headers: { "content-type": "application/json", ...boardHeaders() }, body: JSON.stringify(body) }).catch(() => null);
     if (!res) {
-      const st = store();
-      if (st && canQueue(path, body)) {
-        const b = body as Record<string, unknown>;
-        const where = data?.tables.find((x) => x.id === b.tableId)?.label ?? data?.orders.find((o) => o.id === b.orderId)?.table ?? "";
-        const label = path === "add" ? t("Table {label}: {n} items", { label: where, n: ((b.items as { qty: number }[]) ?? []).reduce((n, i) => n + i.qty, 0) }) : t("Table {label}: served", { label: where });
-        setOutbox(enqueue(st, venue, { ref: path === "add" ? String(b.clientRef) : newRef(), path: path as Queued["path"], body: b, at: new Date().toISOString(), label }));
-        setOffline(true);
-        setNotice(t("No internet: kept on this device, it goes to the kitchen when the connection is back."));
-        return true;
-      }
       setError(path === "close" || path === "pay" ? t("Closing or paying a bill needs the internet. Try again when it is back.") : t("No connection. Try again."));
       return false;
     }
@@ -201,9 +219,10 @@ function DeviceScreen({ venue, staffName, role, locked: startLocked = false }: {
     if (typeof d.madeId === "string") made.current = d.madeId;
     const closedId = path === "close" ? (body as { tabId?: string }).tabId : typeof d.closed === "string" ? d.closed : null;
     if (closedId) { setLastClosed({ id: closedId, changeFils: typeof d.changeFils === "number" ? d.changeFils : 0 }); setOpen(null); }
-    if (path === "add" || path === "away") setNotice(t("Sent to the kitchen."));
+    if (path === "away") setNotice(t("Sent to the kitchen."));
     if (path === "order-edit") setNotice(t("Saved. The kitchen has the change."));
     setData(d);
+    setGone(NONE);
     setNow(new Date().toISOString());
     return true;
   }
@@ -217,7 +236,7 @@ function DeviceScreen({ venue, staffName, role, locked: startLocked = false }: {
   const groups = useMemo(() => (data ? tillGroups(data.tables, data.away ?? []).map((g) => ({ key: g.key, tiles: g.tables.map((tb) => tileFor(tb, data)) })) : []), [data]);
   const tiles = useMemo(() => groups.flatMap((g) => g.tiles), [groups]);
   const counts = filterCounts(tiles);
-  const list = useMemo(() => (data && now ? waiting(data, now) : { calls: [], orders: [] }), [data, now]);
+  const list = useMemo(() => { const w = data && now ? waiting(data, now) : { calls: [], orders: [] }; return gone.size ? { calls: w.calls.filter((c) => !gone.has(c.id)), orders: w.orders.filter((o) => !gone.has(o.id)) } : w; }, [data, now, gone]);
   const bookingsOn = !!data?.till?.features.reservations;
   const holds = useMemo(() => (bookingsOn && data && now ? tableHolds(data.reservations ?? [], Date.parse(now)) : new Map<string, Reservation>()), [bookingsOn, data, now]);
   const isManager = role === "manager" || role === "owner";
@@ -272,7 +291,7 @@ function DeviceScreen({ venue, staffName, role, locked: startLocked = false }: {
           <h1 className="dv-title">{title}</h1>
         </div>
         {(offline || data?.offline) && <span className="dv-pill bad" role="status">{data?.offline && !offline ? t("Hub only") : t("Offline")}</span>}
-        {outbox.length > 0 && <span className="dv-pill gold">{t("{n} kept", { n: outbox.length })}</span>}
+        {outbox.length > 0 && offline && <span className="dv-pill gold">{t("{n} kept", { n: outbox.length })}</span>}
         {now && <time className="dv-clock" dateTime={now}>{bahrainTime(now)}</time>}
       </header>
 
@@ -285,7 +304,7 @@ function DeviceScreen({ venue, staffName, role, locked: startLocked = false }: {
         {offline && <p className="dv-msg bad">{t("No internet. Keep taking orders: they are kept on this device and sent when it is back.")}</p>}
         {refused.length > 0 && (
           <div className="dv-msg bad" role="alert">
-            <b>{t("Not placed after the internet came back (sold out or changed). Tell the guests:")}</b>
+            <b>{t("Not placed (sold out or changed). Tell the guests:")}</b>
             <ul>{refused.map((q) => <li key={q.ref}>{bahrainTime(q.at)} · {q.label}</li>)}</ul>
             <button type="button" className="tl-btn" onClick={() => setRefused([])}>{t("Dismiss")}</button>
           </div>
@@ -316,7 +335,7 @@ function DeviceScreen({ venue, staffName, role, locked: startLocked = false }: {
                           <span>{t(MARK[c.kind] ?? CALL[c.kind] ?? c.kind)}</span>
                           <small>{t("{n} min", { n: c.minutes })}</small>
                         </button>
-                        <button type="button" className="tl-calldone" onClick={() => act("request", { requestId: c.id })}>{t("Done")}</button>
+                        <button type="button" className="tl-calldone" onClick={() => { setGone((g) => new Set(g).add(c.id)); void act("request", { requestId: c.id }); }}>{t("Done")}</button>
                       </li>
                     ))}
                   </ul>
