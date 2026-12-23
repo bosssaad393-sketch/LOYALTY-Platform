@@ -24,4 +24,4 @@ export function forwardHeaders(incoming, cloudOrigin) {
 }
 
 /** Pages and files the hub keeps so a till can still open with no internet. */
-export const keepable = (path) => path === "/staff/till" || path === "/staff/waiter" || path.startsWith("/_next/static/") || path === "/staff-sw.js" || /\.(png|svg|ico|woff2?)$/.test(path);
+export const keepable = (path) => path === "/staff/till" || path === "/staff/waiter" || path === "/device" || path.startsWith("/_next/static/") || path === "/staff-sw.js" || /\.(png|webp|svg|ico|woff2?)$/.test(path);

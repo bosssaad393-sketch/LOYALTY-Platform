@@ -14,6 +14,7 @@ import { connect } from "node:net";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Journal } from "./lib/journal.mjs";
+import { Paper } from "./lib/paper.mjs";
 import { kitchenTicket, noticeTicket, receiptTicket } from "./lib/escpos.mjs";
 import { routeRound, receiptPrinter } from "./lib/routing.mjs";
 import { menuIndex, overlay, priceLine, roundProblem, vatOf } from "./lib/overlay.mjs";
@@ -100,20 +101,27 @@ async function sync() {
 
 function sendToPrinter(p, bytes) {
   return new Promise((resolve) => {
+    let over = false;
     const s = connect({ host: p.host, port: Number(p.port ?? 9100) });
-    const done = (ok, why) => { s.destroy(); if (!ok) log(`Printer "${p.name}" failed: ${why}`); resolve(ok); };
+    const done = (ok, why) => { if (over) return; over = true; s.destroy(); if (!ok) log(`Printer "${p.name}" failed: ${why}`); resolve(ok); };
     s.setTimeout(5000, () => done(false, "no answer"));
     s.on("error", (e) => done(false, e.message));
-    s.on("connect", () => s.end(bytes, () => done(true)));
+    // Handed over is not printed: a printer that hangs up on the data (jammed, restarting) resets the line just after.
+    // Some never close the line themselves, so half a second of quiet counts as taken.
+    s.on("close", (bad) => done(!bad, "it hung up"));
+    s.on("connect", () => s.end(bytes, () => setTimeout(() => done(true), 500)));
   });
 }
+
+const paper = new Paper(file("unprinted.json"), sendToPrinter, log);
+setInterval(() => void paper.retry(), 5000);
 
 const sectionNames = () => new Map([...(state?.kitchen?.sections ?? []).map((s) => [s.id, s.name]), ...(state?.board?.menu ?? []).map((s) => [s.id, s.name])]);
 
 async function printRound({ table, no, at, lines, offline }) {
   const names = sectionNames();
   for (const { printer, lines: mine } of routeRound(lines, cfg.printers ?? [], (cat) => names.get(cat) ?? "")) {
-    await sendToPrinter(printer, kitchenTicket({ printer: printer.name, venue: state?.venue ?? "", table, no, at, lines: mine, offline, width: cfg.printWidth ?? 42 }));
+    await paper.print(printer, kitchenTicket({ printer: printer.name, venue: state?.venue ?? "", table, no, at, lines: mine, offline, width: cfg.printWidth ?? 42 }));
   }
 }
 
@@ -136,7 +144,7 @@ async function printNotices() {
     const key = `n:${n.id}`;
     if (printed.has(key) || Date.now() - Date.parse(n.at) > 5 * 60_000) continue;
     printed.add(key);
-    for (const printer of kitchens) await sendToPrinter(printer, noticeTicket({ printer: printer.name, venue: state?.venue ?? "", notice: n, width: cfg.printWidth ?? 42 }));
+    for (const printer of kitchens) await paper.print(printer, noticeTicket({ printer: printer.name, venue: state?.venue ?? "", notice: n, width: cfg.printWidth ?? 42 }));
   }
   writeJson("printed.json", [...printed].slice(-3000));
 }
@@ -193,7 +201,7 @@ async function offlineApi(req, res, path, body) {
     const rp = receiptPrinter(cfg.printers ?? []);
     if (rp) {
       const r = state.receipt ?? {};
-      void sendToPrinter(rp, receiptTicket({ venue: state.venue, header: r.header, footer: r.footer, vatNumber: r.vatNumber, table: tab.table, lines: tab.lines ?? [], totalFils: tab.totalFils, vatFils: vatOf(tab.totalFils, r.rateBp, true), rateBp: r.rateBp, paid: true, method, tenderedFils: tendered, at, width: cfg.printWidth ?? 42 }));
+      void paper.print(rp, receiptTicket({ venue: state.venue, header: r.header, footer: r.footer, vatNumber: r.vatNumber, table: tab.table, lines: tab.lines ?? [], totalFils: tab.totalFils, vatFils: vatOf(tab.totalFils, r.rateBp, true), rateBp: r.rateBp, paid: true, method, tenderedFils: tendered, at, width: cfg.printWidth ?? 42 }));
     }
     // No receipt link: the hub printed the receipt itself (the cloud gives it a number when it syncs).
     return json(res, 200, { ...board(), changeFils: tendered ? tendered - tab.balanceFils : 0 });
@@ -228,7 +236,7 @@ createServer(async (req, res) => {
   const path = new URL(req.url, "http://hub").pathname;
   try {
     if (path === "/hub/status") {
-      return json(res, 200, { online, snapshotAt: state?.at ?? null, waiting: journal.pending().length, refused: journal.refused().map((e) => ({ kind: e.kind, at: e.at, result: e.result })), printers: (cfg.printers ?? []).map((p) => p.name) });
+      return json(res, 200, { online, snapshotAt: state?.at ?? null, waiting: journal.pending().length, unprinted: paper.waiting.length, refused: journal.refused().map((e) => ({ kind: e.kind, at: e.at, result: e.result })), printers: (cfg.printers ?? []).map((p) => p.name) });
     }
     const raw = await readBody(req);
     if (online) {

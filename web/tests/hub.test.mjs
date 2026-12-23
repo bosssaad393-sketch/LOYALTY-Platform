@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { kitchenTicket, printable, receiptTicket } from "../../hub/lib/escpos.mjs";
 import { routeRound } from "../../hub/lib/routing.mjs";
 import { Journal } from "../../hub/lib/journal.mjs";
+import { KEEP_MS, Paper } from "../../hub/lib/paper.mjs";
 import { overlay, roundProblem, vatOf } from "../../hub/lib/overlay.mjs";
 import { forwardHeaders, keepable, rewriteSetCookie } from "../../hub/lib/proxy.mjs";
 
@@ -106,8 +107,40 @@ describe("hub passing requests on", () => {
     const h = forwardHeaders({ host: "192.168.1.10:8787", origin: "http://192.168.1.10:8787", referer: "http://192.168.1.10:8787/staff/till", cookie: "a=b", "content-length": "5" }, "https://roshinah.orbyn.co");
     expect(h).toEqual({ origin: "https://roshinah.orbyn.co", referer: "https://roshinah.orbyn.co/staff/till", cookie: "a=b" });
     expect(keepable("/staff/waiter")).toBe(true);
+    expect(keepable("/device")).toBe(true);
+    expect(keepable("/venues/roshinah/menu/001-s.webp")).toBe(true);
     expect(keepable("/_next/static/chunks/a.js")).toBe(true);
     expect(keepable("/owner")).toBe(false);
     expect(keepable("/api/staff/board")).toBe(false);
+  });
+});
+
+describe("tickets a printer did not take", () => {
+  it("keeps them through a restart and prints each once, in order, when the printer is back", async () => {
+    const file = join(mkdtempSync(join(tmpdir(), "hub-")), "unprinted.json");
+    const food = { name: "Food" }, drinks = { name: "Drinks" }, out = [];
+    let on = false;
+    const send = async (p, b) => { if (p.name === "Food" && !on) return false; out.push(p.name + ":" + b.toString()); return true; };
+    const first = new Paper(file, send);
+    expect(await first.print(food, Buffer.from("1"))).toBe(false);
+    expect(await first.print(drinks, Buffer.from("a"))).toBe(true); // the other printer does not wait
+    await first.retry();
+    on = true;
+    await first.print(food, Buffer.from("2")); // back on, but round 1 still waits: 2 goes behind it
+    const again = new Paper(file, send); // the PC restarted
+    await again.retry();
+    await again.retry();
+    expect(out).toEqual(["Drinks:a", "Food:1", "Food:2"]);
+    expect(new Paper(file, send).waiting).toEqual([]);
+  });
+  it("drops a ticket from hours ago instead of printing it", async () => {
+    const out = [];
+    let on = false;
+    const p = new Paper(join(mkdtempSync(join(tmpdir(), "hub-")), "u.json"), async (_, b) => { if (on) out.push(b.toString()); return on; });
+    await p.print({ name: "Food" }, Buffer.from("old"), 0);
+    on = true;
+    await p.retry(KEEP_MS + 1);
+    expect(out).toEqual([]);
+    expect(p.waiting).toEqual([]);
   });
 });
