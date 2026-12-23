@@ -38,13 +38,53 @@ closing a shift, and signing in a device for the first time.
 5. Test: pull the router's internet cable, take an order and pay a bill, plug it back in, and check the bill on the
    owner screen.
 
-To keep it running after a restart: Windows Task Scheduler "At log on" > `node C:\hub\hub.mjs`; Mac: a login item.
+To keep it running after a restart:
+- **Windows, not on the venue's till yet**: there is no installer, and a folder made by hand under `C:\` can be read and
+  changed by every Windows user of that PC, for example the other till program's cashier login. That user could read the hub
+  key, or replace `hub.mjs` and have it run with the task's rights. Before the hub goes on a shared PC, all four must be true:
+  1. the program folder can be changed only by administrators;
+  2. `config.json` and the data folder can be read only by administrators and LOCAL SERVICE (`setup.mjs` cannot do this
+     on Windows);
+  3. the task below runs as **LOCAL SERVICE**, not as an administrator;
+  4. `config.json` has `"host": "127.0.0.1"`.
+
+  The task: Task Scheduler, trigger **"At startup"** (not "At log on": the till may restart with nobody signed in),
+  "Run whether user is logged on or not", and under Settings switch off "Stop the task if it runs longer than" (it is
+  3 days unless you do).
+- **Mac**: a login item.
+
+## Settings that can stay out of config.json
+- `host`: who may reach the hub. Left out = everyone on the venue network. `"127.0.0.1"` = only this PC, for a till
+  that runs the hub for itself and opens `http://localhost:8787/staff/till`.
+- `dataDir`: where the waiting orders and the copy of the board are kept. Left out = `data` in this folder; a full
+  path works too (in JSON a Windows `\` is written `\\`).
+- `logFile`: also write what the window says to this file. At 5 MB it starts again and keeps the one before.
+- `printers`: `[]` = the hub prints nothing (see "Who prints" below).
+
+If another program already uses the port, the hub says so and stops. Set another `port`; do not stop the other program.
+
+## Who prints
+A round must have one printer program, or the kitchen cooks it twice.
+- A round taken on a handheld that prints for itself carries a mark (`dp-`). The hub never prints it.
+- Everything else (guest QR orders, the till, changed orders) is printed by **one** program: this hub, or the one handheld
+  set to print them. Never both, and never two hubs with printers.
+- To hand over to the hub: start it with `"printers": []` first. It then counts the rounds it sees as printed, so when
+  you add the printers and start it again only new rounds come out. Untick "Also print guest and till orders"
+  on the handheld in the same minute.
+- A held round prints when it is fired. A round the cloud refuses gets a CANCEL slip on the same printers.
 
 ## Good to know
+- With no internet, a round for a table or a pick-up order the hub has never seen (opened in the last seconds before the line
+  went) stays on the till until the internet is back. The till sends in order, so rounds taken after it on that till wait
+  too: tell the kitchen by voice.
+- A printer that hangs up on a ticket gets it again with "COPY? CHECK BEFORE COOKING" on top, each time after twice the wait,
+  for 3 hours. The tickets behind it go on. `unprinted` on `/hub/status` counts what still waits.
 - The key is the hub's password: keep it only in `config.json` on this PC. If the PC is lost, switch the hub off on
   the owner screen and add a new one.
 - The hub serves the tills over the venue's own network (http). Keep the till Wi-Fi apart from the guest Wi-Fi.
-- With no internet, only devices that were signed in while it was up can use the hub.
+- With no internet, only devices that were signed in while it was up can use the hub. A device the cloud has signed out is
+  forgotten the next time it asks with the internet up.
+- Update the venue's site before the hub: an older site refuses the pick-up rounds and bills the hub took with no internet.
 - Tickets print the English dish names. Arabic on paper depends on the printer model (some need the text sent as a
   picture); tell us the model and we will add it.
 - Kitchen screens and kitchen printers can be used together; the printer is just the paper copy.

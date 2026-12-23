@@ -5,7 +5,7 @@ import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { suggestFor } from "@/lib/till/upsell";
 import { filsMoney } from "@/lib/format";
 import { useT } from "@/lib/uiLang";
-import { Thumb } from "./DishPhoto";
+import { smallPhoto, Thumb } from "./DishPhoto";
 import type { BoardData, BoardMenuItem } from "./tillState";
 import { chosenOptions, optionWords } from "@/lib/table/rules";
 import { addLine, bumpLine, fromFils, ticketItems, ticketTotal, unitFils, type TicketLine } from "@/lib/table/ticket";
@@ -209,7 +209,7 @@ export default function OrderSheet({ data, tableId: startTable, error, send, sen
                         <button key={i.id} type="button" className={`tl-dish${n ? " has" : ""}`} disabled={!i.available || n >= MAX}
                           aria-label={i.available ? t("Add one {name}", { name: nm(i) }) : `${nm(i)}, ${t("Sold out")}`} onClick={() => tapDish(i)}>
                           {/* eslint-disable-next-line @next/next/no-img-element -- the venue's own dish photo */}
-                          {(photos || lite) && i.imageUrl && <img className="tl-dphoto" src={lite ? menuThumb(i.imageUrl) ?? i.imageUrl : i.imageUrl} alt="" loading={lite ? undefined : "lazy"} decoding="async" />}
+                          {(photos || lite) && i.imageUrl && <img className="tl-dphoto" src={lite ? menuThumb(i.imageUrl) ?? i.imageUrl : i.imageUrl} alt="" loading={lite ? undefined : "lazy"} decoding="async" onError={smallPhoto} />}
                           <span className="tl-dname">{nm(i)}</span>
                           <small>{i.available ? `${i.choices?.some((c) => c.size) ? `${t("from")} ` : ""}${filsMoney(fromFils(i))}` : t("Sold out")}{i.available && i.choices?.length ? ` · ${t("options")}` : ""}{i.allergens?.length ? ` · ${t("allergens")}` : ""}</small>
                           {n > 0 && <b aria-hidden="true">{n}</b>}

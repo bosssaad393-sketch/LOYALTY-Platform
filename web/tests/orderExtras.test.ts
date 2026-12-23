@@ -84,6 +84,20 @@ describe("extras in the kitchen (0063)", () => {
     expect(ownNote("NO Onion", [{ en: "Onion", ar: null, fils: 0, qty: 1, no: true }])).toBeNull();
     expect(ownNote("hot", null)).toBe("hot");
   });
+  it("cuts the option words, never the typed note, when both do not fit", () => {
+    const names = ["Grilled halloumi slices", "Sun dried tomatoes", "Caramelised mushrooms", "Smoked beef bacon strips", "Spicy garlic mayonnaise"];
+    const long = [{ ...routedMenu[0], choices: names.map((en) => ({ en, ar: null, fils: 100, extra: true })) as Choice[] }];
+    const line = (note: string | undefined, opts: number[]) => { const r = priceCart({ items: [{ id: ID, qty: 1, opts, ...(note ? { note } : {}) }] }, long); if (!r.ok) throw new Error("not priced"); return r.lines[0]; };
+    for (const opts of [[0], [0, 1, 2], [0, 1, 2, 3, 4]]) for (const note of ["NUT ALLERGY - no nuts at all", "x".repeat(110), "y".repeat(120), undefined]) {
+      const l = line(note, opts);
+      expect((l.note ?? "").length).toBeLessThanOrEqual(120);
+      expect(ownNote(l.note, l.options)).toBe(note ?? null);
+      if (note) expect(l.note).toContain(note);
+    }
+    // A round from before this rule: the words alone filled the note.
+    const l = line(undefined, [0, 1, 2, 3, 4]);
+    expect(ownNote(names.join(" · ").slice(0, 120), l.options)).toBeNull();
+  });
   it("held rounds wait apart and the same dish with other extras is its own line", () => {
     const line = (id: string, en: string) => ({ id, name: "Burger", qty: 1, note: null, cat: FOOD, done: false, options: [{ en, ar: null, fils: 0, qty: 1 }] });
     const order = (id: string, held: boolean) => ({ id, table: "4", status: "new" as const, source: "staff", at: "2026-12-22T10:00:00Z", acceptedAt: null, readyAt: null, no: 1, held, lines: [line(`${id}a`, "Cheese"), line(`${id}b`, "Egg")] });

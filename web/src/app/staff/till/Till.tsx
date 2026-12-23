@@ -2,7 +2,7 @@
 
 import TabGuests from "./TabGuests";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { DishPhotos, photoMap, Thumb } from "./DishPhoto";
+import { DishPhotos, keepPhotos, photoMap, Thumb } from "./DishPhoto";
 import PracticeBar from "../PracticeBar";
 import { bahrainTime, filsMoney } from "@/lib/format";
 import { minutesBetween } from "@/lib/table/rules";
@@ -20,7 +20,8 @@ import ScanSheet from "./ScanSheet";
 import { useUpsell } from "./useUpsell";
 import { canQueue, enqueue, flush, newRef, readOutbox, type Queued } from "./outbox";
 import { alertIds, filterCounts, freshIds, matchesFilter, tileFor, tillGroups, type BoardData, type BoardLine, type BoardTable, type Tile, type TillFilter } from "./tillState";
-import { boardHeaders, loadBoard, wholeBoard } from "../boardWire";
+import { boardHeaders, keepScreen, keptBoard, loadBoard, sendKept, wholeBoard } from "../boardWire";
+import { restoreKept, sendRef, unprinted } from "@/lib/table/localPrint";
 import "./till.css";
 import "../console.css";
 import TablesLock, { lockTables } from "../TablesLock";
@@ -144,12 +145,9 @@ function TillScreen({ venue, role, locked: startLocked = false }: { venue: strin
     flushing.current = true;
     let fresh: BoardData | null = null;
     const r = await flush(st, venue, async (q) => {
-      const sent = await fetch(`/api/staff/board/${q.path}`, { method: "POST", headers: { "content-type": "application/json", ...boardHeaders() }, body: JSON.stringify(q.body) }).catch(() => null);
-      if (!sent || sent.status >= 500 || sent.status === 423 || sent.status === 401) return "offline";
-      if (!sent.ok) return "refused";
-      const d = wholeBoard((await sent.json().catch(() => null)) as BoardData | null);
-      fresh = d && Array.isArray(d.tables) && d.menu ? d : null;
-      return "sent";
+      const a = await sendKept<BoardData>(venue, q);
+      if (a.result === "sent") fresh = a.board;
+      return a.result;
     }).finally(() => { flushing.current = false; });
     setOutbox(readOutbox(st, venue));
     // A refused "served" was already served or cancelled: nothing to tell anyone.
@@ -160,31 +158,39 @@ function TillScreen({ venue, role, locked: startLocked = false }: { venue: strin
     if (board) { setData(board); setNow(new Date().toISOString()); }
   }, [venue]);
 
+  // An order being taken: a lock or a sign-out waits until it is sent or closed, so nothing typed is lost.
+  const taken = useRef(false);
+  useEffect(() => { taken.current = taking !== undefined; }, [taking]);
+  /** Tickets the Orbyn app could not print yet. */
+  const [noPaper, setNoPaper] = useState(0);
+
   const load = useCallback(async () => {
+    setNoPaper(unprinted());
     if (lockedRef.current) return;
     const res = await loadBoard<BoardData>();
     if (!res) {
       setOffline(true);
-      // A reload with no internet: the last board this tab saw, so staff can still see tables and take orders.
-      setData((d) => d ?? (() => { try { return JSON.parse(sessionStorage.getItem("till-board") ?? "null"); } catch { return null; } })());
+      // A start with no internet: the last board this device saw, so staff can still see tables and take orders.
+      setData((d) => d ?? keptBoard<BoardData>());
       return;
     }
+    if ((res.status === 401 || res.status === 423) && taken.current) return;
     if (res.status === 401) { window.location.assign("/staff"); return; }
     if (res.status === 423) { setLocked(true); setData(null); return; }
     const d = res.board;
     if (!d) { setOffline(true); return; }
     setOffline(false);
     setData(d);
-    if (!res.same) try { sessionStorage.setItem("till-board", JSON.stringify(d)); } catch { /* full or private mode: no copy */ }
+    if (!d.offline) void keepPhotos(d.menu);
     await pushOutbox();
   }, [setLocked, pushOutbox]);
 
   useEffect(() => {
-    const first = setTimeout(() => { const st = store(); if (st) setOutbox(readOutbox(st, venue)); }, 0);
+    const first = setTimeout(() => { const st = store(); if (st) setOutbox(restoreKept(st, venue)); }, 0);
     const back = () => void load();
     window.addEventListener("online", back);
     // The page itself is kept by the staff worker, so a reload without internet still opens the till.
-    void navigator.serviceWorker?.register("/staff-sw.js").catch(() => {});
+    keepScreen();
     return () => { clearTimeout(first); window.removeEventListener("online", back); };
   }, [load, venue]);
 
@@ -256,10 +262,12 @@ function TillScreen({ venue, role, locked: startLocked = false }: { venue: strin
     const st = store();
     if (st && canQueue(path, body)) {
       const b = body as Record<string, unknown>;
-      const where = data?.tables.find((x) => x.id === b.tableId)?.label ?? data?.orders.find((o) => o.id === b.orderId)?.table ?? "";
+      const where = [...(data?.tables ?? []), ...(data?.away ?? [])].find((x) => x.id === b.tableId)?.label ?? data?.orders.find((o) => o.id === b.orderId)?.table ?? "";
       const label = path === "add" ? t("Table {label}: {n} items", { label: where, n: ((b.items as { qty: number }[]) ?? []).reduce((n, i) => n + i.qty, 0) }) : t("Table {label}: served", { label: where });
       // "served" keeps one entry per order, so a second tap before the board catches up adds nothing.
-      setOutbox(enqueue(st, venue, { ref: path === "add" ? String(b.clientRef) : `serve-${String(b.orderId)}`, path: path as Queued["path"], body: b, at: new Date().toISOString(), label }));
+      setOutbox(enqueue(st, venue, path === "add"
+        ? sendRef({ body: b as Parameters<typeof sendRef>[0]["body"], label, table: where, menu: data?.menu ?? [], venue, offline })
+        : { ref: `serve-${String(b.orderId)}`, path: "order", body: b, at: new Date().toISOString(), label }));
       void pushOutbox();
       return true;
     }
@@ -269,6 +277,7 @@ function TillScreen({ venue, role, locked: startLocked = false }: { venue: strin
       return false;
     }
     const d = wholeBoard(await res.json().catch(() => ({})));
+    if ((res.status === 401 || res.status === 423) && taken.current) { setError(t(typeof d.error === "string" ? d.error : "Something went wrong.")); return false; }
     if (res.status === 401) { window.location.assign("/staff"); return false; }
     if (res.status === 423) { setLocked(true); setData(null); return false; }
     if (!res.ok) { setError(t(typeof d.error === "string" ? d.error : "Something went wrong.")); void load(); return false; }
@@ -339,7 +348,7 @@ function TillScreen({ venue, role, locked: startLocked = false }: { venue: strin
   const pickedTable = data ? [...data.tables, ...(data.away ?? [])].find((x) => x.id === selected) ?? null : null;
   const picked = pickedTable ? tiles.find((x) => x.id === pickedTable.id) ?? null : null;
 
-  if (locked) return <TablesLock venue={venue} onOpen={() => { setLocked(false); void load(); }} />;
+  if (locked) return <TablesLock venue={venue} onOpen={(off) => { setLocked(false); if (off) { setOffline(true); setData(keptBoard<BoardData>()); } void load(); }} />;
 
   return (
     <DishPhotos value={photoOf}>
@@ -370,7 +379,7 @@ function TillScreen({ venue, role, locked: startLocked = false }: { venue: strin
               <LangToggle className="tl-btn tl-link" staff />
             </div>
           </details>
-          <button type="button" className="tl-btn tl-link" aria-label={t("Lock the tables on this screen")} onClick={() => { setLocked(true); setData(null); try { sessionStorage.removeItem("till-board"); } catch { /* nothing kept */ } void lockTables(); }}>{t("Lock")}</button>
+          <button type="button" className="tl-btn tl-link" aria-label={t("Lock the tables on this screen")} onClick={() => { setLocked(true); setData(null); void lockTables(); }}>{t("Lock")}</button>
         </div>
       </header>
 
@@ -382,6 +391,7 @@ function TillScreen({ venue, role, locked: startLocked = false }: { venue: strin
           <ul>{outbox.map((q) => <li key={q.ref}>{bahrainTime(q.at)} · {q.label}</li>)}</ul>
         </div>
       )}
+      {noPaper > 0 && <p className="tl-banner bad" role="alert">{t("{n} tickets have not printed. Tell the kitchen.", { n: noPaper })}</p>}
       {refused.length > 0 && (
         <div className="tl-banner bad" role="alert">
           <b>{t("Not placed (sold out or changed). Tell the guests:")}</b>

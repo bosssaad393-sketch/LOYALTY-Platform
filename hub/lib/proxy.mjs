@@ -23,5 +23,14 @@ export function forwardHeaders(incoming, cloudOrigin) {
   return out;
 }
 
+/** The hub speaks http: a page told to ask for its files over https would load none of them. */
+export const plainCsp = (value) => value.split(/;\s*/).filter((p) => p && !/^upgrade-insecure-requests$/i.test(p)).join("; ");
+
+/**
+ * Is this answer a real screen? Signed out, the cloud answers a till's address with an ordinary 200 page that only says
+ * "go and sign in", and a move inside the app with the page's data alone: neither may take the place of the kept till.
+ */
+export const isScreen = (type, body) => /^text\/html/i.test(type ?? "") && !/NEXT_REDIRECT|NEXT_HTTP_ERROR|id="__next_error__"/.test(body.toString("utf8"));
+
 /** Pages and files the hub keeps so a till can still open with no internet. */
 export const keepable = (path) => path === "/staff/till" || path === "/staff/waiter" || path === "/device" || path.startsWith("/_next/static/") || path === "/staff-sw.js" || /\.(png|webp|svg|ico|woff2?)$/.test(path);

@@ -16,6 +16,7 @@ import StaffAlerts from "@/components/StaffAlerts";
 import VenueMark from "@/components/VenueMark";
 import type { CardVoucher } from "@/lib/vouchers";
 import { BranchPicker, newVouchers, VisitResult, VisitSheet, type StaffBranch } from "./VisitGuest";
+import { dropBoard, unlockTables } from "./boardWire";
 
 type Me = { name: string; role: string; venue: string };
 type Guest = {
@@ -163,7 +164,7 @@ function StaffScreen({ initialMe, brand, stampVenue = false, visitVenue = false,
     if (r.ok) {
       // A device opened from its own link: the PIN just typed also opens the tables, so there is no second PIN screen.
       const home = (r.data as Me & { home?: string }).home;
-      if (new URLSearchParams(window.location.search).get("go") || home) await api("/api/staff/board/unlock", { pin });
+      if (new URLSearchParams(window.location.search).get("go") || home) await unlockTables(pin);
       // A PIN with its own screen (owner > Team > Opens on), e.g. the Sunmi waiter PIN: straight there.
       if (home === "till" || home === "kitchen" || home === "waiter" || home === "stock") { window.location.replace(`/staff/${home}`); return; }
       setMe(r.data);
@@ -175,6 +176,7 @@ function StaffScreen({ initialMe, brand, stampVenue = false, visitVenue = false,
 
   async function lock() {
     await api("/api/staff/logout", { area: "staff" });
+    dropBoard();
     signedOut();
   }
 

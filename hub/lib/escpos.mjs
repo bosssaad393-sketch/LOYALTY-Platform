@@ -30,10 +30,10 @@ export class Ticket {
 
 export const bhd = (fils) => `BHD ${(Number(fils || 0) / 1000).toFixed(3)}`;
 
-/** A kitchen or bar ticket: big table name, round number, the dishes with notes. */
+/** A kitchen or bar ticket: big table name, round number (left out when not known yet), the dishes with notes. */
 export function kitchenTicket({ printer, venue, table, no, at, lines, offline = false, width = 42 }) {
   const t = new Ticket(width).beep().align("center").bold(true).line(printer.toUpperCase()).big(true).line(`TABLE ${table}`).big(false);
-  t.line(`Round ${no ?? 1}  ${hhmm(at)}${offline ? "  (offline)" : ""}`).bold(false).align("left").rule();
+  t.line(`${no ? `Round ${no}  ` : ""}${hhmm(at)}${offline ? "  (offline)" : ""}`).bold(false).align("left").rule();
   for (const l of lines) {
     t.big(true).line(`${l.qty} x ${l.name}`).big(false);
     // The extras and answers picked for the dish (0063): without them the kitchen cooks the plain dish.
@@ -42,6 +42,9 @@ export function kitchenTicket({ printer, venue, table, no, at, lines, offline = 
   }
   return t.rule().align("center").line(venue).cut().bytes();
 }
+
+/** The same ticket again after the printer hung up on it: the kitchen may already have the first one. */
+export const copyTicket = (bytes, receipt = false) => Buffer.concat([new Ticket().raw([LF, LF]).align("center").bold(true).raw([GS, 0x21, 0x01]).line(receipt ? "COPY?" : "COPY? CHECK BEFORE COOKING").big(false).bold(false).align("left").bytes(), bytes]);
 
 /** A slip that is not a new round: ORDER CHANGED (only what differs) or TABLE MOVED. Goes to every kitchen printer. */
 export function noticeTicket({ printer, venue, notice, width = 42 }) {

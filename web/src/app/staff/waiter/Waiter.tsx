@@ -12,7 +12,8 @@ import { addLine, bumpLine, fromFils, lineKey, ticketItems, ticketTotal, type Ti
 import ExtrasSheet from "../ExtrasSheet";
 import { canQueue, enqueue, flush, newRef, readOutbox, type Queued } from "../till/outbox";
 import type { BoardData, BoardMenuItem } from "../till/tillState";
-import { boardHeaders, loadBoard, wholeBoard } from "../boardWire";
+import { boardHeaders, keepScreen, keptBoard, loadBoard, sendKept, wholeBoard } from "../boardWire";
+import { restoreKept, sendRef, unprinted } from "@/lib/table/localPrint";
 import TablesLock, { lockTables } from "../TablesLock";
 import { needsMe, waiterAreas, waiterTile, type WaiterTile } from "./waiterState";
 import { printBill as printOnDevice } from "../printBill";
@@ -59,44 +60,56 @@ function WaiterScreen({ venue, locked: startLocked = false }: { venue: string; l
   const flushing = useRef(false);
   const store = () => (typeof window === "undefined" ? null : window.localStorage);
 
+  // Dishes not sent yet: a lock or a sign-out waits until they are sent or dropped.
+  const taken = useRef(false);
+  useEffect(() => { taken.current = ticket.length > 0; }, [ticket]);
+  /** Tickets the Orbyn app could not print yet. */
+  const [noPaper, setNoPaper] = useState(0);
+
+  // A round goes onto this device first and to the server behind the screen, like the till and the Staff Device: a
+  // handheld that dies while it is being sent does not lose the order.
+  const pushOutbox = useCallback(async () => {
+    const st = store();
+    if (!st || flushing.current || !readOutbox(st, venue).length) return;
+    flushing.current = true;
+    let fresh: BoardData | null = null;
+    const r = await flush(st, venue, async (q) => {
+      const a = await sendKept<BoardData>(venue, q);
+      if (a.result === "sent") fresh = a.board;
+      return a.result;
+    }).finally(() => { flushing.current = false; });
+    setOutbox(readOutbox(st, venue));
+    if (r.refused.length) setError(t("Not sent: {what}. Something in it is sold out or the table is gone.", { what: r.refused.map((q) => q.label).join(", ") }));
+    if (r.left) { setOffline(true); setNotice(t("No internet: kept on this device, it goes to the kitchen when the connection is back.")); return; }
+    if (r.sent) setNotice(t("Sent to the kitchen."));
+    const board = (fresh as BoardData | null) ?? (r.sent || r.refused.length ? (await loadBoard<BoardData>())?.board ?? null : null);
+    if (board) setData(board);
+  }, [venue, t]);
+
   const load = useCallback(async () => {
+    setNoPaper(unprinted());
     if (lockedRef.current) return;
     const res = await loadBoard<BoardData>();
+    if ((res?.status === 401 || res?.status === 423) && taken.current) return;
     if (res?.status === 401) { window.location.assign("/staff"); return; }
     if (res?.status === 423) { setLocked(true); setData(null); return; }
     const d = res?.board;
     if (!d) {
       setOffline(true);
-      if (!res) setData((x) => x ?? (() => { try { return JSON.parse(sessionStorage.getItem("waiter-board") ?? "null"); } catch { return null; } })());
+      if (!res) setData((x) => x ?? keptBoard<BoardData>());
       return;
     }
     setOffline(false);
     setData(d);
-    if (!res.same) try { sessionStorage.setItem("waiter-board", JSON.stringify(d)); } catch { /* no room: no copy */ }
-    const st = store();
-    if (st && !flushing.current && readOutbox(st, venue).length) {
-      flushing.current = true;
-      const r = await flush(st, venue, async (q) => {
-        const sent = await fetch(`/api/staff/board/${q.path}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(q.body) }).catch(() => null);
-        if (!sent || sent.status >= 500 || sent.status === 423 || sent.status === 401) return "offline";
-        return sent.ok ? "sent" : "refused";
-      }).finally(() => { flushing.current = false; });
-      setOutbox(readOutbox(st, venue));
-      if (r.refused.length) setError(t("Not sent: {what}. Something in it is sold out or the table is gone.", { what: r.refused.map((q) => q.label).join(", ") }));
-      else if (r.sent) setNotice(t("Sent to the kitchen: {n} kept orders.", { n: r.sent }));
-      if (r.sent || r.refused.length) {
-        const again = await loadBoard<BoardData>();
-        if (again?.board) setData(again.board);
-      }
-    }
-  }, [setLocked, venue, t]);
+    await pushOutbox();
+  }, [setLocked, pushOutbox]);
 
   useEffect(() => {
-    const first = setTimeout(() => { const st = store(); if (st) setOutbox(readOutbox(st, venue)); void load(); }, 0);
+    const first = setTimeout(() => { const st = store(); if (st) setOutbox(restoreKept(st, venue)); void load(); }, 0);
     const every = setInterval(() => { if (!document.hidden) void load(); }, POLL_MS);
     const back = () => void load();
     window.addEventListener("online", back);
-    void navigator.serviceWorker?.register("/staff-sw.js").catch(() => {});
+    keepScreen();
     return () => { clearTimeout(first); clearInterval(every); window.removeEventListener("online", back); };
   }, [load, venue]);
 
@@ -145,23 +158,24 @@ function WaiterScreen({ venue, locked: startLocked = false }: { venue: string; l
       setError(t("No connection. Try again."));
       return false;
     }
+    const d = wholeBoard(await res.json().catch(() => ({})));
+    if ((res.status === 401 || res.status === 423) && taken.current) { setError(t(typeof d.error === "string" ? d.error : "Something went wrong.")); return false; }
     if (res.status === 401) { window.location.assign("/staff"); return false; }
     if (res.status === 423) { setLocked(true); setData(null); return false; }
-    const d = wholeBoard(await res.json().catch(() => ({})));
     if (!res.ok) { setError(t(typeof d.error === "string" ? d.error : "Something went wrong.")); return false; }
     if (d && Array.isArray(d.tables)) setData(d);
     return "sent";
   }
 
-  async function sendRound() {
-    if (!tableId || !count || busy || !table) return;
-    setBusy(true);
-    const ok = await post("add", { clientRef: newRef(), tableId, items: ticketItems(ticket) }, t("Table {label}: {n} items", { label: table.label, n: count }));
-    setBusy(false);
-    if (!ok) return;
+  function sendRound() {
+    const st = store();
+    if (!st || !tableId || !count || !table) return;
+    setError(null);
+    setOutbox(enqueue(st, venue, sendRef({ body: { tableId, items: ticketItems(ticket) }, label: t("Table {label}: {n} items", { label: table.label, n: count }), table: table.label, menu, venue, offline })));
+    setNotice(t("Sending to the kitchen…"));
+    void pushOutbox();
     setTicket([]);
     setShowTicket(false);
-    if (ok === "sent") setNotice(t("Sent to the kitchen."));
     setTableId(null);
   }
 
@@ -183,25 +197,26 @@ function WaiterScreen({ venue, locked: startLocked = false }: { venue: string; l
     setTicket([]); setShowTicket(false); setShowBill(false); setTableId(null);
   };
 
-  if (locked) return <TablesLock venue={venue} onOpen={() => { setLocked(false); void load(); }} />;
+  if (locked) return <TablesLock venue={venue} onOpen={(off) => { setLocked(false); if (off) { setOffline(true); setData(keptBoard<BoardData>()); } void load(); }} />;
 
   const bar = (
     <header className="wt-bar">
       {table ? (
         <button type="button" className="wt-back" onClick={leaveTable} aria-label={t("Back to tables")}>‹</button>
       ) : (
-        !offline && !outbox.length && <span className="wt-venue">{venue}</span>
+        !offline && <span className="wt-venue">{venue}</span>
       )}
       <h1 className="wt-title">{table ? t("Table {label}", { label: table.label }) : t("Tables")}</h1>
       {(offline || data?.offline) && <span className="wt-off" role="status">{data?.offline && !offline ? t("Hub only") : t("Offline")}</span>}
-      {outbox.length > 0 && <span className="wt-kept" title={outbox.map((q) => q.label).join("\n")}>{t("{n} kept", { n: outbox.length })}</span>}
+      {outbox.length > 0 && offline && <span className="wt-kept" title={outbox.map((q) => q.label).join("\n")}>{t("{n} kept", { n: outbox.length })}</span>}
       {!table && <LangToggle className="wt-tool" staff />}
-      {!table && <button type="button" className="wt-tool" onClick={async () => { await lockTables(); setLocked(true); setData(null); }}>{t("Lock")}</button>}
+      {!table && <button type="button" className="wt-tool" onClick={() => { setLocked(true); setData(null); void lockTables(); }}>{t("Lock")}</button>}
     </header>
   );
 
   const messages = (
     <div aria-live="polite">
+      {noPaper > 0 && <p className="wt-msg wt-err" role="alert">{t("{n} tickets have not printed. Tell the kitchen.", { n: noPaper })}</p>}
       {error && <p className="wt-msg wt-err" role="alert" onClick={() => setError(null)}>{error}</p>}
       {notice && <p className="wt-msg wt-ok">{notice}</p>}
     </div>
@@ -358,7 +373,7 @@ function WaiterScreen({ venue, locked: startLocked = false }: { venue: string; l
         <button type="button" className="wt-sum" disabled={!count} onClick={() => setShowTicket((s) => !s)} aria-expanded={showTicket}>
           {count ? t("{n} items · {total}", { n: count, total: filsMoney(total) }) : t("Tap dishes to add")}
         </button>
-        <button type="button" className="wt-go" disabled={!count || busy} onClick={() => void sendRound()}>{busy ? t("Sending…") : t("Send")}</button>
+        <button type="button" className="wt-go" disabled={!count || busy} onClick={sendRound}>{t("Send")}</button>
       </footer>
 
       {choosing && (

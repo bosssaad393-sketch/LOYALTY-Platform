@@ -2,7 +2,6 @@ package co.orbyn.device;
 
 import android.content.Context;
 import android.content.SharedPreferences;
-import java.io.OutputStream;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.Socket;
@@ -31,16 +30,35 @@ final class Net {
 
   static int width(Context c) { try { return Integer.parseInt(prefs(c).getString("width", "48").trim()); } catch (RuntimeException e) { return 48; } }
 
-  /** Sends to a printer on the venue's own network only (never an address on the internet). Null = sent, else why not. */
-  static String send(Tickets.Printer p, byte[] bytes) {
+  private static Jobs jobs;
+  /** One for the whole app: the page, the poll and the paper thread share its lock. */
+  static synchronized Jobs jobs(Context c) {
+    if (jobs == null) {
+      final SharedPreferences p = c.getApplicationContext().getSharedPreferences("slips", Context.MODE_PRIVATE);
+      jobs = new Jobs(new Jobs.Store() {
+        @Override public String load() { return p.getString("state", null); }
+        @Override public boolean save(String state) { return p.edit().putString("state", state).commit(); }
+      }, prefs(c).getString("printed", "[]"), prefs(c).getInt("count", 0));
+    }
+    return jobs;
+  }
+
+  /** Print guest and till orders here too. On after an update from 1.3: a double ticket today is better than a lost one. */
+  static boolean all(Context c) { return prefs(c).getBoolean("all", true); }
+
+  static String barWords(Context c) { return prefs(c).getString("barWords", "Drinks"); }
+
+  /**
+   * Sends to a printer on the venue's own network only (never an address on the internet). Null = sent, else why not.
+   * `writing` (may be null) runs once connected, before the first byte.
+   */
+  static String send(Tickets.Printer p, byte[] bytes, Runnable writing) {
     try (Socket s = new Socket()) {
       InetAddress a = InetAddress.getByName(p.host);
       if (!a.isSiteLocalAddress()) return "not an address on the venue network";
       s.connect(new InetSocketAddress(a, p.port), 5000);
-      s.setSoTimeout(5000);
-      OutputStream o = s.getOutputStream();
-      o.write(bytes);
-      o.flush();
+      if (writing != null) writing.run();
+      if (bytes.length > 0) Jobs.hand(s, bytes);
       return null;
     } catch (Exception e) {
       return e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();

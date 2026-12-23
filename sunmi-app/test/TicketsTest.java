@@ -35,6 +35,10 @@ public class TicketsTest {
     check(t.contains("Hamour ???") && !t.contains("Karak"), "Arabic letters become ?, the drink is not on the food ticket");
     check(new String(Tickets.kitchen("Drinks", "Al Roshinah", order, r.get(bar), 48), "ISO-8859-1").contains("> less sugar"), "the note prints");
 
+    order.remove("no");
+    String tap = new String(Tickets.kitchen("Food kitchen", "Al Roshinah", order, r.get(food), 48), "ISO-8859-1");
+    check(!tap.contains("Round") && tap.contains("00:19"), "no round number when it is not known, the time stays");
+
     String n = new String(Tickets.notice("Drinks", "V", new JSONObject("{\"kind\":\"moved\",\"from\":\"3\",\"to\":\"7\",\"at\":\"2026-12-22T09:00:00Z\"}"), 32), "ISO-8859-1");
     check(n.contains("TABLE MOVED") && n.contains("3 -> 7") && n.contains("12:00"), "table moved slip");
     check(Tickets.isBar("Fresh Juices", "Drinks, juices") && !Tickets.isBar("Rice", "Drinks, juices") && !Tickets.isBar(null, "Drinks"), "bar words");

@@ -112,12 +112,28 @@ export function missingGroups(choices: Choice[] | null | undefined, opts: readon
 /** A saved line's options as words, the same way as optionWords. */
 export const savedOptionWords = (options: LineOption[] | null | undefined, ar = true): string[] =>
   (options ?? []).map((o) => `${o.qty > 1 ? `${o.qty}× ` : ""}${o.no ? (ar && o.ar ? `بدون ${o.ar}` : `NO ${o.en}`) : (ar && o.ar) || o.en}`);
+/** The most an order line's note holds (order_items.note). */
+const NOTE_MAX = 120;
+const CUT = "… · ";
+/** The option words and the typed note in one line. Too long = the words are cut, never the note: it may be an allergy. */
+function kitchenNote(words: string, note: string): string {
+  const all = [words, note].filter(Boolean).join(" · ");
+  if (!note || all.length <= NOTE_MAX) return all.slice(0, NOTE_MAX);
+  const room = NOTE_MAX - note.length - CUT.length;
+  return (room > 0 ? words.slice(0, room) + CUT + note : note).slice(0, NOTE_MAX);
+}
 /** The note staff typed, without the option words written in front of it for older screens. */
 export function ownNote(note: string | null | undefined, options: LineOption[] | null | undefined): string | null {
   const n = (note ?? "").trim();
   if (!options?.length) return n || null;
   const words = savedOptionWords(options).join(" · ");
-  if (!n.startsWith(words)) return n || null;
+  if (!n.startsWith(words)) {
+    // The words were cut to leave room for the note (kitchenNote), or, on older rounds, to 120 with no note left.
+    let same = 0;
+    while (same < n.length && n[same] === words[same]) same++;
+    if (n.startsWith(CUT, same)) return n.slice(same + CUT.length).trim() || null;
+    return (words.length > NOTE_MAX && words.startsWith(n) ? "" : n) || null;
+  }
   return n.slice(words.length).replace(/^\s*·\s*/, "").trim() || null;
 }
 /** "2× Halloumi", "NO onion": the chosen options as words, the same option counted once. */
@@ -154,7 +170,7 @@ export function priceCart(cart: Cart, menu: MenuRow[]): { ok: true; lines: Price
     // An extra made at another station (a karak with a breakfast) becomes its own line there, with its own price and tick.
     const routed = all.filter((c) => c.cat && !c.size);
     const chosen = all.filter((c) => !routed.includes(c));
-    const note = [...optionWords(chosen), i.note ?? ""].filter(Boolean).join(" · ").slice(0, 120);
+    const note = kitchenNote(optionWords(chosen).join(" · "), i.note ?? "");
     const seat = { ...(i.seat ? { seat: i.seat } : {}), ...(i.hold ? { hold: true } : {}) };
     return [
       {

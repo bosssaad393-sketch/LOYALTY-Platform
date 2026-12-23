@@ -5,6 +5,7 @@ import { filsMoney } from "@/lib/format";
 import { useT, type T } from "@/lib/uiLang";
 import { chosenOptions, groupKey, groupRules, missingGroups, unitPrice, type Choice, type GroupRule } from "@/lib/table/rules";
 import { bumpOpt, optCount, toggleOpt } from "@/lib/table/ticket";
+import { smallPhoto } from "./till/DishPhoto";
 import "./extras.css";
 
 export type ExtrasDish = { id: string; name: string; nameAr?: string | null; priceFils: number; choices?: Choice[] | null; imageUrl?: string; note?: string; noteAr?: string; allergens?: string[] };
@@ -85,7 +86,7 @@ export default function ExtrasSheet({ dish, max = 20, start, onAdd, onClose, pre
       </header>
       <div className="xs-body">
         {/* eslint-disable-next-line @next/next/no-img-element -- the venue's own dish photo */}
-        {dish.imageUrl && !preview && <img className="xs-photo" src={dish.imageUrl} alt="" />}
+        {dish.imageUrl && !preview && <img className="xs-photo" src={dish.imageUrl} alt="" onError={smallPhoto} />}
         {rules.map((r) => {
           const inGroup = choices.map((c, k) => [c, k] as const).filter(([c]) => groupKey(c) === r.key);
           const picked = chosen.filter((c) => groupKey(c) === r.key).length;

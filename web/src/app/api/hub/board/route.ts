@@ -3,7 +3,7 @@ import { fail } from "@/lib/staffApi";
 import { hubFromRequest } from "@/lib/hub/hubDb";
 import { readBoard } from "@/lib/table/db";
 import { readKitchen } from "@/lib/table/kitchenDb";
-import { venueTax } from "@/lib/till/store";
+import { missing, venueTax } from "@/lib/till/store";
 import { db } from "@/lib/supabase";
 
 /**
@@ -28,8 +28,15 @@ export async function GET(request: Request) {
   // Each round's own reference from the till or the hub (0052), so the hub never prints a round it already printed offline.
   const ids = kitchen.orders.map((o) => o.id);
   const refs = ids.length ? await db().from("orders").select("id, client_ref").eq("venue_id", hub.venueId).in("id", ids) : { data: [], error: null };
+  // Without its reference a round looks like nobody's and prints twice, so a failed read is no answer: they ask again.
+  if (refs.error && !missing(refs.error)) return fail("Try again.", 503);
   const refOf = new Map(((refs.error ? [] : refs.data) as { id: string; client_ref: string | null }[]).map((o) => [o.id, o.client_ref]));
-  const orders = kitchen.orders.map((o) => ({ ...o, ref: refOf.get(o.id) ?? null }));
+  // Printing programs print only "new". A held round waits for Fire; a "dp-" round is printed by the handheld that took
+  // it (lib/table/localPrint.ts) and by nobody else.
+  const orders = kitchen.orders.map((o) => {
+    const ref = refOf.get(o.id) ?? null;
+    return { ...o, ref, status: o.status !== "new" ? o.status : o.held ? "held" : ref?.startsWith("dp-") ? "printed" : "new" };
+  });
   const venueName = (venue.data as { name: string } | null)?.name ?? "";
   if (kitchenOnly) {
     const { now: _now, ...steady } = kitchen;

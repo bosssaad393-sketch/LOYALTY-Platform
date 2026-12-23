@@ -11,4 +11,7 @@ export const AR_DEVICE: Record<string, string> = {
   "It will show only that area's tables and orders.": "سيعرض طاولات وطلبات هذا القسم فقط.",
   "This device: {area}": "هذا الجهاز: {area}",
   "Change area": "تغيير القسم",
+  "That PIN is not right, or it has not been used on this device yet.": "الرمز غير صحيح، أو لم يُستخدم على هذا الجهاز من قبل.",
+  "With no internet, use a 4-digit staff PIN.": "بدون إنترنت، استخدم رمز موظف من 4 أرقام.",
+  "{n} tickets have not printed. Tell the kitchen.": "تذاكر لم تُطبع: {n}. أبلغ المطبخ.",
 };

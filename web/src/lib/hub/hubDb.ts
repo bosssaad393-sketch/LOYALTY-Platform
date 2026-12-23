@@ -5,6 +5,7 @@ import { db } from "../supabase";
 import { must } from "../must";
 import { CartInput } from "../table/rules";
 import { actOnOrder, closeTabCash, placeOrder, TILL_METHODS, venueTable } from "../table/db";
+import { openAwayTable } from "../table/awayDb";
 import { tabMoney } from "../tap/payments";
 import { missing } from "../till/store";
 
@@ -91,8 +92,10 @@ async function applyOne(hub: Hub, e: HubEntry): Promise<string> {
   // Steps are recorded in the name of the owner who added the hub (the hub cannot see who held the handheld).
   const staff = hub.createdBy;
   if (!staff) return "refused: the hub's owner left the team; add a new hub key";
+  // A table, or a pick-up / delivery order whose bill is still open (0046), like board/add.
+  const place = async (id: string) => (await venueTable(v, id)) ?? (await openAwayTable(v, id));
   if (e.kind === "round") {
-    const table = await venueTable(v, e.tableId);
+    const table = await place(e.tableId);
     if (!table) return "refused: table not found";
     const r = await placeOrder(table, { items: e.items }, { source: "staff", staffId: staff }, e.ref);
     return r.ok ? `placed ${r.orderId}` : "refused: something in it is sold out or off the menu";
@@ -103,8 +106,7 @@ async function applyOne(hub: Hub, e: HubEntry): Promise<string> {
     const r = await actOnOrder(v, orderId, "serve", undefined, staff);
     return r === "ok" ? "served" : r === "not_allowed" ? "already served or cancelled" : `refused: ${r}`;
   }
-  const table = await venueTable(v, e.tableId);
-  if (!table) return "refused: table not found";
+  if (!(await place(e.tableId))) return "refused: table not found";
   const tab = must(await db().from("tabs").select("id").eq("venue_id", v).eq("table_id", e.tableId).eq("status", "open").maybeSingle()) as { id: string } | null;
   if (!tab) return "refused: no open bill on that table (closed elsewhere?)";
   // The guests ate and paid at the venue: rounds still open on the bill were carried out.

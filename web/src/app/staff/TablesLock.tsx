@@ -2,13 +2,16 @@
 
 import { useState } from "react";
 import { useT } from "@/lib/uiLang";
+import { closeBoard, markOpen, unlockTables } from "./boardWire";
+import { openOffline, STAFF_DIGITS } from "./offlinePin";
 import "./tablesLock.css";
 
 /**
  * The PIN screen in front of the tables board and the till (lib/boardLock.ts). Any PIN of this venue's team opens it
- * for 15 minutes, renewed while the screen stays open. The server decides; this only asks.
+ * for 15 minutes, renewed while the screen stays open. The server decides; this only asks. Only when no server answers
+ * does the device decide itself, from the PINs the server took on it before (offlinePin.ts).
  */
-export default function TablesLock({ venue, onOpen }: { venue: string; onOpen: () => void }) {
+export default function TablesLock({ venue, onOpen }: { venue: string; onOpen: (/** Opened with no server to ask. */ offline: boolean) => void }) {
   const t = useT();
   const [pin, setPin] = useState("");
   const [busy, setBusy] = useState(false);
@@ -18,13 +21,16 @@ export default function TablesLock({ venue, onOpen }: { venue: string; onOpen: (
     e.preventDefault();
     if (busy) return;
     setBusy(true); setError(null);
-    const res = await fetch("/api/staff/board/unlock", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ pin }) }).catch(() => null);
+    const res = await unlockTables(pin);
+    const offline = !res || res.status >= 500;
+    const local = offline ? await openOffline(pin) : null;
     setBusy(false);
     setPin("");
-    if (!res) { setError(t("No connection. Try again.")); return; }
-    if (res.status === 401) { window.location.assign("/staff"); return; }
-    if (!res.ok) { const d = await res.json().catch(() => ({})); setError(t(typeof d.error === "string" ? d.error : "Something went wrong.")); return; }
-    onOpen();
+    if (local && local !== "ok") { setError(local === "locked" ? t("Too many tries. Please wait a few minutes and try again.") : pin.length > STAFF_DIGITS ? t("With no internet, use a 4-digit staff PIN.") : t("That PIN is not right, or it has not been used on this device yet.")); return; }
+    if (res?.status === 401) { window.location.assign("/staff"); return; }
+    if (!offline && !res.ok) { const d = await res.json().catch(() => ({})); setError(t(typeof d.error === "string" ? d.error : "Something went wrong.")); return; }
+    markOpen(pin);
+    onOpen(offline);
   }
 
   return (
@@ -45,5 +51,6 @@ export default function TablesLock({ venue, onOpen }: { venue: string; onOpen: (
 
 /** Locks the tables on this browser now. */
 export async function lockTables() {
+  closeBoard();
   await fetch("/api/staff/board/lock", { method: "POST" }).catch(() => null);
 }

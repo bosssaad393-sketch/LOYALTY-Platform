@@ -82,7 +82,8 @@ final class Tickets {
   /** One round for one printer: big table name, round number, each dish with its extras and note. */
   static byte[] kitchen(String printer, String venue, JSONObject order, List<JSONObject> lines, int width) {
     Tickets t = new Tickets(width).raw(ESC, 0x42, 2, 2).center(true).bold(true).line(printer.toUpperCase()).big(true).line("TABLE " + order.optString("table", "?")).big(false);
-    t.line("Round " + order.optInt("no", 1) + "  " + hhmm(order.optString("at", ""))).bold(false).center(false).rule();
+    int no = order.optInt("no", 0); // not known when the ticket prints at the tap
+    t.line((no > 0 ? "Round " + no + "  " : "") + hhmm(order.optString("at", ""))).bold(false).center(false).rule();
     for (JSONObject l : lines) {
       t.big(true).line(l.optInt("qty", 1) + " x " + l.optString("name", "?")).big(false);
       JSONArray opts = l.optJSONArray("options");
@@ -96,6 +97,13 @@ final class Tickets {
       if (!note.isEmpty()) t.line("   > " + note);
     }
     return t.rule().center(true).line(venue).cut();
+  }
+
+  /** The same ticket again after the connection broke in the middle of it: the kitchen may already have the first one. */
+  static byte[] copy(byte[] ticket) {
+    Tickets t = new Tickets(0).raw(LF, LF).center(true).bold(true).raw(GS, 0x21, 0x01).line("COPY? CHECK BEFORE COOKING").big(false).bold(false).center(false);
+    t.out.write(ticket, 0, ticket.length);
+    return t.out.toByteArray();
   }
 
   /** ORDER CHANGED or TABLE MOVED: goes to every printer. */

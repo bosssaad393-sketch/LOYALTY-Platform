@@ -13,8 +13,9 @@ export function menuIndex(board) {
 /** A dish line priced like the cloud does: the dish price plus the options picked. */
 export function priceLine(dish, item) {
   const opts = (item.opts ?? []).map((k) => dish.choices?.[k]).filter(Boolean);
-  const unit = dish.priceFils + opts.reduce((s, c) => s + (Number(c.fils) || 0), 0);
-  const optText = opts.map((c) => c.en).join(", ");
+  // A size's price replaces the dish price; every other option adds to it (rules.ts, unitPrice).
+  const unit = (opts.find((c) => c.size)?.fils ?? dish.priceFils) + opts.reduce((s, c) => s + (c.size ? 0 : Number(c.fils) || 0), 0);
+  const optText = opts.map((c) => (c.no ? `NO ${c.en}` : c.en)).join(", ");
   return { name: dish.name, nameAr: dish.nameAr ?? null, qty: item.qty, priceFils: unit, note: [optText, item.note].filter(Boolean).join(" / ") || null, cat: dish.section?.id ?? null };
 }
 
@@ -38,7 +39,7 @@ export function overlay(snapshot, steps, now = new Date().toISOString(), tax = n
   b.now = now;
   b.offline = true;
   const menu = menuIndex(b);
-  const labelOf = new Map((b.tables ?? []).map((t) => [t.id, t.label]));
+  const labelOf = new Map([...(b.tables ?? []), ...(b.away ?? [])].map((t) => [t.id, t.label]));
   const tabOf = (label) => b.tabs.find((t) => t.table === label);
   for (const s of steps) {
     if (s.kind === "round") {
@@ -70,6 +71,7 @@ export function overlay(snapshot, steps, now = new Date().toISOString(), tax = n
       if (o) (b.served ??= []).push({ id: o.id, table: o.table, at: s.at, lines: o.lines });
     } else if (s.kind === "close") {
       const label = labelOf.get(s.tableId);
+      if (b.away) b.away = b.away.filter((a) => a.id !== s.tableId);
       b.tabs = b.tabs.filter((t) => t.table !== label);
       b.orders = b.orders.filter((o) => o.table !== label);
       b.calls = (b.calls ?? []).filter((c) => c.table !== label);
