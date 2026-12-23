@@ -1,10 +1,11 @@
 import "server-only";
+import { qrMessage } from "./cardQr";
 import { readFileSync } from "node:fs";
 import { GoogleAuth } from "google-auth-library";
 import jwt from "jsonwebtoken";
 import type { Card, Venue } from "./supabase";
 import { mapPool } from "./pool";
-import { walletColors } from "./brand";
+import { ORBYN_SITE, orbynLink, walletColors } from "./brand";
 
 /**
  * Google Wallet loyalty cards.
@@ -21,9 +22,26 @@ function serviceAccount(): ServiceAccount {
   const raw = process.env.GOOGLE_WALLET_SA_JSON
     ?? (process.env.GOOGLE_WALLET_SA_FILE ? readFileSync(process.env.GOOGLE_WALLET_SA_FILE, "utf8") : undefined);
   if (!raw) throw new Error("Google Wallet is not configured (GOOGLE_WALLET_SA_JSON or GOOGLE_WALLET_SA_FILE).");
-  const sa = JSON.parse(raw) as ServiceAccount;
-  if (!sa.client_email || !sa.private_key) throw new Error("Google Wallet service account JSON is incomplete.");
-  return sa;
+  // The key file as downloaded, or the same pasted inside quotes, or base64 (a paste into a settings page can add either).
+  let sa: unknown = raw.trim();
+  for (let i = 0; i < 3 && typeof sa === "string"; i++) {
+    const text: string = sa.trim();
+    try { sa = JSON.parse(text); } catch { sa = /^[A-Za-z0-9+/=\s]+$/.test(text) ? Buffer.from(text, "base64").toString("utf8") : null; }
+  }
+  // Only the private key pasted, or a key file cut short: take the key block, and the account's address from the text or the settings.
+  const pem = /-----BEGIN PRIVATE KEY-----[\s\S]+?-----END PRIVATE KEY-----/.exec(raw.replace(/\\n/g, "\n"));
+  if ((!sa || typeof sa !== "object") && pem) {
+    const email = /"client_email"\s*:\s*"([^"]+)"/.exec(raw)?.[1] ?? process.env.GOOGLE_WALLET_SA_EMAIL;
+    sa = { client_email: email, private_key: pem[0] };
+  }
+  const key = sa as Partial<ServiceAccount> | null;
+  if (!key || typeof key !== "object" || !key.client_email || !key.private_key) {
+    // Says what is there, never the values, so a wrong paste can be told from a missing one.
+    const shape = key && typeof key === "object" ? `fields: ${Object.keys(key).slice(0, 12).join(", ") || "none"}` : `not JSON, ${raw.length} characters, starts with a brace: ${raw.trim().startsWith("{")}, has a key block: ${Boolean(pem)}, account address: ${raw.includes("client_email") ? "yes" : "no"}`;
+    throw new Error(`Google Wallet service account JSON is incomplete (${shape}).`);
+  }
+  // A key pasted through some editors keeps backslash-n as two characters; the signer needs real line breaks.
+  return { client_email: key.client_email, private_key: key.private_key.replace(/\\n/g, "\n") };
 }
 
 function issuerId(): string {
@@ -57,7 +75,7 @@ export async function ensureClass(venue: Venue): Promise<void> {
   const created = await api("POST", "/loyaltyClass", {
     id,
     issuerName: venue.name,
-    programName: `${venue.name} Loyalty Rewards`,
+    programName: `${venue.name} Rewards`,
     programLogo: {
       sourceUri: { uri: process.env.LOYALTY_LOGO_URL || `${process.env.PUBLIC_BASE_URL ?? ""}/venues/${venue.slug}/crest.png` },
       contentDescription: { defaultValue: { language: "en", value: `${venue.name} logo` } },
@@ -69,23 +87,67 @@ export async function ensureClass(venue: Venue): Promise<void> {
   if (created.status >= 300) throw new Error(`Google Wallet class create failed (${created.status}): ${JSON.stringify(created.data)}`);
 }
 
-/** The loyalty object for one guest card (what the guest sees in Google Wallet). */
-export function cardObject(venue: Venue, card: Card, memberName: string) {
+/**
+ * What a visit card (migration 0022) shows in Google Wallet besides the visits: the gift that is ready, and the
+ * venue's links. Worked out by lib/googleVisitCard.ts; null for a points or stamp venue.
+ */
+export type VisitCardExtra = { visits: number; gift: { title: string; place: string | null } | null; links: { label: string; url: string }[] };
+
+/** The parts of a visit card that change: the visit count and the gift line. Used when saving and when updating. */
+export function visitFields(extra: VisitCardExtra) {
   return {
+    loyaltyPoints: { label: "Visits", balance: { int: extra.visits } },
+    textModulesData: [{
+      id: "gift",
+      header: "Your gift",
+      body: extra.gift ? (extra.gift.place ? `${extra.gift.title}. Use it at ${extra.gift.place}.` : extra.gift.title) : "No gift waiting right now.",
+    }],
+  };
+}
+
+/**
+ * The links under "Links" on the card: the venue's own (menu, directions, review) and last "Powered by orbyn.co",
+ * which opens Orbyn's site (Saad, 2026-12-11). Sent whole on save and on every update, because Google replaces the list.
+ */
+export function cardLinks(links: { label: string; url: string }[], venueSlug?: string) {
+  return {
+    linksModuleData: {
+      uris: [
+        ...links.map((l, i) => ({ id: `link${i}`, uri: l.url, description: l.label })),
+        { id: "orbyn", uri: orbynLink(venueSlug), description: `Powered by ${ORBYN_SITE}` },
+      ],
+    },
+  };
+}
+
+/** The loyalty object for one guest card (what the guest sees in Google Wallet). A visit card shows visits and the gift, never points. */
+export function cardObject(venue: Venue, card: Card, memberName: string, visit: VisitCardExtra | null = null) {
+  const base = {
     id: objectId(card),
     classId: classId(venue),
     state: "ACTIVE",
     accountId: card.code,
     accountName: memberName,
+    barcode: { type: "QR_CODE", value: qrMessage(venue.slug, card.code, card.id), alternateText: card.code },
+    hexBackgroundColor: walletColors().googleBackground,
+  };
+  if (visit) {
+    return {
+      ...base,
+      ...visitFields(visit),
+      ...cardLinks(visit.links, venue.slug),
+    };
+  }
+  return {
+    ...base,
     loyaltyPoints: { label: "Points", balance: { int: card.points } },
     secondaryLoyaltyPoints: { label: "Reward at", balance: { int: venue.reward_goal } },
-    barcode: { type: "QR_CODE", value: `LOYALTY:${venue.slug}:${card.code}`, alternateText: card.code },
-    hexBackgroundColor: walletColors().googleBackground,
+    ...cardLinks([], venue.slug),
   };
 }
 
 /** Signed "Save to Google Wallet" link for a guest card. */
-export function saveUrl(venue: Venue, card: Card, memberName: string, origin: string): string {
+export function saveUrl(venue: Venue, card: Card, memberName: string, origin: string, visit: VisitCardExtra | null = null): string {
   const sa = serviceAccount();
   const token = jwt.sign(
     {
@@ -93,7 +155,7 @@ export function saveUrl(venue: Venue, card: Card, memberName: string, origin: st
       aud: "google",
       typ: "savetowallet",
       origins: [origin],
-      payload: { loyaltyObjects: [cardObject(venue, card, memberName)] },
+      payload: { loyaltyObjects: [cardObject(venue, card, memberName, visit)] },
     },
     sa.private_key,
     { algorithm: "RS256" },
@@ -101,10 +163,15 @@ export function saveUrl(venue: Venue, card: Card, memberName: string, origin: st
   return `https://pay.google.com/gp/v/save/${token}`;
 }
 
-/** Pushes a new points balance to a card that is already saved in Google Wallet. */
-export async function updatePoints(card: Card): Promise<void> {
-  const res = await api("PATCH", `/loyaltyObject/${objectId(card)}`, {
+/**
+ * Pushes the new state to a card that is already saved in Google Wallet: the points balance, or for a visit card
+ * (pass `visit`) the visit count and the gift line.
+ */
+export async function updatePoints(card: Card, visit: VisitCardExtra | null = null): Promise<void> {
+  // The links go with every update so cards saved before the orbyn.co link (2026-12-11) gain it on their next visit.
+  const res = await api("PATCH", `/loyaltyObject/${objectId(card)}`, visit ? { ...visitFields(visit), ...cardLinks(visit.links) } : {
     loyaltyPoints: { label: "Points", balance: { int: card.points } },
+    ...cardLinks([]),
   });
   if (res.status === 404) return; // guest never saved the card
   if (res.status >= 300) throw new Error(`Google Wallet update failed (${res.status})`);

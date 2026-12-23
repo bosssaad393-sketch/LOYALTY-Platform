@@ -1,0 +1,5 @@
+.me { max-inline-size: 560px; margin-inline: auto; padding: 20px 16px 40px; display: grid; gap: 16px; }
+.me-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.me-head h1 { margin: 0; font-size: 26px; }
+.me-head small { display: block; color: var(--muted); }
+.me-clock { min-height: 64px; font-size: 18px; }

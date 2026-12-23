@@ -24,6 +24,7 @@ import { POST as join } from "../src/app/api/staff/join/route";
 import { DELETE as decline, GET as teamGET, PATCH as teamPATCH } from "../src/app/api/owner/team/route";
 import { POST as pinLogin } from "../src/app/api/staff/pin-login/route";
 import { pinLookup } from "../src/lib/pin";
+import { doorKey } from "../src/lib/staffDoor"; // these phones were let in through the staff door (staffDoor.test.ts)
 
 const VA = "venue-a";
 const VB = "venue-b";
@@ -31,7 +32,7 @@ const OWNER = "aaaaaaaa-0000-4000-8000-0000000000a1";
 const GONE = "aaaaaaaa-0000-4000-8000-0000000000a2";
 const OTHER_OWNER = "bbbbbbbb-0000-4000-8000-0000000000b1";
 
-const req = (method: string, body: unknown) => new Request("http://t/api", { method, headers: { "content-type": "application/json", "x-forwarded-for": "1.1.1.1" }, body: JSON.stringify(body) });
+const req = (method: string, body: unknown) => new Request("http://t/api", { method, headers: { "content-type": "application/json", cookie: `loyalty_door=${doorKey()}`, "x-forwarded-for": "1.1.1.1" }, body: JSON.stringify(body) });
 const signInAs = (id: string) => { h.jar[COOKIE_NAMES.owner] = makeSessionValue(id, "owner").value; };
 // The in-memory database makes ids like "row-3", and the real one makes UUIDs, which the routes check for.
 let nextUuid = 0;

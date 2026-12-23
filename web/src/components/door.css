@@ -29,3 +29,9 @@
 .door-msg { text-align: center; font-size: var(--fs-sm); line-height: 1.45; }
 .door-msg.bad { color: var(--bad); }
 .door-msg.ok { color: var(--ok); }
+.door-contact { display: grid; gap: 10px; }
+.door-text.door-line { min-height: 0; height: 52px; resize: none; padding: 0 16px; }
+.door-contact .door-msg { color: var(--muted); }
+.fb-title { font-size: 30px; margin: 0 0 6px; font-weight: 700; line-height: 1.2; color: var(--text); }
+.door-contact { width: 100%; }
+.door-contact .door-text { box-sizing: border-box; width: 100%; max-width: none; margin: 0; }

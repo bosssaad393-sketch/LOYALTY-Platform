@@ -9,6 +9,8 @@ const dev = process.env.NODE_ENV !== "production";
  *   per request and break partial prerendering). 'unsafe-eval' in development only (React's dev tools need it).
  * - Images: ours, data: (QR codes), blob: (camera snapshots), Supabase Storage (menu photos).
  * - Tap Payments: card forms and redirects live on *.tap.company. The guest leaves for Tap's page by a normal navigation.
+ * - ElevenLabs: the guest page's voice assistant (components/TalkRow.tsx) talks to api.elevenlabs.io and its call servers
+ *   (*.elevenlabs.io, LiveKit). Sound only: no script is loaded from there.
  * - Nobody may put these pages in a frame (owner screens cannot be clickjacked).
  */
 export const csp = [
@@ -17,7 +19,7 @@ export const csp = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https://*.supabase.co",
   "font-src 'self' data:",
-  `connect-src 'self' https://*.supabase.co https://*.tap.company${dev ? " ws: wss:" : ""}`,
+  `connect-src 'self' https://*.supabase.co https://*.tap.company https://*.elevenlabs.io wss://*.elevenlabs.io${dev ? " ws: wss:" : ""}`,
   "frame-src https://*.tap.company",
   "media-src 'self' blob:",
   "worker-src 'self' blob:",
@@ -33,16 +35,33 @@ export const securityHeaders = [
   { key: "X-Frame-Options", value: "DENY" },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-  // The staff till scans guest cards with the camera. Nothing uses the microphone, location or USB. Payment stays ours only
+  // The staff till scans guest cards with the camera; the guest page's voice assistant uses the microphone, only after
+  // the guest taps and allows it. Nothing uses location or USB. Payment stays ours only
   // (Apple Pay runs on Tap's own page, not inside ours).
-  { key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=(), payment=(self), usb=()" },
+  { key: "Permissions-Policy", value: "camera=(self), microphone=(self), geolocation=(), payment=(self), usb=()" },
 ];
 
 const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   // Apple Wallet pass images are read from disk at request time.
-  outputFileTracingIncludes: { "/api/wallet/apple/**": ["./passes/**/*"], "/api/applewallet/**": ["./passes/**/*"] },
+  // The owner and staff pages check for the venue's own home-screen icons (lib/appIcons.ts).
+  outputFileTracingIncludes: {
+    // The card picture's small description (lib/venueArt.ts) is read by pages at run time.
+    "/**": ["./public/venues/*/card.json"],
+    "/api/wallet/apple/**": ["./passes/**/*"],
+    "/api/applewallet/**": ["./passes/**/*"],
+    "/owner": ["./public/venues/*/app-192.png"],
+    "/staff": ["./public/venues/*/app-192.png"],
+    "/owner.webmanifest": ["./public/venues/*/app-192.png"],
+    "/staff.webmanifest": ["./public/venues/*/app-192.png"],
+    "/device": ["./public/venues/*/app-192.png"],
+    "/device.webmanifest": ["./public/venues/*/app-192.png"],
+  },
+  // The table games are a static page in public/games.
+  async rewrites() {
+    return [{ source: "/games", destination: "/games/index.html" }, { source: "/games/", destination: "/games/index.html" }];
+  },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },

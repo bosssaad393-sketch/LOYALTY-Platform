@@ -1,0 +1,137 @@
+/*
+ * Waiter mode: a small handheld in one hand (360 to 480 px wide), laid out like the INVO handheld Al Roshinah's waiters
+ * know: big table buttons, a row of section buttons, a grid of dish buttons, Send at the bottom under the thumb.
+ * Every state has a word as well as a colour. Gold = food ready to carry; red edge = a guest is calling.
+ */
+.wt { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; background: var(--bg); color: var(--text); font-family: var(--sans); }
+.wt-ordering { padding-block-end: 84px; }
+
+.wt-bar { position: sticky; inset-block-start: 0; z-index: 3; display: flex; align-items: center; gap: 8px; min-height: 56px; padding: max(6px, env(safe-area-inset-top)) 10px 6px; background: var(--bg); border-block-end: 1px solid var(--line); }
+.wt-venue { font: 600 15px/1.2 var(--serif); color: var(--muted); max-width: 30%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wt-title { flex: 1; margin: 0; font-size: 20px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wt-back { min-width: 48px; min-height: 48px; border: 1px solid var(--line); border-radius: var(--r-sm); background: transparent; color: var(--text); font-size: 28px; line-height: 1; cursor: pointer; }
+[dir="rtl"] .wt-back { transform: scaleX(-1); }
+.wt-tool { min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--r-sm); background: transparent; color: var(--text); font-size: 14px; font-weight: 600; cursor: pointer; }
+.wt-off { padding: 4px 8px; border: 1px solid var(--bad); border-radius: var(--r-sm); color: var(--bad); font-size: 13px; font-weight: 700; }
+.wt-kept { padding: 4px 8px; border: 1px solid var(--gold2); border-radius: var(--r-sm); color: var(--gold2); font-size: 13px; font-weight: 700; }
+
+.wt-msg { margin: 8px 10px 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-sm); font-size: 15px; font-weight: 600; }
+.wt-err { border-color: var(--bad); color: var(--bad); }
+.wt-ok { border-color: var(--ok); color: var(--ok); }
+.wt-empty { margin: 40px 16px; color: var(--muted); text-align: center; font-size: 16px; }
+.wt-hint { margin: 10px 0 0; color: var(--muted); font-size: 14px; }
+
+/* ---- areas and tables */
+.wt-areas { display: flex; gap: 6px; overflow-x: auto; padding: 10px; scrollbar-width: none; }
+.wt-area { flex: none; min-height: 48px; padding: 0 16px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--muted); font-size: 16px; font-weight: 700; cursor: pointer; }
+.wt-area.on { background: var(--text); border-color: var(--text); color: var(--bg); }
+.wt-dot { display: inline-block; min-width: 22px; margin-inline-start: 6px; padding: 1px 6px; border-radius: 99px; background: var(--gold2); color: var(--on-gold); font-size: 13px; }
+.wt-tables { list-style: none; margin: 0; padding: 0 10px 16px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.wt-table { position: relative; width: 100%; min-height: 84px; display: flex; flex-direction: column; justify-content: space-between; gap: 4px; padding: 8px 10px; text-align: start; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--text); cursor: pointer; }
+.wt-table:active { transform: scale(0.98); }
+.wt-tlabel { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; }
+.wt-tstate { font-size: 13px; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
+.wt-tname { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wt-table.s-free { background: transparent; }
+.wt-table.s-open { border-color: var(--text); }
+.wt-table.s-busy .wt-tstate { color: var(--text); }
+.wt-table.s-ready { background: var(--gold2); border-color: var(--gold2); color: var(--on-gold); }
+.wt-table.s-ready .wt-tstate, .wt-table.s-ready .wt-tname { color: var(--on-gold); }
+.wt-table.s-call { border: 3px solid var(--bad); }
+.wt-table.s-call .wt-tstate { color: var(--bad); }
+.wt-foot { display: flex; gap: 16px; justify-content: center; margin-block-start: auto; padding: 16px; }
+.wt-foot a { color: var(--muted); font-size: 15px; }
+
+/* ---- one table */
+.wt-tabline { display: flex; align-items: center; gap: 8px; padding: 8px 10px; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.wt-tabline > span:first-child { flex: 1; }
+.wt-pill { padding: 3px 8px; border: 1px solid var(--line); border-radius: 99px; font-size: 13px; color: var(--muted); }
+.wt-todo { display: grid; gap: 6px; padding: 0 10px 8px; }
+.wt-todoline { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: var(--r-sm); font-size: 15px; font-weight: 600; }
+.wt-todoline span { flex: 1; }
+.wt-todoline.ready { background: var(--gold2); color: var(--on-gold); }
+.wt-todoline.call { border: 2px solid var(--bad); }
+.wt-todoline button { min-height: 44px; padding: 0 14px; border: 0; border-radius: var(--r-sm); background: var(--text); color: var(--bg); font-size: 15px; font-weight: 700; cursor: pointer; }
+
+.wt-cats { position: sticky; inset-block-start: 56px; z-index: 2; display: flex; gap: 6px; overflow-x: auto; padding: 8px 10px; background: var(--bg); scrollbar-width: none; }
+.wt-cat { flex: none; min-height: 48px; padding: 0 14px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--text); font-size: 15px; font-weight: 700; cursor: pointer; }
+.wt-cat.on { background: var(--text); border-color: var(--text); color: var(--bg); }
+.wt-dishes { list-style: none; margin: 0; padding: 4px 10px 12px; display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.wt-dish { position: relative; width: 100%; min-height: 76px; display: flex; flex-direction: column; justify-content: space-between; gap: 6px; padding: 10px; text-align: start; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--text); cursor: pointer; }
+.wt-dish:active:not(:disabled) { transform: scale(0.98); background: var(--surface2); }
+.wt-dish:disabled { opacity: 0.4; cursor: not-allowed; }
+.wt-dname { font-size: 15px; font-weight: 700; line-height: 1.25; }
+.wt-dprice { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.wt-count { position: absolute; inset-block-start: 6px; inset-inline-end: 6px; min-width: 26px; padding: 2px 7px; border-radius: 99px; background: var(--gold2); color: var(--on-gold); font-size: 14px; text-align: center; }
+
+.wt-bill { padding: 4px 14px 12px; }
+.wt-bill ul { list-style: none; margin: 0; padding: 0; }
+.wt-bill li, .wt-billrow { display: flex; justify-content: space-between; gap: 10px; padding: 8px 0; border-block-end: 1px solid var(--line); font-size: 15px; font-variant-numeric: tabular-nums; }
+.wt-billrow { margin: 0; }
+.wt-billrow.total { font-size: 18px; font-weight: 700; border-block-end: 0; }
+
+/* ---- ticket and send */
+.wt-ticket { position: fixed; inset-inline: 0; inset-block-end: 76px; z-index: 4; max-height: 50dvh; overflow-y: auto; padding: 6px 10px; background: var(--surface); border-block-start: 1px solid var(--line); }
+.wt-ticket ul { list-style: none; margin: 0; padding: 0; }
+.wt-ticket li { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-block-end: 1px solid var(--line); }
+.wt-lname { flex: 1; font-size: 15px; font-weight: 600; }
+.wt-lname small { display: block; color: var(--muted); font-weight: 400; }
+.wt-step { display: inline-flex; align-items: center; gap: 6px; }
+.wt-step button { width: 44px; height: 44px; border: 1px solid var(--line); border-radius: var(--r-sm); background: transparent; color: var(--text); font-size: 22px; cursor: pointer; }
+.wt-step b { min-width: 22px; text-align: center; font-variant-numeric: tabular-nums; }
+.wt-send { position: fixed; inset-inline: 0; inset-block-end: 0; z-index: 5; display: flex; gap: 8px; padding: 10px 10px max(10px, env(safe-area-inset-bottom)); background: var(--bg); border-block-start: 1px solid var(--line); }
+.wt-sum { flex: 1; min-height: 56px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--r-sm); background: transparent; color: var(--text); font-size: 15px; font-weight: 600; text-align: start; font-variant-numeric: tabular-nums; cursor: pointer; }
+.wt-sum:disabled { color: var(--muted); cursor: default; }
+.wt-go { min-height: 56px; min-width: 110px; padding: 0 18px; border: 0; border-radius: var(--r-sm); background: var(--ok); color: var(--bg); font-size: 18px; font-weight: 800; cursor: pointer; }
+.wt-go:disabled { opacity: 0.4; cursor: not-allowed; }
+
+/* ---- options sheet */
+.wt-scrim { position: fixed; inset: 0; z-index: 10; display: flex; align-items: flex-end; background: rgb(0 0 0 / 0.55); }
+.wt-sheet { width: 100%; max-height: 85dvh; overflow-y: auto; padding: 14px 12px max(14px, env(safe-area-inset-bottom)); background: var(--bg); border-radius: var(--r-lg) var(--r-lg) 0 0; }
+.wt-sheet h2 { margin: 0 0 8px; font-size: 19px; }
+.wt-sheet fieldset { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; padding: 0; border: 0; }
+.wt-sheet legend { margin-block-end: 6px; color: var(--muted); font-size: 14px; font-weight: 700; }
+.wt-opt { min-height: 48px; padding: 0 14px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--text); font-size: 15px; font-weight: 600; cursor: pointer; }
+.wt-opt.on { background: var(--text); border-color: var(--text); color: var(--bg); }
+.wt-sheetgo { display: flex; gap: 8px; justify-content: flex-end; }
+.wt-sheetgo > button:first-child { min-height: 56px; padding: 0 16px; border: 1px solid var(--line); border-radius: var(--r-sm); background: transparent; color: var(--text); font-size: 16px; cursor: pointer; }
+
+@media (min-width: 560px) {
+  .wt-tables { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
+  .wt-dishes { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
+}
+/* Often ordered with this (upsell switch): just above the Send bar. */
+.wt-upsell { position: fixed; inset-inline: 0; inset-block-end: calc(64px + env(safe-area-inset-bottom)); z-index: 5; display: flex; gap: 6px; overflow-x: auto; padding: 8px 10px; background: var(--bg); border-block-start: 1px dashed var(--line); }
+.wt-upsell button { flex: none; min-height: 40px; padding: 6px 14px; border: 1px solid var(--gold); border-radius: 999px; background: transparent; color: var(--text); font: inherit; }
+
+.wt-print { width: 100%; min-height: 52px; margin-top: 12px; border: 0; border-radius: var(--r-sm); background: var(--text); color: var(--bg); font-size: 17px; font-weight: 700; cursor: pointer; }
+
+/* Sunmi V2s polish (5.5" screen): a quiet hint above the tables, buttons always in the plain sans (the language
+   button carried lang="en" and picked up the serif display face), and a one-line practice strip. */
+.wt-hint { margin: 2px 12px 8px; font-size: 14px; color: var(--muted); }
+/* :root:root outranks the guest pages' .type-inscribed [lang="ar"] [lang="en"] serif rule. */
+:root:root :is(.wt-bar, .tl-top, .kd-head) :is(.wt-tool, .tl-btn, .kd-btn, [lang="en"]) { font-family: var(--sans); font-weight: 600; letter-spacing: 0; text-transform: none; font-variant: normal; }
+@media (max-width: 480px) {
+  .practice-bar { flex-wrap: nowrap; gap: 8px; padding: 6px 10px; font-size: 13px; }
+  .practice-bar span { display: none; }
+  .practice-bar button { min-height: 32px; padding: 2px 10px; }
+}
+
+/* Options like the guest menu: a chip on dishes that have them, the price as it adds up, a note and how many. */
+.wt-hasopts { display: inline-block; margin-inline-start: 8px; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--gold-dim); color: var(--gold2); font-size: 12px; font-style: normal; font-weight: 600; }
+.wt-sheetprice { margin: -4px 0 10px; font-size: 16px; font-weight: 700; color: var(--gold2); }
+.wt-note { width: 100%; min-height: 48px; margin-block: 6px 12px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--r-sm); background: rgb(0 0 0 / 0.25); color: var(--text); font: inherit; font-size: 16px; }
+.wt-sheetqty { display: inline-flex; align-items: center; gap: 6px; }
+.wt-sheetqty button { min-width: 44px; min-height: 44px; }
+.wt-sheetgo { flex-wrap: wrap; align-items: center; justify-content: space-between; }
+.wt-sheetgo .wt-go { flex: 1 1 100%; }
+/* 0063: menu search and the "add a drink?" prompt */
+.wt-find { display: block; padding: 8px 10px 0; }
+.wt-find input { width: 100%; min-height: 48px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: inherit; font: inherit; font-size: 17px; }
+.wt-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.wt-combo small { width: 100%; font-weight: 700; }
+
+/* Dish photos on the waiter's phone (Saad, 22 Dec 2026): the small version, across the top of the tile. */
+.wt-dphoto { display: block; width: calc(100% + 20px); margin: -10px -10px 2px; aspect-ratio: 4 / 3; object-fit: cover; border-radius: inherit; border-end-start-radius: 0; border-end-end-radius: 0; background: var(--surface2); }
+.wt-dish { overflow: hidden; }
+.wt-dphoto { height: 110px; aspect-ratio: auto; }

@@ -1,0 +1,51 @@
+/*
+ * The extras sheet (till, waiter's phone, owner preview). Phones: a sheet from the bottom. Tablets and up: a panel in
+ * the middle. The header and the Add bar never scroll away; only the options scroll. Every target is 48 px or more.
+ */
+.xs-scrim { position: fixed; inset: 0; z-index: 60; display: flex; align-items: flex-end; justify-content: center; background: rgb(0 0 0 / 0.55); }
+.xs { display: flex; flex-direction: column; width: 100%; max-height: 92dvh; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-block-end: 0; border-radius: var(--r-lg) var(--r-lg) 0 0; font-family: var(--sans); }
+.xs-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 16px 18px 12px; border-block-end: 1px solid var(--line); }
+.xs-title { min-width: 0; }
+.xs-head h2 { margin: 0; font: 600 22px/1.2 var(--serif); }
+.xs-head h2:focus { outline: none; }
+.xs-allergens { margin: 4px 0 0; font-size: 14px; font-weight: 600; color: var(--bad); }
+.xs-close { flex: none; min-height: 48px; padding: 0 16px; border: 1px solid var(--line); border-radius: var(--r-sm); background: transparent; color: var(--text); font: 600 16px/1 var(--sans); cursor: pointer; }
+.xs-body { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 18px 16px; overscroll-behavior: contain; }
+.xs-group { margin: 14px 0 0; padding: 0; border: 0; }
+.xs-group legend { display: flex; width: 100%; align-items: baseline; justify-content: space-between; gap: 10px; margin-block-end: 8px; font-weight: 700; font-size: 16px; }
+.xs-group legend small { font-size: 13.5px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
+.xs-group legend small.xs-req { color: var(--gold2); }
+.xs-group.need legend small { color: var(--bad); }
+.xs-opts { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.xs-opt { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 52px; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--text); font: 600 15.5px/1.25 var(--sans); text-align: start; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.xs-opt small { flex: none; color: var(--muted); font-size: 13.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.xs-opt.on { border-color: var(--text); background: var(--surface2); box-shadow: inset 0 0 0 1px var(--text); }
+.xs-opt.xs-no.on { border-color: var(--bad); box-shadow: inset 0 0 0 1px var(--bad); color: var(--bad); }
+.xs-opt:disabled { opacity: 0.45; cursor: not-allowed; }
+.xs-oname { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+/* An extra taken more than once: name and its own + and − on one row, wide enough on a phone. */
+.xs-many { cursor: default; grid-column: span 2; }
+@media (max-width: 420px) { .xs-many { grid-column: 1 / -1; } }
+.xs-step { display: inline-flex; align-items: center; gap: 4px; }
+.xs-step button { width: 48px; height: 48px; border: 1px solid var(--line); border-radius: var(--r-sm); background: transparent; color: var(--text); font-size: 22px; line-height: 1; cursor: pointer; }
+.xs-step button:disabled { opacity: 0.4; cursor: not-allowed; }
+.xs-step b { min-width: 28px; text-align: center; font-size: 18px; font-variant-numeric: tabular-nums; }
+.xs-foot { display: flex; align-items: center; gap: 12px; padding: 12px 18px max(12px, env(safe-area-inset-bottom)); border-block-start: 1px solid var(--line); background: var(--bg); }
+.xs-add { flex: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; padding: 0 18px; border: 1px solid var(--text); border-radius: var(--r-sm); background: var(--text); color: var(--bg); font: 700 17px/1.2 var(--sans); cursor: pointer; }
+.xs-add[aria-disabled="true"] { opacity: 0.55; }
+.xs-add b { font-variant-numeric: tabular-nums; }
+.xs-preview { max-height: none; border: 1px solid var(--line); border-radius: var(--r-lg); }
+
+@media (min-width: 700px) {
+  .xs-scrim { align-items: center; padding: 24px; }
+  .xs { width: min(640px, 100%); max-height: min(88dvh, 900px); border-block-end: 1px solid var(--line); border-radius: var(--r-lg); }
+  .xs-opts { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+}
+.xs-note { width: 100%; min-height: 48px; margin-block-start: 16px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--r-sm); background: transparent; color: inherit; font: inherit; font-size: 16px; }
+
+/* What the dish is: its photo and the menu's own description, above the extras. */
+.xs-desc { margin: 6px 0 0; font-size: 15px; line-height: 1.45; color: var(--muted); }
+.xs-photo { display: block; width: 100%; max-height: 200px; object-fit: cover; border-radius: 12px; margin-block-end: 12px; }
+
+/* Fixed fallbacks: the Sunmi's older browser does not know dvh. */
+.xs { max-height: 92vh; max-height: 92dvh; }

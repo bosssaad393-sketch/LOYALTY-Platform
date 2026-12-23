@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Majlis games</title>
+<meta name="claude:search" content="A pack of three classic table games for guests waiting for their food at a restaurant: XO (tic-tac-toe), Gulf partnership dominoes, the Baloot card game, each against friendly computer players. Dark glass interface with mint highlights and ivory cards, in English and Arabic.">
+<link rel="stylesheet" href="/games/style.css">
+</head>
+<body>
+<header class="bar">
+  <button class="ghost" id="back" hidden>‹ <span data-t="games">Games</span></button>
+  <span class="brand" id="crumb">Majlis</span>
+  <span class="end2"><button class="ghost q" id="help" hidden aria-label="How to play">?</button><button class="ghost" id="lang">العربية</button></span>
+</header>
+<main id="app"><p class="loading">Loading…</p></main>
+<div class="sheet-wrap" id="sheet" hidden><div class="sheet" id="sheetBody"></div></div>
+<div class="toast" id="toast" role="status"></div>
+<script src="/games/xo.js"></script>
+<script src="/games/domino.js"></script>
+<script src="/games/baloot.js"></script>
+<script src="/games/blackjack.js"></script>
+<script src="/games/app.js"></script>
+</body>
+</html>

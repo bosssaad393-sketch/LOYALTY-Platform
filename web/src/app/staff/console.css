@@ -1,0 +1,118 @@
+/*
+ * Staff screens (till, kitchen, waiter, supplies, shift): frosted glass over the venue photo, no yellow fills
+ * (Saad, 22 Dec 2026: "remove the yellow AI look, I need it glassy" + "keep it simple so staff understand everything").
+ * Rules: the photo shows behind (glass.css draws it on body::before); only the big panes blur (one blur each, so the
+ * Samsung / Sunmi tablets stay smooth); cards are clear glass with white text; what needs action is SOLID WHITE with
+ * dark text (a new order, the main button); red = late. Plain rgb() values: no color-mix() on the Sunmi browser.
+ * Every rule starts with :root so it wins whatever order the files load in.
+ */
+:root :is(.tl, .kd, .wt) { background: transparent; color: #fff; }
+:root :is(.tl-top, .wt-bar, .kd-head) { background: rgb(0 0 0 / 0.45); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border-block-end: 1px solid rgb(255 255 255 / 0.14); }
+:root :is(.tl-panel, .tl-queue) { background: rgb(0 0 0 / 0.42); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); }
+:root .tl-panel { border-inline-start: 1px solid rgb(255 255 255 / 0.18); }
+:root .tl-queue { border-inline-end: 1px solid rgb(255 255 255 / 0.18); }
+:root .tl-order { background: rgb(10 20 15 / 0.82); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); }
+
+/* Cards: clear glass, a thin light edge, white text. No blur of their own. */
+:root :is(.tl-tile, .wt-table, .kd-ticket, .tl-round, .tl-call, .sh-report, .sk-row, .tl-dish, .tl-qrow, .tl-banner) {
+  background: rgb(0 0 0 / 0.38); border: 1px solid rgb(255 255 255 / 0.22); color: #fff; box-shadow: none; border-radius: 14px;
+}
+:root :is(.tl-panel, .tl-queue) :is(.tl-round, .tl-qrow, .tl-call, .tl-banner) { background: rgb(255 255 255 / 0.07); }
+:root :is(.tl-tile.free, .wt-table.s-free) { background: rgb(0 0 0 / 0.22); border-color: rgb(255 255 255 / 0.14); }
+:root .tl-tile.open { border-color: rgb(255 255 255 / 0.55); }
+:root :is(.tl-tstate, .tl-ttotal, .tl-qhead small) { color: rgb(255 255 255 / 0.78); }
+
+/* Needs action: solid white, dark text. */
+:root .tl-tile.new, :root .tl-qrow.s-new { background: rgb(255 255 255 / 0.94); border-color: #fff; color: #0d1a14; }
+:root .tl-tile.new :is(.tl-tname, .tl-tstate, .tl-ttotal), :root .tl-qrow.s-new :is(b, small, .tl-qlines) { color: #0d1a14; }
+:root .tl-tile.picked, :root .tl-qrow.picked { outline: 3px solid #fff; outline-offset: 3px; }
+:root .tl-tname { font-size: 24px; font-weight: 800; }
+:root .tl-tstate { font-size: 15px; font-weight: 700; }
+
+/* Buttons: glass pills; the main one solid white; the chosen filter solid white. */
+:root :is(.tl-btn, .kd-btn, .wt-tool, .wt-back, .tl-filters button, .wt-area, .kd-chips button, .tl-scanbtn) {
+  background: rgb(255 255 255 / 0.1); border: 1px solid rgb(255 255 255 / 0.3); color: #fff; border-radius: 999px;
+}
+:root :is(.tl-ordernew, .kd-go.start, .tl-paneltake, .tl-do, .tl-send, .tl-filters button.on, .wt-area.on, .kd-chips button.on) {
+  background: #fff; border-color: #fff; color: #0d1a14; font-weight: 800;
+}
+:root :is(.tl-filters button.on b) { color: #0d1a14; }
+:root .tl-queue .tl-gh b { background: #fff; color: #0d1a14; }
+/* The small gold accents too: white instead. */
+:root .tl-round.new, :root .tl-dish.has { border-color: #fff; }
+:root :is(.tl-round.new .tl-status, .tl-lines small, .tl-tile.held .tl-tstate) { color: #fff; }
+:root .tl-dish b { background: #fff; color: #0d1a14; }
+:root .tl-change .tl-do, :root .tl-change .tl-btn.tl-do { background: #fff; border-color: #fff; color: #0d1a14; }
+:root .tl-tile.held { border-color: rgb(255 255 255 / 0.6); }
+:root .tl-filters { background: transparent; }
+
+/* Small tablets (Saad, 22 Dec 2026: "make things smaller so it fits the small tablet they have"): landscape up to
+   1280 px wide, or short screens. Everything a size down; buttons stay 40 px+ so a finger still hits them. */
+@media (min-width: 900px) and (max-width: 1280px), (min-width: 900px) and (max-height: 700px) {
+  :root .tl:not(.dv) { font-size: 14px; }
+  :root .tl:not(.dv) .tl-top { padding: 6px 12px; gap: 6px 10px; }
+  :root .tl:not(.dv) :is(.tl-btn, .tl-filters button, .tl-scanbtn, .tl-ordernew, .rv-open) { min-height: 40px; padding-inline: 12px; font-size: 14px; }
+  :root .tl:not(.dv) .tl-ordernew { font-size: 15px; padding-inline: 18px; }
+  :root .tl:not(.dv) .tl-filters { padding-block: 8px 6px; gap: 6px; }
+  :root .tl:not(.dv) .tl-floor { padding: 0 12px 16px; }
+  :root .tl:not(.dv) .tl-tiles { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; }
+  :root .tl:not(.dv) .tl-tile { min-height: 70px; padding: 6px 8px; border-radius: 10px; }
+  :root .tl:not(.dv) .tl-tname { font-size: 19px; }
+  :root .tl:not(.dv) :is(.tl-tstate, .tl-ttotal) { font-size: 12px; }
+  :root .tl:not(.dv) .tl-queue { padding: 10px; gap: 6px; }
+  :root .tl:not(.dv) .tl-qrow { min-height: 0; padding: 8px 10px; gap: 3px; }
+  :root .tl:not(.dv) .tl-qhead b { font-size: 17px; }
+  :root .tl:not(.dv) .tl-qlines { font-size: 13px; }
+  :root .tl:not(.dv) .tl-phead { padding: 10px 12px 8px; }
+  :root .tl:not(.dv) .tl-phead h2 { font-size: 22px; }
+  :root .tl:not(.dv) .tl-pbody { padding: 4px 12px 16px; }
+  :root .tl:not(.dv) .tl-quiet { min-height: 36px; font-size: 13px; }
+  :root .tl:not(.dv) .tl-body:not(.has-panel) { grid-template-columns: 230px minmax(0, 1fr); }
+  :root .tl:not(.dv) .tl-body.has-panel { grid-template-columns: 220px minmax(0, 1fr) 320px; }
+}
+
+/* Guest calls (waiter, bill, coal): one small square each under the header (Saad, 22 Dec 2026). */
+:root .tl-calls { list-style: none; margin: 0; padding: 8px 12px 0; display: flex; flex-wrap: wrap; gap: 8px; }
+:root .tl-callmsg { width: 92px; display: grid; gap: 4px; padding: 6px; border-radius: 14px; background: #fff; color: #0d1a14; }
+:root .tl-callmsg.late { box-shadow: inset 0 0 0 3px #d9534f; }
+:root .tl-callopen { display: grid; justify-items: center; gap: 2px; padding: 4px 0 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+:root .tl-callopen b { font-size: 24px; line-height: 1; }
+:root .tl-callopen span { font-size: 13px; font-weight: 700; }
+:root .tl-callopen small { font-size: 12px; opacity: 0.7; }
+:root .tl-calldone { min-height: 32px; border: 0; border-radius: 10px; background: #0d1a14; color: #fff; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+:root .tl-calls { gap: 6px; padding: 6px 10px 0; }
+:root .tl-callmsg { padding: 5px; border-radius: 12px; gap: 3px; }
+:root .dv-calls { padding: 0 0 4px; }
+
+/* Till order cards = the owner's "Being ordered now" cards (Saad, 22 Dec 2026: every design follows that look). */
+:root .tl-cards { --ow-rule: rgb(var(--gold-rgb) / 0.18); --ow-frame: rgb(var(--gold-rgb) / 0.3); min-width: 0; overflow-y: auto; padding: 12px; }
+:root .tl-cards .oo-live { grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 12px; }
+:root .tl-cards .tl-ocard { cursor: pointer; padding: 16px; }
+:root .tl-cards .tl-ocard.picked { outline: 2px solid var(--gold2); outline-offset: 2px; }
+:root .tl-cards .tl-callmsg { width: auto; min-height: 0; background: var(--surface); color: var(--text); border: 1px solid var(--ow-frame); border-inline-start: 3px solid var(--gold); border-radius: var(--r-tight); }
+:root .tl-cards .tl-callmsg.late { box-shadow: none; border-inline-start-color: var(--bad); }
+:root .tl-cards .tl-callopen b { font: 600 var(--fs-2xl)/1.2 var(--serif); }
+:root .tl-cards .tl-callopen span { color: var(--gold2); font-size: 16px; }
+:root .tl-cards .tl-calldone { background: var(--gold2); color: var(--on-gold); }
+:root .tl:not(.dv) .tl-body.is-cards:not(.has-panel) { grid-template-columns: minmax(0, 1fr); }
+:root .tl:not(.dv) .tl-body.is-cards.has-panel { grid-template-columns: minmax(0, 1fr) 360px; }
+:root .tl-boardsw { display: inline-flex; gap: 4px; }
+:root .tl-boardsw button { min-height: 40px; padding: 0 14px; border: 1px solid rgb(255 255 255 / 0.3); border-radius: 999px; background: transparent; color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+:root .tl-boardsw button.on { background: #fff; color: #0d1a14; border-color: #fff; }
+
+/* From the extras build: the order screen is worked on for minutes, so the till behind must not show through; the demo strip sits under open sheets. */
+:root .tl-order { background: rgb(var(--shade-rgb) / 0.94); backdrop-filter: blur(26px) saturate(1.2); -webkit-backdrop-filter: blur(26px) saturate(1.2); }
+:root body:has(:is(.tl-scrim, .wt-sheet, [role=dialog])) .practice-bar { z-index: 25; }
+/* Small dish pictures on the order cards. */
+:root .tl-cards .oo-dishes li { display: flex; align-items: center; gap: 8px; }
+:root .tl-cards .tl-othumb { flex: none; width: 34px; height: 34px; border-radius: 6px; object-fit: cover; background: rgb(255 255 255 / 0.06); }
+:root .tl-cards .oo-dishes b { min-width: 2.2em; }
+/* Menu photos on every dish line of the till and the Sunmi (22 Dec 2026). */
+:root .tl .tl-othumb { flex: none; inline-size: 34px; block-size: 34px; border-radius: 6px; object-fit: cover; background: rgb(255 255 255 / 0.06); display: inline-block; vertical-align: middle; }
+:root .tl .tl-pline { display: flex; align-items: center; gap: 8px; }
+:root .tl .tl-pline > span + span { margin-inline-start: auto; }
+:root .tl .tl-thumbs { display: flex; gap: 4px; flex-wrap: wrap; }
+:root .tl .tl-thumbs .tl-othumb { inline-size: 28px; block-size: 28px; }
+:root .tl .tl-thumbs i.tl-othumb { display: none; }
+:root .tl .tl-tline { align-items: center; gap: 8px; }
+:root .tl .tl-tline { grid-template-columns: auto minmax(0, 1fr) auto auto; }

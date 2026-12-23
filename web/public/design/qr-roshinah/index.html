@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Al Roshinah QR cards: three options</title>
+<style>
+  /* The app's own font files (served by the local sample app), so this sheet shows the real faces. */
+  @font-face { font-family: "Cinzel"; src: url(/_next/static/media/a273567b21a7c318.woff2) format("woff2"); font-weight: 400 900; }
+  @font-face { font-family: "Hanken Grotesk"; src: url(/_next/static/media/313510e2713fb214.woff2) format("woff2"); font-weight: 100 900; }
+  @font-face { font-family: "Noto Kufi Arabic"; src: url(/_next/static/media/f8db967ce76dbfa8-s.woff2) format("woff2"); font-weight: 100 900; }
+  :root { --green: #013220; --deep: #01261a; --ivory: #faf8f3; --gold: #c9a96e; --ink: #10201a;
+    --display: "Cinzel", Georgia, serif; --sans: "Hanken Grotesk", system-ui, sans-serif; --ar: "Noto Kufi Arabic", system-ui, sans-serif; }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { width: 1440px; }
+  body { background: #e9e6df; color: var(--ink); font: 15px/1.5 var(--sans); }
+  main { width: 1440px; margin: 0; padding: 40px 48px 56px; }
+  h1 { font: 500 30px/1.1 var(--display); letter-spacing: .04em; color: var(--green); }
+  .lede { margin-top: 8px; max-width: 80ch; color: #4d5a54; }
+  .grid { display: grid; grid-template-columns: 96px repeat(3, 400px); gap: 36px 40px; justify-content: space-between; margin-top: 28px; align-items: start; }
+  .col-h { font: 600 15px/1.3 var(--sans); color: var(--green); }
+  .col-h b { display: inline-block; min-width: 26px; height: 26px; margin-inline-end: 8px; border-radius: 50%; background: var(--green); color: var(--ivory); font: 600 14px/26px var(--sans); text-align: center; }
+  .col-h span { display: block; margin-top: 4px; font-weight: 400; color: #4d5a54; }
+  .row-h { align-self: center; font: 600 13px/1.3 var(--sans); letter-spacing: .12em; text-transform: uppercase; color: #4d5a54; }
+
+  /* ---- one card: A6 portrait, everything sized from its own width ---- */
+  .card { container-type: inline-size; position: relative; width: 400px; aspect-ratio: 105 / 148; overflow: hidden; box-shadow: 0 10px 30px rgba(1, 38, 26, .22); }
+  .face { position: absolute; inset: 0; overflow: hidden; }
+  .face > * { position: absolute; left: 0; right: 0; text-align: center; }
+  .wm { height: 15cqw; background: currentColor; -webkit-mask: url(../../venues/roshinah/wordmark.png) center / contain no-repeat; mask: url(../../venues/roshinah/wordmark.png) center / contain no-repeat; }
+  .kick { font: 500 3.3cqw/1 var(--sans); letter-spacing: .26em; text-transform: uppercase; }
+  .kick [lang=ar] { font-family: var(--ar); letter-spacing: 0; }
+  .num { font: 500 19cqw/1 var(--display); }
+  .head { font: 500 5.8cqw/1.12 var(--display); letter-spacing: .03em; white-space: nowrap; }
+  .head-ar { font: 500 5.6cqw/1.3 var(--ar); }
+  .qr { display: block; }
+  .say { font: 500 3.5cqw/1.4 var(--sans); padding: 0 12cqw; }
+  .say [lang=ar] { display: block; margin-top: .6cqw; font: 500 3.5cqw/1.6 var(--ar); }
+  .by { font: 500 2.5cqw/1 var(--sans); letter-spacing: .22em; text-transform: uppercase; }
+
+  /* ---- 1. Niche: the green plaster wall, the code set in its arch ---- */
+  .o1 { color: var(--ivory); background: var(--deep) url(../../venues/roshinah/card.webp) -131cqw 0 / 240cqw auto no-repeat; }
+  .o1::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(1,30,20,.35), rgba(1,30,20,0) 22%, rgba(1,30,20,0) 80%, rgba(1,30,20,.55)); pointer-events: none; }
+  .o1 .wm { top: 5.5cqw; height: 13cqw; z-index: 1; }
+  .o1 .kick { top: 36cqw; color: var(--gold); }
+  .o1 .num { top: 41cqw; font-size: 16cqw; color: var(--ivory); }
+  .o1 .head { top: 40cqw; font-size: 4.6cqw; }
+  .o1 .head-ar { top: 48cqw; font-size: 4.4cqw; color: var(--gold); }
+  .o1 .plate { top: 62cqw; left: 29cqw; right: 29cqw; aspect-ratio: 1; padding: 2.4cqw; background: var(--ivory); border-radius: 1.2cqw; }
+  .o1 .say { top: 107cqw; padding: 0 19cqw; font-size: 3cqw; }
+  .o1 .say [lang=ar] { font-size: 3cqw; }
+  .o1 .by { bottom: 5cqw; z-index: 1; color: color-mix(in srgb, var(--ivory) 78%, transparent); }
+
+  /* ---- 2. Ivory: paper, green ink, one gold line ---- */
+  .o2 { background: var(--ivory); color: var(--green); }
+  .o2::before { content: ""; position: absolute; inset: 4cqw; border: .3cqw solid var(--gold); }
+  .o2 .wm { top: 10cqw; height: 14cqw; }
+  .o2 .kick { top: 31cqw; }
+  .o2 .num { top: 37cqw; }
+  .o2 .head { top: 38cqw; }
+  .o2 .head-ar { top: 47.5cqw; }
+  .o2 .qr { top: 60cqw; left: 26cqw; right: 26cqw; width: 48cqw; }
+  .o2 .say { top: 111cqw; color: var(--ink); }
+  .o2 .rule { top: 125.5cqw; left: 44cqw; right: 44cqw; height: .3cqw; background: var(--gold); }
+  .o2 .by { bottom: 8cqw; color: #5d6b64; }
+
+  /* ---- 3. Palm: the lit wall above, an ivory arch holding the code ---- */
+  .o3 { color: var(--green); background: var(--deep) url(../../venues/roshinah/glass-portrait.webp) 0 0 / 100% auto no-repeat; }
+  .o3 .wm { top: 6cqw; height: 13cqw; color: var(--ivory); }
+  .o3 .arch { top: 27cqw; left: 9cqw; right: 9cqw; bottom: 9cqw; background: var(--ivory); border-radius: 41cqw 41cqw 1.2cqw 1.2cqw; box-shadow: 0 2cqw 6cqw rgba(0,0,0,.35); }
+  .o3 .kick { top: 40cqw; }
+  .o3 .num { top: 45cqw; font-size: 16cqw; }
+  .o3 .head { top: 45cqw; font-size: 4.9cqw; }
+  .o3 .head-ar { top: 53cqw; font-size: 4.6cqw; }
+  .o3 .qr { top: 65cqw; left: 29cqw; right: 29cqw; width: 42cqw; }
+  .o3 .say { top: 110cqw; padding: 0 16cqw; font-size: 3.2cqw; color: var(--ink); }
+  .o3 .say [lang=ar] { font-size: 3.2cqw; }
+  .o3 .by { bottom: 12.5cqw; color: #5d6b64; }
+  .note { margin-top: 28px; color: #4d5a54; max-width: 96ch; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Al Roshinah QR cards</h1>
+  <p class="lede">Three looks, each as a table card and a till card. Pick a number. The codes here are samples; the real ones are made per table when we print.</p>
+
+  <div class="grid">
+    <span></span>
+    <p class="col-h"><b>1</b>Niche<span>The green plaster wall, the code set in its arch. Print shop.</span></p>
+    <p class="col-h"><b>2</b>Ivory<span>Paper, green ink, one gold line. Cheapest to print, easiest to scan.</span></p>
+    <p class="col-h"><b>3</b>Palm<span>The lit wall above, an ivory arch holding the code. Print shop.</span></p>
+
+    <p class="row-h">Table</p>
+    <div class="card o1" data-kind="table"></div>
+    <div class="card o2" data-kind="table"></div>
+    <div class="card o3" data-kind="table"></div>
+
+    <p class="row-h">By the till</p>
+    <div class="card o1" data-kind="till"></div>
+    <div class="card o2" data-kind="till"></div>
+    <div class="card o3" data-kind="till"></div>
+  </div>
+  <p class="note">Every card says "Powered by Orbyn" under the code. The real kit is at /owner/qr-kit (looks: niche, ivory, palm); this sheet is the first draft of it.</p>
+</main>
+<script src="qr-data.js"></script>
+<script>
+  const Q = 4;
+  const code = (k, ink) => { const { size, d } = window.QR[k]; return `<svg class="qr" role="img" aria-label="Sample QR code" viewBox="${-Q} ${-Q} ${size + Q * 2} ${size + Q * 2}"><rect x="${-Q}" y="${-Q}" width="${size + Q * 2}" height="${size + Q * 2}" fill="#faf8f3"/><path d="${d}" fill="${ink}"/></svg>`; };
+  for (const el of document.querySelectorAll(".card")) {
+    const till = el.dataset.kind === "till";
+    const look = el.classList.contains("o1") ? 1 : el.classList.contains("o2") ? 2 : 3;
+    el.classList.remove("o1", "o2", "o3");
+    const qr = code(till ? "till" : "table", look === 1 ? "#0b1a14" : "#013220");
+    const title = till
+      ? `<p class="head">Your loyalty card</p><p class="head-ar" lang="ar" dir="rtl">بطاقة الولاء</p>`
+      : `<p class="kick">Table <span aria-hidden="true">·</span> <span lang="ar">طاولة</span></p><p class="num">7</p>`;
+    const say = till
+      ? `<p class="say">Scan to get your card. No app needed.<span lang="ar" dir="rtl">امسح الرمز لتحصل على بطاقتك. بدون تطبيق.</span></p>`
+      : `<p class="say" style="letter-spacing:.12em;text-transform:uppercase;font-weight:600;font-size:3cqw">Menu · Loyalty card · Review<span lang="ar" dir="rtl" style="letter-spacing:0;font-weight:500">القائمة · بطاقة الولاء · قيّمنا</span></p>`;
+    el.innerHTML = `<div class="face o${look}">` +
+      (look === 3 ? `<div class="arch"></div>` : "") +
+      `<div class="wm" role="img" aria-label="Al Roshinah"></div>` + title +
+      (look === 1 ? `<div class="plate">${qr}</div>` : qr) + say +
+      (look === 2 ? `<div class="rule"></div>` : "") +
+      `<p class="by">Powered by Orbyn</p></div>`;
+  }
+</script>
+</body>
+</html>

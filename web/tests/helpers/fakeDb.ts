@@ -37,7 +37,29 @@ export function makeDb(state: FakeState) {
         hits.push({ bucket: args.p_bucket, at: Date.now() });
         return { data: true, error: null };
       }
-      return { data: null, error: { message: `${fn} is not in the test stand-in` } };
+      // stock_move (0055): on_hand and the log in one step. "missing:stock_move" in failing = a database without 0055.
+      if (fn === "stock_move" && !state.failing.has("missing:stock_move")) {
+        const item = (state.tables.stock_items ??= []).find((s) => s.id === args.p_stock && s.venue_id === args.p_venue);
+        if (!item) return { data: null, error: null };
+        const cur = Number(item.on_hand ?? 0), q = Number(args.p_qty);
+        const r3 = (n: number) => Math.round(n * 1000) / 1000;
+        const delta = args.p_kind === "receive" ? r3(q) : args.p_kind === "count" ? r3(q - cur) : r3(-q);
+        const moves = (state.tables.stock_moves ??= []);
+        if (args.p_kind === "sale" && moves.some((m) => m.kind === "sale" && m.order_id === args.p_order && m.stock_id === item.id)) return { data: cur, error: null };
+        moves.push({ id: `mv-${moves.length + 1}`, venue_id: args.p_venue, stock_id: item.id, kind: args.p_kind, delta, order_id: args.p_order ?? null, note: args.p_note ?? null, staff_id: args.p_staff ?? null, created_at: new Date().toISOString() });
+        item.on_hand = r3(cur + delta);
+        return { data: item.on_hand, error: null };
+      }
+      // bag_scan (0058): one row per venue per day, the count goes up.
+      if (fn === "bag_scan") {
+        const day = new Date(Date.now() + 3 * 3600_000).toISOString().slice(0, 10);
+        const rows = (state.tables.bag_scans ??= []);
+        const row = rows.find((r) => r.venue_id === args.p_venue && r.day === day);
+        if (row) row.scans = Number(row.scans) + 1; else rows.push({ venue_id: args.p_venue, day, scans: 1 });
+        return { data: null, error: null };
+      }
+      // Like PostgREST for a function the database does not have.
+      return { data: null, error: { code: "PGRST202", message: `Could not find the function public.${fn} (${fn} is not in the test stand-in)` } };
     },
     from(table: string) {
       const filters: ((r: Row) => boolean)[] = [];
@@ -86,7 +108,8 @@ export function makeDb(state: FakeState) {
           // Orders and log lines get their time from the clock too, as they do in the database.
           const defaults: Row = table === "offers" ? { sent_at: new Date().toISOString(), withdrawn_at: null }
             : table === "orders" ? { status: "new", created_at: new Date().toISOString() }
-            : table === "audit_log" ? { created_at: new Date().toISOString() } : {};
+            : table === "audit_log" ? { created_at: new Date().toISOString() }
+            : table === "tabs" ? { status: "open", opened_at: new Date().toISOString() } : {};
           // Ids look like the database's UUIDs (routes check for that); the last part counts up so tests can still read them.
           const added = (Array.isArray(payload) ? payload : [payload]).map((p) => ({ id: `ffffffff-0000-4000-8000-${String(++seq).padStart(12, "0")}`, ...defaults, ...(p as Row) }));
           rows.push(...added);
@@ -151,6 +174,11 @@ export function makeDb(state: FakeState) {
         in(c: string, list: unknown[]) {
           filters.push((r) => list.includes(r[c]));
           described.push(`in ${c}`);
+          return b;
+        },
+        lt(c: string, v: string) {
+          filters.push((r) => r[c] !== null && r[c] !== undefined && String(r[c]) < v);
+          described.push(`lt ${c}`);
           return b;
         },
         gte(c: string, v: string) {

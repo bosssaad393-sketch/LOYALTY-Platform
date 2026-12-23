@@ -2,9 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import jsQR from "jsqr";
+import { useT } from "@/lib/uiLang";
 
 /** Back camera + jsQR. Calls onCode once with the decoded text, then stops the camera. */
 export default function QrScanner({ onCode, onClose }: { onCode: (text: string) => void; onClose: () => void }) {
+  const t = useT();
   const video = useRef<HTMLVideoElement>(null);
   const [error, setError] = useState("");
   const [found, setFound] = useState(false);
@@ -47,7 +49,7 @@ export default function QrScanner({ onCode, onClose }: { onCode: (text: string) 
         }
         raf = requestAnimationFrame(tick);
       })
-      .catch(() => setError("The camera is not available. Type the 4-digit code instead."));
+      .catch(() => setError(t("The camera is not available. Type the 4-digit code instead.")));
 
     return () => {
       done = true;
@@ -55,7 +57,7 @@ export default function QrScanner({ onCode, onClose }: { onCode: (text: string) 
       cancelAnimationFrame(raf);
       stream?.getTracks().forEach((t) => t.stop());
     };
-  }, [onCode]);
+  }, [onCode, t]);
 
   return (
     <div className={`scan${found ? " scan-found" : ""}`}>
@@ -63,10 +65,10 @@ export default function QrScanner({ onCode, onClose }: { onCode: (text: string) 
         <div className="scan-view">
           <video ref={video} playsInline muted />
           <div className="scan-frame" aria-hidden="true"><u /><u /><u /><u /><i className="scan-line" /></div>
-          <p className="scan-hint" role="status">{found ? "Got it" : "Point at the guest’s card"}</p>
+          <p className="scan-hint" role="status">{found ? t("Got it") : t("Point at the guest’s card")}</p>
         </div>
       )}
-      <button className="btn" type="button" onClick={onClose}>Stop camera</button>
+      <button className="btn" type="button" onClick={onClose}>{t("Stop camera")}</button>
     </div>
   );
 }

@@ -1,0 +1,49 @@
+/* An 80 mm receipt: black on white, one column, printer fonts. The same page reads well on a tablet before printing. */
+@page { size: 80mm auto; margin: 3mm; }
+/* The site's own background and centring are switched off on this page: paper is white and reads left to right. */
+html:has(.rc), body:has(.rc) { background: #fff !important; background-image: none !important; }
+body:has(.rc)::before, body:has(.rc)::after { display: none !important; }
+.rc, .rc * { text-align: start; }
+.rc { box-sizing: content-box; border-radius: 0; box-shadow: none; width: 68mm; margin: 0 auto; padding: 4mm 0; font: 12px/1.35 ui-monospace, "SF Mono", Menlo, Consolas, monospace; color: #000; background: #fff; }
+.rc .rc-head *, .rc .rc-foot * { text-align: center; }
+.rc h1 { font-size: 16px; text-align: center; margin: 0 0 2px; }
+.rc h2 { font-size: 11px; text-align: center; margin: 6px 0; padding: 3px 0; border-block: 1px dashed #000; }
+.rc-head p { text-align: center; margin: 0; }
+.rc-pre { white-space: pre-line; }
+.rc dl { display: grid; grid-template-columns: 1fr auto; gap: 1px 8px; margin: 6px 0; }
+.rc dt, .rc dd { margin: 0; }
+.rc dd, .rc .rc-lines .m { text-align: end; }
+.rc dd { font-variant-numeric: tabular-nums; }
+.rc-lines { width: 100%; border-collapse: collapse; margin: 6px 0; border-top: 1px dashed #000; }
+.rc-lines td { vertical-align: top; padding: 2px 0; }
+.rc-lines .q { width: 2.6em; }
+.rc-lines .m { text-align: end; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.rc-lines .ar { display: block; direction: rtl; text-align: start; }
+.rc-lines .adj td { font-style: italic; }
+.rc-sum { border-top: 1px dashed #000; padding-top: 4px; }
+.rc-sum .tot { font-weight: 700; font-size: 14px; border-top: 1px solid #000; padding-top: 2px; }
+.rc-pay { border-top: 1px dashed #000; padding-top: 4px; }
+.rc-foot { text-align: center; margin-top: 8px; border-top: 1px dashed #000; padding-top: 6px; }
+.rc-noprint { display: flex; gap: 8px; justify-content: center; margin-top: 16px; }
+.rc-noprint button { font: inherit; font-size: 15px; padding: 10px 18px; border: 1px solid #000; background: #fff; border-radius: 8px; }
+@media print { .rc-noprint { display: none; } .rc { padding: 0; } }
+.rc-qr { text-align: center; border-top: 1px dashed #000; padding-top: 6px; margin-top: 6px; }
+.rc-qr img { width: 46mm; height: auto; display: block; margin: 4px auto; }
+.rc-qr p { margin: 2px 0; }
+/* The guest's rating under their WhatsApp receipt (/r/...). */
+.rc-rate { display: grid; gap: 8px; justify-items: center; margin-top: 14px; padding-top: 10px; border-top: 1px dashed #000; font-family: system-ui, sans-serif; }
+.rc-rate p { text-align: center; margin: 0; }
+.rc-stars { display: flex; gap: 4px; }
+.rc-stars button { font-size: 34px; line-height: 1; background: none; border: 0; color: #bbb; padding: 4px; cursor: pointer; }
+.rc-stars button.on { color: #c9a96e; }
+.rc-rate textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: 15px; padding: 8px; border: 1px solid #000; border-radius: 6px; }
+.rc-rate .rc-send { font: inherit; font-size: 15px; padding: 10px 22px; border: 1px solid #000; background: #000; color: #fff; border-radius: 8px; }
+.rc-rate .rc-send:disabled { opacity: .4; }
+
+/* Like INVO's tax invoice: VAT per line, a VAT summary, "Paid Order". */
+.rc-lines .lv { display: block; font-size: 10px; }
+.rc-vat { width: 100%; border-collapse: collapse; margin: 6px 0; font-size: 11px; font-variant-numeric: tabular-nums; }
+.rc-vat caption { font-weight: 700; padding: 2px 0; }
+.rc-vat th, .rc-vat td { padding: 1px 2px; text-align: end; }
+.rc-vat th:first-child, .rc-vat td:first-child { text-align: start; }
+.rc-paid { text-align: center; font-weight: 700; margin: 6px 0; }

@@ -13,6 +13,8 @@ vi.mock("../src/lib/supabase", async () => {
   return { db: () => makeDb(h.state) };
 });
 vi.mock("../src/lib/staffAuth", () => ({ currentStaff: async () => h.staff }));
+// These screens need the tables PIN too (boardLock.ts); here it has been typed.
+vi.mock("next/headers", async () => (await import("./helpers/tablesUnlocked")).tablesUnlockedHeaders(() => h.staff?.id));
 vi.mock("../src/lib/googleWallet", () => ({ googleWalletConfigured: () => false, updatePoints: async () => {} }));
 vi.mock("../src/lib/apns", () => ({ notifyAppleDevices: async () => {} }));
 
@@ -147,7 +149,7 @@ describe("a guest cancels a round", () => {
     await cancel(orderId, cookie);
     const board = await (await boardGET()).json();
     expect(board.orders.find((o: { id: string }) => o.id === orderId)).toBeUndefined();
-    expect(board.guestCancelled).toEqual([expect.objectContaining({ id: orderId, table: "1", lines: [{ name: "Karak", qty: 2 }] })]);
+    expect(board.guestCancelled).toEqual([expect.objectContaining({ id: orderId, table: "1", lines: [{ name: "Karak", nameAr: null, qty: 2 }] })]);
   });
   it("refuses a request that is not a round id", async () => {
     expect((await cancelPOST(req("POST", { orderId: "x" }), tok(TOKEN_A))).status).toBe(400);

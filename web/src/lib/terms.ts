@@ -26,10 +26,28 @@ export const TermsInput = z.object({
 export type Clause = [title: string, text: string];
 
 /** The built-in clauses shown when the owner has not written their own terms. */
-export function defaultClauses(venueName: string): Clause[] {
+export function defaultClauses(venueName: string, visits = false, arabic = false): Clause[] {
   const n = venueName;
+  // The same built-in clauses in Arabic, for a guest reading the visit venue's pages in Arabic.
+  if (visits && arabic) return [
+    ["بطاقتك", `مكافآت ${n} تمنحك بطاقة رقمية شخصية برمز من أربعة أرقام. أظهر الرمز عند زيارتك ليتم تسجيل الزيارة.`],
+    ["بياناتك", "نحتفظ باسمك ورقم هاتفك وبريدك الإلكتروني وتاريخ ميلادك، إن قدمتها، فقط لتشغيل مكافآتك والتواصل معك بشأنها. لا نبيع بياناتك."],
+    ["الإشعارات", "تُرسل العروض إلى بطاقتك في المحفظة فقط إذا وافقت على استلامها، ويمكنك إيقافها في أي وقت."],
+    ["الهدايا", `الهدايا وموعد حصولك عليها ومكان استخدامها يحددها ${n} وقد تتغير. الهدايا ليست لها قيمة نقدية.`],
+    ["حذف بياناتك", `يمكنك أن تطلب من ${n} أو من Orbyn حذف بياناتك في أي وقت.`],
+    ["Powered by Orbyn", `نظام البطاقة مقدم إلى ${n} من Orbyn. بيانات الأعضاء ملك لـ ${n}.`],
+  ];
+  // A visit-card venue (0022) has no points: its card counts visits and unlocks gifts.
+  if (visits) return [
+    ["Your card", `${n} Rewards gives you a personal digital card with a 4-digit code. Show the code when you visit so your visit can be recorded.`],
+    ["Your details", "We keep your name, your phone number, your email and your date of birth, when you give them, only to run your rewards and to contact you about them. We do not sell them."],
+    ["Notifications", "Offers are sent to your Wallet card only if you agreed to receive them. You can turn them off at any time."],
+    ["Gifts", `Gifts, when they unlock and where they can be used are set by ${n} and can change. Gifts have no cash value.`],
+    ["Deleting your data", `You can ask ${n} or Orbyn to delete your details at any time.`],
+    ["Powered by Orbyn", `The card system is provided to ${n} by Orbyn. ${n} owns its members' data.`],
+  ];
   return [
-    ["Your card", `${n} Loyalty Rewards gives you a personal digital card with a 4-digit code. Show the code when you visit so your points can be added.`],
+    ["Your card", `${n} Rewards gives you a personal digital card with a 4-digit code. Show the code when you visit so your points can be added.`],
     ["Your details", "We keep your name and your phone number or email only to run your rewards and to contact you about them. We do not sell them."],
     ["Notifications", "Offers are sent to your Wallet card only if you agreed to receive them. You can turn them off at any time."],
     ["Rewards", `Points, rewards and their value are set by ${n} and can change. Points have no cash value.`],

@@ -2,6 +2,7 @@ import "server-only";
 import { must } from "../must";
 import { db } from "../supabase";
 import { awardTabPoints } from "../table/points";
+import { billOf, stampReceipt, venueTax } from "../till/store";
 import { tabCanClose } from "../table/rules";
 import { createCharge, readCharge, tapConfig } from "./client";
 import { judgeCharge, safePayUrl, type PayMethod, type PaymentStatus } from "./rules";
@@ -36,10 +37,14 @@ export async function tabMoney(venueId: string, tabId: string) {
   const lines = live.length
     ? (must(await db().from("order_items").select("order_id, price_fils, qty").eq("venue_id", venueId).in("order_id", live)) as { price_fils: number; qty: number }[])
     : [];
-  const totalFils = lines.reduce((s, l) => s + l.price_fils * l.qty, 0);
+  const linesFils = lines.reduce((s, l) => s + l.price_fils * l.qty, 0);
+  // Voids, discounts, VAT and part payments taken at the till (0048); without that migration the bill is just the dishes.
+  const { bill, tillPaidFils } = await billOf(venueId, tabId, linesFils);
   const paid = must(await db().from("payments").select("amount_fils, status").eq("tab_id", tabId).eq("venue_id", venueId).eq("status", "captured")) as { amount_fils: number }[];
-  const paidFils = paid.reduce((s, p) => s + p.amount_fils, 0);
-  return { totalFils, paidFils, balanceFils: Math.max(0, totalFils - paidFils), canClose: tabCanClose(orders) };
+  const onlineFils = paid.reduce((s, p) => s + p.amount_fils, 0);
+  const paidFils = onlineFils + tillPaidFils;
+  const totalFils = bill.totalFils;
+  return { totalFils, paidFils, onlineFils, tillPaidFils, bill, balanceFils: Math.max(0, totalFils - paidFils), canClose: tabCanClose(orders) };
 }
 
 /** True while a payment page is open for this tab (started in the last 15 minutes, not answered yet). */
@@ -67,8 +72,11 @@ async function settleTab(venueId: string, tabId: string, paymentId: string) {
   if (m.paidFils > m.totalFils) await audit(venueId, "payment_overpaid", { payment: paymentId, tab: tabId, paid_fils: m.paidFils, total_fils: m.totalFils });
   const now = new Date().toISOString();
   must(await db().from("table_requests").update({ handled_at: now }).eq("tab_id", tabId).eq("venue_id", venueId).is("handled_at", null).select("id"));
-  const closed = must(await db().from("tabs").update({ status: "paid", paid_method: "tap", closed_at: now }).eq("id", tabId).eq("venue_id", venueId).eq("status", "open").select("id")) as unknown[];
-  if (closed.length) await awardTabPoints(venueId, tabId);
+  const closed = must(await db().from("tabs").update({ status: "paid", paid_method: m.tillPaidFils > 0 ? "mixed" : "tap", closed_at: now }).eq("id", tabId).eq("venue_id", venueId).eq("status", "open").select("id")) as unknown[];
+  if (closed.length) {
+    await stampReceipt(venueId, tabId, m.bill, await venueTax(venueId));
+    await awardTabPoints(venueId, tabId);
+  }
 }
 
 /** Asks Tap about one payment and records the answer. Only a payment still marked initiated can change. */

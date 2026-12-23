@@ -1,0 +1,22 @@
+/* The owner's extras editor (0063): option rows, shared groups, check lists. Same lines and type as the rest of the menu page. */
+.xe-rows { display: grid; gap: 12px; margin-block-start: 8px; }
+.xe-row { display: grid; gap: 6px; padding-block-end: 12px; border-block-end: 1px solid var(--line); }
+.xe-main { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; align-items: center; }
+.xe-main > .ow-btn { justify-self: start; }
+.xe-more summary { min-height: 44px; display: flex; align-items: center; color: var(--muted); font-size: var(--fs-sm); cursor: pointer; }
+.xe-moregrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px; }
+.xe-adds { display: flex; flex-wrap: wrap; gap: 8px; }
+.xe-checks { display: flex; flex-wrap: wrap; gap: 8px; margin-block-start: 8px; }
+.xe-check { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--r-xs); cursor: pointer; }
+.xe-check input { width: 18px; height: 18px; accent-color: var(--gold2); }
+.xe-check:has(input:checked) { border-color: var(--text); }
+.xe-dishpick { max-height: 220px; overflow-y: auto; }
+.xe-groups { margin-block-start: 20px; }
+.xe-groupshead { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.xe-glist { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
+.xe-glist li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-block: 8px; border-block-end: 1px solid var(--line); }
+.xe-glist li span { display: grid; gap: 2px; }
+.xe-glist small { color: var(--muted); }
+@media (min-width: 760px) {
+  .xe-main { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.1fr) minmax(150px, 1.2fr) minmax(0, 0.8fr) auto; }
+}

@@ -19,6 +19,7 @@ process.env.STAFF_SESSION_SECRET = "test-secret-not-real";
 import { newState } from "./helpers/fakeDb";
 import { POST as loginPOST } from "../src/app/api/staff/pin-login/route";
 import { pinLookup, pinProblem, generatePin } from "../src/lib/pin";
+import { doorKey } from "../src/lib/staffDoor"; // these phones were let in through the staff door (staffDoor.test.ts)
 
 const VA = "venue-a";
 const VB = "venue-b";
@@ -28,7 +29,7 @@ const OFF = "aaaaaaaa-0000-4000-8000-0000000000a3";
 const DEV = "aaaaaaaa-0000-4000-8000-0000000000a4";
 const OTHER = "bbbbbbbb-0000-4000-8000-0000000000b2";
 
-const login = (pin: string, ip = "1.1.1.1", venue: string | undefined = "a") => loginPOST(new Request("http://t/api", { method: "POST", headers: { "content-type": "application/json", "x-forwarded-for": ip }, body: JSON.stringify({ pin, venue }) }));
+const login = (pin: string, ip = "1.1.1.1", venue: string | undefined = "a") => loginPOST(new Request("http://t/api", { method: "POST", headers: { "content-type": "application/json", cookie: `loyalty_door=${doorKey()}`, "x-forwarded-for": ip }, body: JSON.stringify({ pin, venue }) }));
 
 beforeEach(() => {
   h.state = newState({
