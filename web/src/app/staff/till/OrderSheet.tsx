@@ -1,7 +1,7 @@
 "use client";
 
 import { menuThumb } from "@/lib/menuPhoto";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { suggestFor } from "@/lib/till/upsell";
 import { filsMoney } from "@/lib/format";
 import { useT } from "@/lib/uiLang";
@@ -74,10 +74,19 @@ export default function OrderSheet({ data, tableId: startTable, error, send, sen
   const draftOk = Boolean(draft && (draft.channel === "pickup" || draft.ref.trim()));
   const tab = table ? data.tabs.find((x) => x.table === table.label) : undefined;
   const q = find.trim().toLowerCase();
-  const shown = menu
-    .filter((c) => q || !cat || c.id === cat)
-    .map((c) => ({ ...c, items: c.items.filter((i) => !q || i.name.toLowerCase().includes(q) || (i.nameAr ?? "").includes(find.trim())) }))
-    .filter((c) => c.items.length > 0);
+  // Weak handhelds (Saad, 23 Dec 2026): the whole menu (90 dishes and photos) used to be drawn in one long freeze when a
+  // table was picked. Now the first group is on the screen at once and the rest is drawn behind it in slices a tap can
+  // interrupt. One group or a search is small, so that is drawn directly.
+  const menuOn = Boolean(table) || going;
+  const shownNow = useMemo(() => {
+    const all = menu
+      .filter((c) => q || !cat || c.id === cat)
+      .map((c) => ({ ...c, items: c.items.filter((i) => !q || i.name.toLowerCase().includes(q) || (i.nameAr ?? "").includes(find.trim())) }))
+      .filter((c) => c.items.length > 0);
+    return menuOn ? all : all.slice(0, 1);
+  }, [menu, q, cat, find, menuOn]);
+  const late = useDeferredValue(shownNow);
+  const shown = cat || q ? shownNow : late;
   const dishes = useMemo(() => new Map(allItems.map((i) => [i.id, i])), [allItems]);
   const suggest = useMemo(() => {
     const available = new Set(allItems.filter((i) => i.available).map((i) => i.id));
