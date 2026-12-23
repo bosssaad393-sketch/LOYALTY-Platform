@@ -31,6 +31,7 @@ final class Jobs {
 
   static final long KEEP_MS = 3 * 60 * 60_000L; // like the hub (hub/lib/paper.mjs): that food is long gone
   private static final long SLOW_MS = 10_000;
+  static final long COPY_MS = 5_000; // with internet the server has answered by then
   private static final int REMEMBER = 1200; // a round takes two: its id and its reference
 
   private static final class Slip {
@@ -48,6 +49,9 @@ final class Jobs {
   private final List<Job> jobs = new ArrayList<>();
   private final Set<String> taken = new LinkedHashSet<>();
   private final Map<String, String> kept = new LinkedHashMap<>();
+  /** When an order was taken here, and which orders the till PC has a copy of. Asked again after a restart: it counts each once. */
+  private final Map<String, Long> since = new HashMap<>();
+  private final Set<String> copied = new HashSet<>();
   private int dropped, count;
   private boolean woken;
 
@@ -148,8 +152,8 @@ final class Jobs {
       if (!ref.isEmpty()) taken.add(ref);
       for (Iterator<String> i = taken.iterator(); taken.size() > REMEMBER; i.remove()) i.next();
     }
-    if (q != null) kept.put(q.optString("ref"), q.toString());
-    if (save()) { if (fresh) wake(); return true; }
+    if (q != null) { kept.put(q.optString("ref"), q.toString()); since.put(q.optString("ref"), now); }
+    if (save()) { wake(); return true; }
     if (fresh) { jobs.remove(job); taken.remove(key); taken.remove(ref); }
     if (q != null) kept.remove(q.optString("ref"));
     return false;
@@ -157,7 +161,20 @@ final class Jobs {
 
   synchronized boolean has(String key, String ref) { return taken.contains(key) || (!ref.isEmpty() && taken.contains(ref)); }
 
-  synchronized void closed(String ref) { if (kept.remove(ref) != null) save(); }
+  synchronized void closed(String ref) { copied.remove(ref); since.remove(ref); if (kept.remove(ref) != null) save(); }
+
+  /** New rounds the server has not answered and the till PC does not have, oldest first. */
+  synchronized Map<String, String> toCopy(long now) {
+    Map<String, String> out = new LinkedHashMap<>();
+    for (Map.Entry<String, String> e : kept.entrySet()) {
+      Long at = since.get(e.getKey());
+      if (copied.contains(e.getKey()) || (at != null && now - at < COPY_MS && now >= at)) continue;
+      try { if ("add".equals(new JSONObject(e.getValue()).optString("path"))) out.put(e.getKey(), e.getValue()); } catch (JSONException x) { /* never written by us */ }
+    }
+    return out;
+  }
+  synchronized void copied(String ref) { if (kept.containsKey(ref)) copied.add(ref); }
+  synchronized boolean uncopied() { return !copied.containsAll(kept.keySet()); }
 
   synchronized String kept() {
     StringBuilder b = new StringBuilder("[");

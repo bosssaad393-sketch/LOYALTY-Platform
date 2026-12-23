@@ -1,4 +1,5 @@
-# Takes the Orbyn venue hub off this PC: its start-up task, its program folder and its two desktop shortcuts.
+# Takes the Orbyn venue hub off this PC: its start-up task, its firewall rule, its program folder and
+# its two desktop shortcuts.
 # The settings and any waiting orders stay in C:\ProgramData\Orbyn. Nothing else on the PC is touched.
 $ErrorActionPreference = 'Stop'
 $App = Join-Path $env:ProgramFiles 'Orbyn'
@@ -18,6 +19,7 @@ function Uninstall-Hub {
   }
   if (Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue) { Stop-ScheduledTask -TaskName $TaskName; Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false }
   Get-Process -Name node -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $Node } | ForEach-Object { Stop-Process -Id $_.Id -Force; $_.WaitForExit(5000) | Out-Null }
+  Get-NetFirewallRule -Name $TaskName -ErrorAction SilentlyContinue | Remove-NetFirewallRule
   foreach ($n in 'Orbyn Till', 'Orbyn Till (internet)') {
     $lnk = Join-Path ([Environment]::GetFolderPath('CommonDesktopDirectory')) "$n.lnk"
     if (Test-Path -LiteralPath $lnk) { Remove-Item -LiteralPath $lnk -Force }

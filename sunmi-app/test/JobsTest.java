@@ -77,7 +77,39 @@ public class JobsTest {
     }
   }
 
+  /** One request to a pretend till on this PC. */
+  static String till(final String answer, String code, String body, final StringBuilder got) throws Exception {
+    try (final ServerSocket till = new ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))) {
+      Thread t = new Thread(new Runnable() { @Override public void run() {
+        try (Socket c = till.accept()) {
+          byte[] b = new byte[4096];
+          while (got.indexOf("}") < 0) got.append(new String(b, 0, Math.max(0, c.getInputStream().read(b)), StandardCharsets.UTF_8));
+          c.getOutputStream().write(answer.getBytes(StandardCharsets.US_ASCII));
+        } catch (Exception e) { /* checked by what was got */ }
+      } });
+      t.start();
+      String err = Lan.post("127.0.0.1:" + till.getLocalPort(), code, body);
+      t.join(3000);
+      return err;
+    }
+  }
+
   public static void main(String[] a) throws Exception {
+    // The copy for the till PC.
+    Jobs c = new Disk().open();
+    c.print(new JSONObject().put("key", "till-aaaa1").put("q", new JSONObject().put("ref", "till-aaaa1").put("path", "add")).toString(), false, TWO, "Drinks", 48, NOW);
+    check(c.toCopy(NOW + 4000).isEmpty() && c.uncopied(), "with internet the server answers first: no copy yet");
+    check(c.toCopy(NOW + 5000).containsKey("till-aaaa1"), "not answered in 5 seconds: a copy for the till");
+    c.copied("till-aaaa1"); check(c.toCopy(NOW + 9000).isEmpty() && !c.uncopied(), "copied once");
+    c.closed("till-aaaa1"); check(!c.uncopied() && c.kept().equals("[]"), "answered: forgotten");
+    StringBuilder got = new StringBuilder();
+    check(till("HTTP/1.1 200 OK\r\n\r\n", "abcd2345ef", "{\"ping\":true}", got) == null, "the till took it");
+    // The same code and body signed by Node: createHmac("sha256", "abcd2345ef").update('{"ping":true}').digest("hex")
+    check(got.toString().startsWith("POST /lan/round HTTP/1.1") && got.indexOf("efa7521412d2e431c8b41b4c85a6769389c57e17be1714aebb43e313c56b13e1") > 0, "signed the way the hub checks it");
+    check(!got.toString().contains("abcd2345ef"), "the code never travels");
+    check("the till code is wrong".equals(till("HTTP/1.1 401 Unauthorized\r\n\r\n", "x", "{}", new StringBuilder())), "says when the code is wrong");
+    check(Lan.post("8.8.8.8", "x", "{}").contains("venue network"), "never an address on the internet");
+
     for (int i = 0; i < 10; i++) {
       check(!taken("resets"), "a printer that resets the line did not take the ticket");
       check(!taken("closes"), "a printer that closes the line without reading did not take the ticket");

@@ -10,7 +10,7 @@ BT="$ANDROID_SDK/build-tools/34.0.0"; JAR="$ANDROID_SDK/platforms/android-34/and
 rm -rf out && mkdir -p out/gen/co/orbyn/device out/classes out/test out/dex
 # What the setup screen starts with for this venue (addresses only, never a key).
 printf 'package co.orbyn.device;\nfinal class Defaults { static final String SITE = "%s", FOOD = "%s", BAR = "%s"; }\n' "${DEFAULT_SITE:-}" "${DEFAULT_FOOD:-}" "${DEFAULT_BAR:-}" > out/gen/co/orbyn/device/Defaults.java
-"$J/javac" -nowarn -d out/test -cp "$JSON_JAR" src/co/orbyn/device/Tickets.java src/co/orbyn/device/Jobs.java test/TicketsTest.java test/JobsTest.java
+"$J/javac" -nowarn -d out/test -cp "$JSON_JAR" src/co/orbyn/device/Tickets.java src/co/orbyn/device/Jobs.java src/co/orbyn/device/Lan.java test/TicketsTest.java test/JobsTest.java
 "$J/java" -cp "out/test;$JSON_JAR" co.orbyn.device.TicketsTest
 "$J/java" -cp "out/test;$JSON_JAR" co.orbyn.device.JobsTest
 "$BT/aapt2" compile --dir res -o out/res.zip

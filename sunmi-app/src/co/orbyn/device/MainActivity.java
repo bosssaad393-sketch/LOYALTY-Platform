@@ -122,8 +122,10 @@ public class MainActivity extends Activity {
     private final Jobs jobs = Net.jobs(MainActivity.this);
 
     @JavascriptInterface public boolean print(String json, boolean offline) {
-      try { return onVenue && jobs.print(json, offline, Net.printers(MainActivity.this), Net.barWords(MainActivity.this), Net.width(MainActivity.this), System.currentTimeMillis()); }
-      catch (Throwable e) { return false; }
+      try {
+        if (jobs.reached && Net.mobileData(MainActivity.this)) { jobs.reached = false; jobs.wake(); }
+        return onVenue && jobs.print(json, offline, Net.printers(MainActivity.this), Net.barWords(MainActivity.this), Net.width(MainActivity.this), System.currentTimeMillis());
+      } catch (Throwable e) { return false; }
     }
     @JavascriptInterface public void closed(String ref) { if (onVenue && ref != null) jobs.closed(ref); }
     @JavascriptInterface public String kept() { return onVenue ? jobs.kept() : "[]"; }

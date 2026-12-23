@@ -24,7 +24,7 @@ export class Journal {
   }
   add(entry) {
     if (this.entries.some((e) => e.ref === entry.ref)) return false;
-    appendFileSync(this.file, JSON.stringify(entry) + "\n");
+    appendFileSync(this.file, JSON.stringify(entry) + "\n", { flush: true }); // an order or a payment: on the disk itself before it is answered
     this.entries.push(entry);
     return true;
   }
@@ -32,14 +32,14 @@ export class Journal {
   pending() { return this.entries.filter((e) => !this.done.has(e.ref)); }
   ack(ref, result) {
     if (this.done.has(ref)) return;
-    appendFileSync(this.file, JSON.stringify({ ack: ref, result, at: new Date().toISOString() }) + "\n");
+    appendFileSync(this.file, JSON.stringify({ ack: ref, result, at: new Date().toISOString() }) + "\n", { flush: true });
     this.done.set(ref, result);
   }
   /** Answered steps that were refused (sold out, table gone...), for the hub's status page. */
   refused() { return this.entries.filter((e) => String(this.done.get(e.ref) ?? "").startsWith("refused")).map((e) => ({ ...e, result: this.done.get(e.ref) })); }
   /** Keeps the file short: once everything is answered, older lines are dropped (a copy of the last file is kept). */
   compact() {
-    if (this.pending().length || !existsSync(this.file)) return;
+    if (!this.entries.length || this.pending().length || !existsSync(this.file)) return;
     renameSync(this.file, this.file + ".last");
     writeFileSync(this.file, "");
     this.entries = [];

@@ -1,3 +1,5 @@
+import { createHmac } from "node:crypto";
+import { networkInterfaces } from "node:os";
 import { spawn } from "node:child_process";
 import { mkdtempSync, readFileSync, appendFileSync, writeFileSync } from "node:fs";
 import http from "node:http";
@@ -6,9 +8,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { kitchenTicket, printable, receiptTicket } from "../../hub/lib/escpos.mjs";
+import { billPage } from "../../hub/lib/bill.mjs";
 import { routeRound } from "../../hub/lib/routing.mjs";
 import { Journal } from "../../hub/lib/journal.mjs";
 import { KEEP_MS, Paper } from "../../hub/lib/paper.mjs";
+import { saveFile } from "../../hub/lib/save.mjs";
 import { menuIndex, overlay, priceLine, roundProblem, vatOf } from "../../hub/lib/overlay.mjs";
 import { forwardHeaders, isScreen, keepable, plainCsp, rewriteSetCookie } from "../../hub/lib/proxy.mjs";
 
@@ -70,6 +74,17 @@ describe("hub journal", () => {
     expect(again.refused().map((e) => e.result)).toEqual(["refused: no open bill"]);
     again.compact();
     expect(readFileSync(f, "utf8")).toBe("");
+  });
+});
+
+describe("the hub's files", () => {
+  it("are replaced whole: a write cut short leaves the last good one", () => {
+    const f = join(mkdtempSync(join(tmpdir(), "hub-")), "snapshot.json");
+    saveFile(f, '{"a":1}');
+    saveFile(f, '{"a":2}');
+    expect(readFileSync(f, "utf8")).toBe('{"a":2}');
+    expect(() => saveFile(f, undefined)).toThrow();
+    expect(readFileSync(f, "utf8")).toBe('{"a":2}');
   });
 });
 
@@ -206,20 +221,22 @@ const stops = [];
 afterEach(async () => { for (const stop of stops.splice(0).reverse()) await stop(); });
 const listen = (server) => new Promise((ok) => server.listen(0, "127.0.0.1", () => { stops.push(() => { server.closeAllConnections?.(); server.close(); }); ok(server.address().port); }));
 
-async function venue({ printers = 1 } = {}) {
+async function venue({ printers = 1, more = {} } = {}) {
   const paper = [];
   const printer = await listen(net.createServer((s) => { const b = []; s.on("data", (c) => b.push(c)); s.on("end", () => paper.push(Buffer.concat(b).toString("latin1"))); s.on("error", () => {}); }));
   // `add` and `sync` say how the cloud answers a round; both put a placed one on the kitchen's list, once per ref.
   const cloud = { up: true, orders: [], batches: [], add: () => 200, sync: () => "placed" };
   cloud.place = (ref, more = {}) => { if (!cloud.orders.some((o) => o.ref === ref)) cloud.orders.push({ id: `id-${ref}`, ref, table: "1", status: "new", no: 1, at: new Date().toISOString(), lines: [{ name: `Dish ${ref}`, qty: 1, cat: "c1" }], ...more }); };
   const board = { tables: [{ id: T1, label: "1" }], away: [{ id: AWAY, label: "P-1" }], tabs: [], orders: [], menu: [{ id: "c1", name: "Food", items: [{ id: "d1", name: "Tea", priceFils: 500, available: true }, { id: "gone", name: "Cake", priceFils: 900, available: false }] }] };
+  cloud.board = board;
   const server = http.createServer(async (req, res) => {
     if (!cloud.up) return req.socket.destroy();
     let text = ""; for await (const c of req) text += c;
     const body = text ? JSON.parse(text) : null;
     const send = (status, x) => { res.writeHead(status, { "content-type": "application/json" }); res.end(JSON.stringify(x)); };
-    if (req.url === "/api/hub/board") return send(200, { venue: "Cafe", board, kitchen: { orders: cloud.orders, sections: [], notices: [] } });
+    if (req.url === "/api/hub/board") return cloud.boardDown?.() ? req.socket.destroy() : send(200, { venue: "Cafe", board, kitchen: { orders: cloud.orders, sections: [], notices: [] } });
     if (req.url === "/api/hub/sync") {
+      if (cloud.syncDown) return send(500, { error: "no" });
       cloud.batches.push(body.entries.map((e) => e.ref));
       if (body.entries.some((e) => e.items?.[0]?.note === "bad")) return send(400, { error: "Check the steps sent." });
       return send(200, { results: body.entries.map((e) => { const result = cloud.sync(e); if (!result.startsWith("refused")) cloud.place(e.ref, e.items?.every((i) => i.hold) ? { held: true, status: "held" } : {}); return { ref: e.ref, result }; }) });
@@ -235,7 +252,7 @@ async function venue({ printers = 1 } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "hub-"));
   const cfgFile = join(dir, "config.json");
   const port = await new Promise((ok) => { const s = net.createServer().listen(0, "127.0.0.1", () => { const p = s.address().port; s.close(() => ok(p)); }); });
-  const cfg = { cloud: `http://127.0.0.1:${await listen(server)}`, key: "hub_test", port, host: "127.0.0.1", dataDir: join(dir, "data"), pollSeconds: 0.1, printers: printers ? [{ name: "Food", host: "127.0.0.1", port: printer, sections: ["rest"] }] : [] };
+  const cfg = { cloud: `http://127.0.0.1:${await listen(server)}`, key: "hub_test", port, host: "127.0.0.1", dataDir: join(dir, "data"), pollSeconds: 0.1, printers: printers ? [{ name: "Food", host: "127.0.0.1", port: printer, sections: ["rest"] }] : [], ...more };
   writeFileSync(cfgFile, "\uFEFF" + JSON.stringify(cfg));
   const hub = startHub(cfgFile);
   const call = async (path, body) => { const r = await fetch(`http://127.0.0.1:${port}${path}`, { method: body ? "POST" : "GET", headers: { cookie: "loyalty_staff=till", "content-type": "application/json" }, body: body ? JSON.stringify(body) : undefined }); return { status: r.status, body: await r.json() }; };
@@ -257,7 +274,139 @@ function startHub(cfgFile) {
   return p;
 }
 
+/** An address of this machine that is not "this PC" to the hub, as a handheld's would be. */
+const lanIp = Object.values(networkInterfaces()).flat().find((i) => i.family === "IPv4" && !i.internal)?.address;
+
+describe("a handheld's round over the venue Wi-Fi", () => {
+  const code = "abcd2345ef";
+  const q = (ref, body = {}) => ({ ref, path: "add", at: "2026-12-23T09:00:00.000Z", label: "1", body: { tableId: T1, clientRef: ref, items: [{ id: "d1", qty: 2 }], ...body } });
+  const post = (v, x, sign = code, host = "127.0.0.1") => { const body = JSON.stringify(x); return fetch(`http://${host}:${v.cfg.port}/lan/round`, { method: "POST", headers: { "x-orbyn-sign": createHmac("sha256", sign).update(body).digest("hex") }, body }).then((r) => r.status); };
+  it("is on the till's bill during an outage, once, reaches the cloud, and is never printed when the handheld did", async () => {
+    const v = await venue({ more: { lanCode: code } });
+    await v.go(false);
+    expect([await post(v, q("dp-hand-0001")), await post(v, q("dp-hand-0001"))]).toEqual([200, 200]);
+    expect((await v.call("/api/staff/board")).body.tabs).toMatchObject([{ table: "1", totalFils: 1000 }]);
+    expect(await post(v, q("hand-plain-1"))).toBe(200); // that handheld could not print it: the hub does
+    expect(await v.printedNow(1)).toEqual(["Tea"]);
+    await v.go(true);
+    await vi.waitFor(() => expect(v.cloud.orders.map((o) => o.ref)).toEqual(["dp-hand-0001", "hand-plain-1"]), 10_000);
+    expect(await v.printedNow(1)).toEqual(["Tea"]);
+  }, 30_000);
+  it("is not billed twice when the cloud had it and only the answer was lost", async () => {
+    const v = await venue({ more: { lanCode: code } });
+    v.cloud.place("dp-hand-0002");
+    await new Promise((r) => setTimeout(r, 500));
+    await v.go(false);
+    expect(await post(v, q("dp-hand-0002"))).toBe(200);
+    expect((await v.call("/hub/status")).body.waiting).toBe(0);
+  }, 30_000);
+  it("is not billed again in a later outage by a handheld that was off since", async () => {
+    const v = await venue({ more: { lanCode: code } });
+    await v.go(false);
+    await post(v, q("dp-hand-0005"));
+    await v.go(true);
+    v.cloud.orders.length = 0; // served and paid
+    await vi.waitFor(async () => expect((await v.call("/hub/status")).body.waiting).toBe(0));
+    await new Promise((r) => setTimeout(r, 500));
+    await v.go(false);
+    expect(await post(v, q("dp-hand-0005"))).toBe(200);
+    expect((await v.call("/api/staff/board")).body.tabs).toEqual([]);
+  }, 30_000);
+  it("the line comes back for a moment and drops: nothing on a bill twice, nothing lost, a paid table stays paid", async () => {
+    const v = await venue({ more: { lanCode: code } });
+    const bill = { id: "tab-1", table: "1", totalFils: 1000, paidFils: 0, balanceFils: 1000, lines: [{ name: "Tea", qty: 2, priceFils: 500 }] };
+    await v.go(false);
+    await post(v, q("dp-hand-0006"));
+    // The handheld got through by itself, and the hub's own steps did not.
+    v.cloud.place("dp-hand-0006"); v.cloud.board.tabs = [bill]; v.cloud.syncDown = true;
+    v.cloud.place("guest-0001");
+    v.cloud.up = true;
+    // Until the cloud has the hub's steps the tills stay on the hub's own board, and the kitchen still gets what guests send.
+    expect(await v.printedNow(1)).toEqual(["guest-0001"]);
+    expect((await v.call("/hub/status")).body).toMatchObject({ online: false, waiting: 1 });
+    // Served meanwhile, so it is not on the kitchen's list any more.
+    v.cloud.orders.length = 0;
+    await new Promise((r) => setTimeout(r, 400));
+    v.cloud.up = false;
+    expect((await v.call("/api/staff/board")).body.tabs).toMatchObject([{ totalFils: 1000 }]);
+    // The steps are taken, but the line drops before the new board arrives: not "online" yet, for any moment.
+    const n = v.cloud.batches.length;
+    v.cloud.boardDown = () => v.cloud.batches.length > n;
+    v.cloud.syncDown = false; v.cloud.up = true;
+    const seen = new Set();
+    await vi.waitFor(async () => { seen.add((await v.call("/hub/status")).body.online); expect(v.cloud.batches.length).toBeGreaterThan(n); }, { timeout: 10_000, interval: 5 });
+    for (let i = 0; i < 20; i++) seen.add((await v.call("/hub/status")).body.online);
+    expect([...seen]).toEqual([false]);
+    v.cloud.boardDown = null;
+    await v.go(true);
+    await v.go(false);
+    // Paid here, sent, and the line drops before a new copy of the board arrives.
+    expect((await v.call("/api/staff/board/close", { tabId: "tab-1", method: "card" })).status).toBe(200);
+    const sent = v.cloud.batches.length;
+    v.cloud.boardDown = () => v.cloud.batches.length > sent;
+    v.cloud.up = true;
+    await vi.waitFor(() => expect(v.cloud.batches.length).toBeGreaterThan(sent), 10_000);
+    await new Promise((r) => setTimeout(r, 400));
+    await v.go(false);
+    expect((await v.call("/hub/status")).body.waiting).toBe(0);
+    expect((await v.call("/api/staff/board")).body.tabs).toEqual([]);
+  }, 40_000);
+  it("a broken address from the network does not stop the hub", async () => {
+    const v = await venue({ more: { lanCode: code } });
+    const raw = (line) => new Promise((ok) => { const s = net.connect(v.cfg.port, "127.0.0.1", () => s.write(`${line} HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n`)); let t = ""; s.on("data", (d) => { t += d; }); s.on("close", () => ok(t.split("\r\n")[0])); });
+    for (const bad of ["GET //", "GET /\\", "GET //other.example/x", "POST //lan/round"]) expect(await raw(bad)).toMatch(/ (400|500) /);
+    expect((await v.call("/hub/status")).status).toBe(200);
+  }, 30_000);
+  it("needs the till's code and a real round", async () => {
+    const v = await venue({ more: { lanCode: code } });
+    expect(await post(v, q("dp-hand-0003"), "wrong")).toBe(401);
+    expect(await post(v, { ping: true })).toBe(200);
+    expect(await post(v, q("dp-hand-0003", { items: [{ id: "d1", qty: "9" }] }))).toBe(400);
+    expect(await post(v, q("dp-hand-0003", { tableId: "nope" }))).toBe(503);
+    expect(await post(v, q("dp-hand-0003", { note: "x".repeat(40_000) })).catch(() => "cut off")).toBe("cut off");
+    expect((await v.call("/hub/status")).body.waiting).toBe(0);
+  }, 30_000);
+  it.skipIf(!lanIp)("is all the network may do: every screen and every other call is for the till itself", async () => {
+    const v = await venue({ more: { lanCode: code, host: "0.0.0.0" } });
+    const get = (path) => fetch(`http://${lanIp}:${v.cfg.port}${path}`, { headers: { cookie: "loyalty_staff=till" } }).then((r) => r.status);
+    expect([await get("/staff/till"), await get("/api/staff/board"), await get("/hub/status")]).toEqual([403, 403, 403]);
+    expect(await post(v, q("dp-hand-0004"), code, lanIp)).toBe(200);
+  }, 30_000);
+});
+
+describe("the bill with no internet", () => {
+  const tab = (path, v, cookie = "loyalty_staff=till") => fetch(`http://127.0.0.1:${v.cfg.port}/staff/receipt/${path}`, { headers: { cookie } }).then(async (r) => ({ status: r.status, text: await r.text() }));
+  it("the till prints the bill, then the receipt with the change, from the hub's own page", async () => {
+    const v = await venue();
+    await v.go(false);
+    await v.add("till-bill-0001", { items: [{ id: "d1", qty: 2 }] });
+    const id = (await v.call("/api/staff/board")).body.tabs[0].id;
+    const bill = await tab(`${id}?print=1`, v);
+    expect(bill.status).toBe(200);
+    expect(bill.text).toMatch(/BILL - NOT A RECEIPT[\s\S]*Tea[\s\S]*1\.000[\s\S]*print\(\)<\/script>/);
+    expect((await v.call("/api/staff/board/close", { tabId: id, method: "cash", tenderedFils: 5000 })).body.changeFils).toBe(4000);
+    expect((await tab(`${id}?print=1`, v)).text).toMatch(/RECEIPT[\s\S]*Paid Order[\s\S]*5\.000[\s\S]*4\.000/);
+    expect((await tab(`${id}?gift=1`, v)).text).not.toMatch(/\d\.\d{3}/);
+    // The next guest at the same table gets their own bill, not the receipt of the last one.
+    await v.add("till-bill-0002");
+    expect((await tab(id, v)).text).toMatch(/BILL - NOT A RECEIPT[\s\S]*0\.500/);
+    expect((await tab(id, v, "loyalty_staff=stranger")).status).toBe(503);
+  }, 30_000);
+  it("puts names on paper as text, never as code, and shows a discount and what is left to pay", () => {
+    const html = billPage({ venue: "A & B", receipt: { rateBp: 1000, inclusive: true, vatNumber: "1" }, at: "2026-12-23T09:00:00Z", tab: { table: "1", totalFils: 1100, paidFils: 100, balanceFils: 1000, lines: [{ name: "<script>x</script>", qty: 1, priceFils: 1300 }] } });
+    expect(html).not.toContain("<script>x");
+    expect(html).toMatch(/-0\.200[\s\S]*1\.000[\s\S]*0\.100[\s\S]*1\.100[\s\S]*To pay[^0-9]*1\.000/);
+  });
+});
+
 describe("the hub running", () => {
+  it("prints a round it first saw without its dishes once they are there", async () => {
+    const v = await venue();
+    v.cloud.place("guest-early-1", { lines: [] });
+    expect(await v.printedNow(0)).toEqual([]);
+    v.cloud.orders[0].lines = [{ name: "Tea", qty: 1, cat: "c1" }];
+    expect(await v.printedNow(1)).toEqual(["Tea"]);
+  }, 30_000);
   it("prints a till's round at the tap, before the cloud answers, and never again when the poll sees it", async () => {
     const v = await venue();
     let answered = false;
@@ -319,6 +468,7 @@ describe("the hub running", () => {
     const sent = [];
     v.cloud.sync = (e) => { sent.push([e.kind, e.tableId]); return "placed"; };
     await v.go(true);
+    // "Online" means the cloud already has every step: a till never sees a board without its own orders.
     expect(sent).toEqual([["round", AWAY], ["round", T1], ["close", AWAY]]);
   });
 
@@ -349,6 +499,8 @@ describe("the hub running", () => {
     await v.go(true);
     expect(await v.printedNow(5)).toEqual(["Tea", "unread-01", "refuse-01", "CANCEL unread-01", "CANCEL refuse-01"]);
     expect(v.cloud.orders.map((o) => o.ref)).toEqual(["mixed-001", "held-0002", "dp-round-2"]);
+    // Still listed for a person to look at, long after the steps themselves are done with.
+    expect((await v.call("/hub/status")).body.refused.map((x) => [x.table, x.result.slice(0, 7)])).toEqual([["1", "refused"], ["1", "refused"]]);
     // Fired later: its first paper.
     Object.assign(v.cloud.orders[1], { held: false, status: "new" });
     expect((await v.printedNow(6)).at(-1)).toBe("held-0002");

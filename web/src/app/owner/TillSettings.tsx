@@ -156,7 +156,7 @@ type Hub = { id: string; name: string; createdAt: string; lastSeenAt: string | n
 
 /** Keys for the venue hub on the venue PC (hub/README.md). A new key is shown once and never again. Owner only. */
 function VenueHubs({ call, isOwner }: { call: Call; isOwner: boolean }) {
-  const q = useGet<{ hubs: Hub[] }>(call, "/api/owner/hub");
+  const q = useGet<{ hubs: Hub[]; log?: { ref: string; kind: string; result: string; happened_at: string }[] }>(call, "/api/owner/hub");
   const t = useT();
   const [note, setNote] = useState<Note | null>(null);
   const [busy, setBusy] = useState(false);
@@ -172,7 +172,7 @@ function VenueHubs({ call, isOwner }: { call: Call; isOwner: boolean }) {
     if (r.ok) {
       setFresh({ name, key: r.data.key });
       form.reset();
-      q.setData({ hubs: [...(q.data?.hubs ?? []), { id: r.data.id, name, createdAt: new Date().toISOString(), lastSeenAt: null, off: false }] });
+      q.setData({ ...q.data, hubs: [...(q.data?.hubs ?? []), { id: r.data.id, name, createdAt: new Date().toISOString(), lastSeenAt: null, off: false }] });
     } else if (r.status !== 401) setNote({ kind: "bad", text: t(r.error) });
   }
 
@@ -180,9 +180,12 @@ function VenueHubs({ call, isOwner }: { call: Call; isOwner: boolean }) {
     setNote(null); setBusy(true);
     const r = await call<{ ok: boolean }>("/api/owner/hub", "POST", { action: "off", id });
     setBusy(false);
-    if (r.ok) { q.setData({ hubs: (q.data?.hubs ?? []).map((h) => (h.id === id ? { ...h, off: true } : h)) }); setNote({ kind: "ok", text: t("Switched off. That PC can no longer send to the till.") }); }
+    if (r.ok) { q.setData({ ...q.data, hubs: (q.data?.hubs ?? []).map((h) => (h.id === id ? { ...h, off: true } : h)) }); setNote({ kind: "ok", text: t("Switched off. That PC can no longer send to the till.") }); }
     else if (r.status !== 401) setNote({ kind: "bad", text: t(r.error) });
   }
+
+  // What the cloud did not take after an outage, or took at another amount.
+  const look = (q.data?.log ?? []).filter((l) => l.result.startsWith("refused") || l.result.includes("check it")).slice(0, 10);
 
   if (!isOwner) return null;
   return (
@@ -190,6 +193,12 @@ function VenueHubs({ call, isOwner }: { call: Call; isOwner: boolean }) {
       <h2 className="ow-h" id="ow-h-hub">{t("Venue hub")}</h2>
       <p className="ow-note">{t("The hub runs on the venue PC: it prints to the kitchen printers and keeps the till working without internet. Add one here, then paste its key into the hub on that PC.")}</p>
       {q.error && <p className="ow-note">{t(q.error)}</p>}
+      {look.length > 0 && (
+        <>
+          <p role="alert"><b>{t("Check these: they were taken without internet and did not go through as they were.")}</b></p>
+          <ul>{look.map((l) => <li key={l.ref} dir="ltr">{new Date(l.happened_at).toLocaleString()} · {l.kind === "close" ? "Payment" : l.kind === "round" ? "Order" : "Served"} · {l.result}</li>)}</ul>
+        </>
+      )}
       {q.data && (q.data.hubs.length ? (
         <ul style={{ listStyle: "none", padding: 0, margin: "8px 0", display: "grid", gap: 8 }}>
           {q.data.hubs.map((h) => (

@@ -1461,6 +1461,7 @@ export const AR: Record<string, string> = {
   "Off": "متوقف",
   "No address yet": "لا يوجد عنوان بعد",
   "Switch off": "إيقاف",
+  "Check these: they were taken without internet and did not go through as they were.": "راجع هذه: تمت بدون إنترنت ولم تُسجَّل كما هي.",
   "Switch on": "تشغيل",
   "Add a place": "أضف مكاناً",
   "Saved {name}. Guests see the change the next time they open their card.": "تم حفظ {name}. سيرى الضيوف التغيير عند فتح بطاقتهم في المرة القادمة.",

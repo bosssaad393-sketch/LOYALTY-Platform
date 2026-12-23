@@ -9,7 +9,7 @@ const HOST = "https://venue.test";
 const PAGE = `<script src="/_next/static/chunks/a.js"></script><script>self.x=["\\"/_next/static/chunks/b.js\\"","/_next/static/chunks/"]</script><link href="/_next/static/c.css?dpl=1">`;
 const pathOf = (r: string | { url: string }) => { const u = new URL(typeof r === "string" ? r : r.url, HOST); return u.pathname + u.search; };
 
-type Answer = { status?: number; body?: string; redirected?: boolean; wait?: Promise<unknown> } | null;
+type Answer = { status?: number; body?: BodyInit; redirected?: boolean; wait?: Promise<unknown> } | null;
 function worker(site: Record<string, Answer>, open: string[] = []) {
   const stores = new Map<string, Map<string, Response>>();
   const cache = (name: string) => {
@@ -56,6 +56,13 @@ describe("the staff worker", () => {
     expect(await w.go("/device")).toBe(PAGE);
     expect(await w.go("/_next/static/chunks/a.js", "cors")).toBe("file");
   });
+
+  it("opens the kept page when the new one stalls half way", async () => {
+    const w = worker({ "/device": { body: PAGE }, ...FILES });
+    await w.go("/device");
+    w.site["/device"] = { body: new ReadableStream({ start(c) { c.enqueue(new TextEncoder().encode("<ma")); } }), wait: Promise.resolve() };
+    expect(await w.go("/device")).toBe(PAGE);
+  }, 10_000);
 
   it("does not keep a page with a missing file, a redirect to sign in, or an error", async () => {
     const w = worker({ "/device": { body: PAGE }, ...FILES, "/_next/static/chunks/b.js": { status: 404 } });

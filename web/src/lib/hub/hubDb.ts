@@ -1,6 +1,7 @@
 import "server-only";
 import { createHash, randomBytes } from "node:crypto";
 import { z } from "zod";
+import { isUuid } from "../ids";
 import { db } from "../supabase";
 import { must } from "../must";
 import { CartInput } from "../table/rules";
@@ -63,7 +64,9 @@ export const HubEntry = z.discriminatedUnion("kind", [
   /** A round carried to the table: a cloud round by id, or a round the hub took itself by its ref. */
   z.object({ kind: z.literal("serve"), ref: Ref, at: At, orderId: z.uuid().optional(), orderRef: Ref.optional() }),
   /** A bill paid in full at the venue. `totalFils` is what the hub's bill said, to compare with the cloud's. */
-  z.object({ kind: z.literal("close"), ref: Ref, at: At, tableId: z.uuid(), method: z.enum(TILL_METHODS), tenderedFils: z.number().int().min(1).max(10_000_000).optional(), totalFils: z.number().int().min(0).max(10_000_000) }),
+  z.object({ kind: z.literal("close"), ref: Ref, at: At, tableId: z.uuid(), method: z.enum(TILL_METHODS), tenderedFils: z.number().int().min(1).max(10_000_000).optional(), totalFils: z.number().int().min(0).max(10_000_000),
+    /** What the paid bill had on it: everything up to the hub's last copy of the board (its open rounds by id: two clocks differ a little), and the rounds taken after it. */
+    seenAt: At.optional(), orderIds: z.array(z.uuid()).max(2000).optional(), refs: z.array(Ref).max(2000).optional() }),
 ]);
 export type HubEntry = z.infer<typeof HubEntry>;
 export type HubResult = { ref: string; result: string; done: boolean };
@@ -97,8 +100,14 @@ async function applyOne(hub: Hub, e: HubEntry): Promise<string> {
   if (e.kind === "round") {
     const table = await place(e.tableId);
     if (!table) return "refused: table not found";
-    const r = await placeOrder(table, { items: e.items }, { source: "staff", staffId: staff }, e.ref);
-    return r.ok ? `placed ${r.orderId}` : "refused: something in it is sold out or off the menu";
+    try {
+      const r = await placeOrder(table, { items: e.items }, { source: "staff", staffId: staff, made: true }, e.ref);
+      return r.ok ? `placed ${r.orderId}` : "refused: something in it is off the menu";
+    } catch (x) {
+      // Values the database will never take: said once, so it does not hold up every step behind it. Anything else is tried again.
+      if (/^(22...|23502|23514)$/.test((x as { code?: string }).code ?? "")) return "refused: the database could not take this round";
+      throw x;
+    }
   }
   if (e.kind === "serve") {
     const orderId = e.orderId ?? (e.orderRef ? await orderIdByRef(v, e.orderRef) : null);
@@ -106,18 +115,57 @@ async function applyOne(hub: Hub, e: HubEntry): Promise<string> {
     const r = await actOnOrder(v, orderId, "serve", undefined, staff);
     return r === "ok" ? "served" : r === "not_allowed" ? "already served or cancelled" : `refused: ${r}`;
   }
-  if (!(await place(e.tableId))) return "refused: table not found";
+  // This step was cut off after the money was taken: only the next guests' bill was left to open.
+  const waiting = isUuid(e.ref) ? must(await db().from("tabs").select("id, status, closed_at").eq("id", e.ref).eq("venue_id", v).maybeSingle()) as { id: string; status: string; closed_at: string | null } | null : null;
+  if (waiting && (waiting.status === "open" || waiting.closed_at)) return "closed";
   const tab = must(await db().from("tabs").select("id").eq("venue_id", v).eq("table_id", e.tableId).eq("status", "open").maybeSingle()) as { id: string } | null;
+  if (!tab && waiting) { await openNextBill(v, e.tableId, waiting.id); return "closed"; }
   if (!tab) return "refused: no open bill on that table (closed elsewhere?)";
+  // Rounds that came after the guests paid: the next guests' handheld, or a phone on mobile data, reached the cloud first.
+  const all = must(await db().from("orders").select("id, client_ref, created_at").eq("venue_id", v).eq("tab_id", tab.id).neq("status", "cancelled")) as { id: string; client_ref: string | null; created_at: string }[];
+  const later = e.seenAt ? all.filter((o) => Date.parse(o.created_at) > Date.parse(e.seenAt!) && !e.orderIds?.includes(o.id) && !(o.client_ref && e.refs?.includes(o.client_ref))) : [];
+  if (later.length && later.length === all.length) {
+    if (!waiting) return "refused: no open bill on that table (closed elsewhere?)";
+    await openNextBill(v, e.tableId, waiting.id);
+    return "closed";
+  }
+  const next = waiting?.id ?? (later.length ? await setAside(v, e.tableId, e.ref) : null);
+  if (next && later.length) await moveOrders(v, later.map((o) => o.id), next);
   // The guests ate and paid at the venue: rounds still open on the bill were carried out.
   const open = must(await db().from("orders").select("id").eq("venue_id", v).eq("tab_id", tab.id).in("status", ["new", "accepted", "ready"])) as { id: string }[];
   for (const o of open) await actOnOrder(v, o.id, "serve", undefined, staff);
   const before = await tabMoney(v, tab.id).catch(() => null);
   const r = await closeTabCash(v, tab.id, staff, e.method, e.tenderedFils ?? null);
-  if (r !== "ok") return `refused: ${r}`;
+  // Another copy of this step, or a till, has the bill in hand right now: nothing is written down, the hub sends it again.
+  if (r === "busy" || r === "not_found") throw new Error(`close ${e.ref}: ${r}`);
+  if (r !== "ok") {
+    if (next) await moveTab(v, next, tab.id);
+    return `refused: ${r}`;
+  }
+  if (next) await openNextBill(v, e.tableId, next);
   await db().from("audit_log").insert({ venue_id: v, actor: staff, action: "bill_closed", detail: { tabId: tab.id, method: e.method, via: "hub", hub: hub.id, at: e.at } });
   const cloud = before?.bill.totalFils ?? null;
   return cloud !== null && cloud !== e.totalFils ? `closed; venue bill ${e.totalFils} fils, cloud bill ${cloud} fils: check it` : "closed";
+}
+
+/** A bill for the next guests, not open yet: a table has one open bill, and the paid one is still that. Its id is the step's own reference, so a retry finds it. */
+async function setAside(venueId: string, tableId: string, ref: string): Promise<string> {
+  return (must(await db().from("tabs").insert({ ...(isUuid(ref) ? { id: ref } : {}), venue_id: venueId, table_id: tableId, status: "paid" }).select("id").single()) as { id: string }).id;
+}
+const moveOrders = async (venueId: string, ids: string[], tabId: string) => void must(await db().from("orders").update({ tab_id: tabId }).eq("venue_id", venueId).in("id", ids).select("id"));
+/** Every round of one bill to another, and the empty bill away. */
+async function moveTab(venueId: string, from: string, to: string) {
+  must(await db().from("orders").update({ tab_id: to }).eq("venue_id", venueId).eq("tab_id", from).select("id"));
+  must(await db().from("tabs").delete().eq("id", from).eq("venue_id", venueId).select("id"));
+}
+async function openNextBill(venueId: string, tableId: string, tabId: string) {
+  const r = await db().from("tabs").update({ status: "open" }).eq("id", tabId).eq("venue_id", venueId).select("id");
+  if (!r.error) return;
+  if (r.error.code !== "23505") throw new Error(r.error.message);
+  // A new bill was opened on the table in the same moment: their rounds go on that one.
+  const open = must(await db().from("tabs").select("id").eq("venue_id", venueId).eq("table_id", tableId).eq("status", "open").maybeSingle()) as { id: string } | null;
+  if (!open) throw new Error(r.error.message);
+  await moveTab(venueId, tabId, open.id);
 }
 
 async function orderIdByRef(venueId: string, ref: string): Promise<string | null> {

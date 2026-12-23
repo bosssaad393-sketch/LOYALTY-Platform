@@ -78,6 +78,8 @@ public class SetupActivity extends Activity {
       field("Drinks printer address", "bar", "192.168.100.150", plain),
       field("Menu sections that go to the drinks printer (words, with commas)", "barWords", "Drinks", plain),
       field("Letters per line (80 mm paper: 48, 58 mm paper: 32)", "width", "48", InputType.TYPE_CLASS_NUMBER),
+      field("Till address (shown on the till PC when Orbyn is installed there)", "till", "192.168.100.20:8787", plain),
+      field("Till code (shown there too)", "tillCode", "", plain),
     };
     if (all[0].getText().length() == 0) all[0].setText(Defaults.SITE);
     if (all[2].getText().length() == 0) all[2].setText(Defaults.FOOD);
@@ -99,7 +101,7 @@ public class SetupActivity extends Activity {
       PrintService.start(SetupActivity.this);
     } };
     button("Save", new View.OnClickListener() { @Override public void onClick(View v) { save.run(); status.setText("Saved."); } });
-    button("Test both printers", new View.OnClickListener() { @Override public void onClick(View v) {
+    button("Test the printers and the till", new View.OnClickListener() { @Override public void onClick(View v) {
       save.run();
       status.setText("Sending a test slip…");
       new Thread(new Runnable() { @Override public void run() {
@@ -107,6 +109,10 @@ public class SetupActivity extends Activity {
         for (Tickets.Printer p : Net.printers(SetupActivity.this)) {
           String err = Net.send(p, Tickets.test(p.name, Net.width(SetupActivity.this)), null);
           out.append(p.name).append(": ").append(err == null ? "sent" : "FAILED (" + err + ")").append("\n");
+        }
+        if (!Net.till(SetupActivity.this).isEmpty()) {
+          String err = Lan.post(Net.till(SetupActivity.this), Net.tillCode(SetupActivity.this), "{\"ping\":true}");
+          out.append("Till: ").append(err == null ? "connected" : "FAILED (" + err + ")").append("\n");
         }
         runOnUiThread(new Runnable() { @Override public void run() { status.setText(out.length() == 0 ? "No printer address typed yet." : out.toString().trim()); } });
       } }).start();

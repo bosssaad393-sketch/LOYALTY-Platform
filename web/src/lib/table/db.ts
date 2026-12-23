@@ -139,14 +139,15 @@ export async function cartOrderable(venueId: string, cart: Cart): Promise<boolea
 }
 
 /** Places one round on the table's tab. Prices and names come from the menu here on the server. */
-export async function placeOrder(table: { id: string; venueId: string }, cart: Cart, by: { source: "guest" } | { source: "staff"; staffId: string }, clientRef?: string): Promise<OrderOutcome> {
+export async function placeOrder(table: { id: string; venueId: string }, cart: Cart, by: { source: "guest" } | { source: "staff"; staffId: string; /** Already cooked, and maybe paid, while the venue had no internet: a dish sold out since is still on the bill. */ made?: boolean }, clientRef?: string): Promise<OrderOutcome> {
   // The offline till (0052): a round the tablet already sent (a retry, or its queue sent again) is placed only once.
   if (clientRef) {
     const seen = await orderByRef(table.venueId, clientRef);
     if (seen) return { ok: true, orderId: seen };
   }
   const ids = [...new Set(cart.items.map((i) => i.id))];
-  const menu = await pricingMenu(table.venueId, ids);
+  let menu = await pricingMenu(table.venueId, ids);
+  if (by.source === "staff" && by.made) menu = menu.map((m) => ({ ...m, active: true, available: true, choices: m.choices?.map((c) => ({ ...c, out: false })) ?? null }));
   const priced = priceCart(cart, menu);
   if (!priced.ok) return priced;
 
@@ -155,30 +156,44 @@ export async function placeOrder(table: { id: string; venueId: string }, cart: C
   // Hold & Fire (0063): lines marked hold go in a second round of their own, held until staff fire it.
   const now = priced.lines.filter((l) => !l.hold);
   const later = priced.lines.filter((l) => l.hold);
-  let first: string | null = null;
-  for (const [lines, held] of [[now, false], [later, true]] as const) {
+  // The held half goes in first and the reference last: a retry that finds the reference finds the whole round.
+  const placed: string[] = [];
+  let last = "";
+  const undo = async () => { for (const id of placed) await db().from("orders").delete().eq("id", id).eq("venue_id", table.venueId); };
+  for (const [lines, held] of [[later, true], [now, false]] as const) {
     if (!lines.length) continue;
-    const ref = clientRef && !first ? clientRef : null;
+    // The held half of a round has its own reference, so a retry after a cut in the middle finds that half too.
+    const ref = !clientRef ? null : held && now.length ? heldRef(clientRef) : clientRef;
     let made = await db().from("orders").insert({ ...row, ...(ref ? { client_ref: ref } : {}), ...(held ? { held: true } : {}) }).select("id").single();
     if (made.error && ref && made.error.code === "23505") {
-      // Two copies of the same round at once: the unique index let one in, the other answers with it.
-      const seen = await orderByRef(table.venueId, ref); if (seen) return { ok: true, orderId: seen };
+      const seen = await orderByRef(table.venueId, ref);
+      // Two copies of the same round at once: the unique index let one in, the other answers with it. The held half
+      // stays: both copies share the one there is.
+      if (seen && ref === clientRef) return { ok: true, orderId: seen };
+      if (seen) {
+        if ((await linesFor([seen], table.venueId)).length) continue;
+        // Cut off before its dishes were written: made again, whole.
+        must(await db().from("orders").delete().eq("id", seen).eq("venue_id", table.venueId).select("id"));
+        made = await db().from("orders").insert({ ...row, client_ref: ref, held: true }).select("id").single();
+      }
     }
     // A database without 0052 or 0063: placed without the reference or the hold, as before.
     if (made.error && missingColumn(made.error)) made = await db().from("orders").insert(row).select("id").single();
+    if (made.error) await undo();
     const order = must(made) as { id: string };
-    const rows = lines.map(({ hold, ...l }) => { void hold; return { ...l, venue_id: table.venueId, order_id: order.id }; });
+    placed.push(last = order.id);
+    // A row holds at most 20 (0010); an extra taken twice with 11 breakfasts is 22.
+    const rows = lines.flatMap(({ hold, ...l }) => { void hold; return Array.from({ length: Math.ceil(l.qty / 20) }, (_, i) => ({ ...l, qty: Math.min(20, l.qty - i * 20), venue_id: table.venueId, order_id: order.id })); });
     let { error } = await db().from("order_items").insert(rows);
     // A database without 0063: the options are in the note already, so the round goes in without the new columns.
     if (error && missingColumn(error)) ({ error } = await db().from("order_items").insert(rows.map(({ options, seat, ...rest }) => { void options; void seat; return rest; })));
     if (error) {
-      // Never leave an empty round on the board.
-      await db().from("orders").delete().eq("id", order.id).eq("venue_id", table.venueId);
-      throw new Error(error.message);
+      // Never leave an empty round on the board, or half of one.
+      await undo();
+      throw Object.assign(new Error(error.message), { code: error.code });
     }
-    first ??= order.id;
   }
-  return { ok: true, orderId: first! };
+  return { ok: true, orderId: last };
 }
 
 /** Fire a held round (Hold & Fire, 0063): it goes to the kitchen screens now. False when there is no such held round. */
@@ -188,6 +203,9 @@ export async function fireOrder(venueId: string, orderId: string): Promise<boole
   return ((r.data ?? []) as unknown[]).length > 0;
 
 }
+
+/** The reference of the held half of a round. Never "dp-": once fired it is printed like any other round. */
+export const heldRef = (ref: string) => `h-${ref}`.slice(0, 64);
 
 /** The round a tablet sent with this reference (0052), or null; null too on a database without 0052. */
 async function orderByRef(venueId: string, clientRef: string): Promise<string | null> {

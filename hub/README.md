@@ -10,8 +10,13 @@ Wi-Fi talk to it, and it talks to the cloud.
   when the bill syncs). Everything is written to `data/journal.jsonl` first, so a restart or a power cut loses
   nothing.
 - **Internet back:** the hub sends what it did to the cloud in order. Each step is applied once, however many times
-  it is sent (`POST /api/hub/sync`, migration 0056). Anything the cloud refused, such as a dish taken off the
+  it is sent (`POST /api/hub/sync`, migration 0056). Anything the cloud refused, such as a dish deleted from the
   menu, is listed at `http://<hub>:8787/hub/status` and in the hub's window.
+
+- **Handhelds:** no SIM card, or mobile data switched off. On mobile data a handheld cannot reach the till, and the cloud
+  would get its orders before what the till did offline. The cloud sorts that out, but the till cannot show them.
+- **While steps wait to be sent** the tills stay on the hub's own board, even if the internet is back. Steps the cloud
+  refused stay listed on the status page and for the owner under Till settings, Venue hub.
 
 These need the internet, and the till says so: discounts, voids, part payments, guest cards and points, opening or
 closing a shift, and signing in a device for the first time.
@@ -39,21 +44,19 @@ closing a shift, and signing in a device for the first time.
    owner screen.
 
 To keep it running after a restart:
-- **Windows, not on the venue's till yet**: there is no installer, and a folder made by hand under `C:\` can be read and
-  changed by every Windows user of that PC, for example the other till program's cashier login. That user could read the hub
-  key, or replace `hub.mjs` and have it run with the task's rights. Before the hub goes on a shared PC, all four must be true:
-  1. the program folder can be changed only by administrators;
-  2. `config.json` and the data folder can be read only by administrators and LOCAL SERVICE (`setup.mjs` cannot do this
-     on Windows);
-  3. the task below runs as **LOCAL SERVICE**, not as an administrator;
-  4. `config.json` has `"host": "127.0.0.1"`.
-
-  The task: Task Scheduler, trigger **"At startup"** (not "At log on": the till may restart with nobody signed in),
-  "Run whether user is logged on or not", and under Settings switch off "Stop the task if it runs longer than" (it is
-  3 days unless you do).
+- **Windows**: use the installer, not the steps above. In `windows/`, with Node's own signed `node.exe` beside `install.ps1`,
+  double-click `install.cmd`. It never touches the other till program, and it never changes the printer selected in Windows.
+  - It asks for the hub key once, starts with Windows as LOCAL SERVICE, and **prints no kitchen tickets** until
+    `install.cmd -Print on`. Run it again to update; the settings and the waiting orders stay.
+  - "Orbyn Till" on the desktop prints bills straight on the printer selected in Windows, with no print box. If that printer
+    has a kitchen printer's address it says so and the box stays. The first bill after opening takes about 5 seconds, the next
+    ones under one.
+  - At the end it shows the **till address and till code** to type on each handheld (see "Handhelds and the till").
+  - `uninstall.cmd` removes the program, the start-up task, the firewall rule and the shortcuts, and keeps the orders.
 - **Mac**: a login item.
 
 ## Settings that can stay out of config.json
+- `lanCode`: see "Handhelds and the till with no internet".
 - `host`: who may reach the hub. Left out = everyone on the venue network. `"127.0.0.1"` = only this PC, for a till
   that runs the hub for itself and opens `http://localhost:8787/staff/till`.
 - `dataDir`: where the waiting orders and the copy of the board are kept. Left out = `data` in this folder; a full
@@ -62,6 +65,15 @@ To keep it running after a restart:
 - `printers`: `[]` = the hub prints nothing (see "Who prints" below).
 
 If another program already uses the port, the hub says so and stops. Set another `port`; do not stop the other program.
+
+## Handhelds and the till with no internet
+A Sunmi handheld (app 1.4) keeps an order the internet has not taken, and after 5 seconds also hands a copy to this hub over the
+venue Wi-Fi, so the till can bill it. The handheld still sends its own copy later; both carry one reference, so it is one order.
+- `lanCode` in `config.json` switches this on. The copy is signed with the code, and the code itself never travels.
+- With `lanCode` set, other devices may use **only** `POST /lan/round`. Every screen is for this PC (403 for the rest).
+- One handheld does not see another's orders until the internet is back; the till sees them all.
+- With no internet the till prints bills and receipts from the hub's own page: no BenefitPay QR on them, and the receipt number
+  comes when the internet is back.
 
 ## Who prints
 A round must have one printer program, or the kitchen cooks it twice.

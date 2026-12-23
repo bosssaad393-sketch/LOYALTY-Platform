@@ -8,7 +8,9 @@
 param(
   [int]$Port = 0,
   [ValidateSet('', 'on', 'off')][string]$Print = '',
-  [string]$Cloud = 'https://roshinah.orbyn.co'
+  [string]$Cloud = 'https://roshinah.orbyn.co',
+  # Filled in by itself before Windows asks for administrator rights: the cashier's selected printer.
+  [string]$BillPrinter = ''
 )
 $ErrorActionPreference = 'Stop'
 
@@ -17,6 +19,13 @@ $Store = Join-Path $env:ProgramData 'Orbyn'    # settings (with the key), waitin
 $Node = Join-Path $App 'node.exe'
 $ConfigFile = Join-Path $Store 'config.json'
 $TaskName = 'Orbyn Hub'
+
+# Signs what the handhelds hand in over the Wi-Fi. No letters that look alike: it is typed by hand.
+function New-TillCode {
+  $b = New-Object byte[] 10
+  [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b)
+  -join ($b | ForEach-Object { 'abcdefghjkmnpqrstuvwxyz234567899'[$_ % 32] })
+}
 
 # The settings the hub reads. What is already there wins, unless it was asked for now.
 function New-HubConfig($Old, [string]$Key, [string]$Cloud, [int]$Port, [string]$Print, [string]$Folder) {
@@ -28,9 +37,11 @@ function New-HubConfig($Old, [string]$Key, [string]$Cloud, [int]$Port, [string]$
     )
   } elseif ($Print -eq '' -and $Old) { $printers = @($Old.printers) }
   if (-not $Port) { if ($Old) { $Port = [int]$Old.port } else { $Port = 8787 } }
-  if ($Old) { $Key = $Old.key; $Cloud = $Old.cloud }
+  $code = ''
+  if ($Old) { $Key = $Old.key; $Cloud = $Old.cloud; $code = $Old.lanCode }
+  if (-not $code) { $code = New-TillCode }
   [ordered]@{
-    cloud = $Cloud; key = $Key; port = $Port; host = '127.0.0.1'; pollSeconds = 3; printWidth = 48
+    cloud = $Cloud; key = $Key; port = $Port; host = '0.0.0.0'; lanCode = $code; pollSeconds = 3; printWidth = 48
     dataDir = (Join-Path $Folder 'data'); logFile = (Join-Path $Folder 'data\hub.log'); printers = $printers
   }
 }
@@ -48,10 +59,13 @@ function Set-FolderRights([string]$Path, [string]$LocalService) {
   Set-Acl -LiteralPath $Path -AclObject $acl
 }
 
-function New-Shortcut([string]$Name, [string]$Url) {
+# Windows' selected printer, unless its address is one of the two kitchens: a guest's bill must never come out there.
+function Test-BillPrinter([string]$Address) { $Address -notin '192.168.100.64', '192.168.100.150' }
+
+function New-Shortcut([string]$Name, [string]$Url, [string]$More = '') {
   $edge = (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\msedge.exe').'(default)'
   $s = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path ([Environment]::GetFolderPath('CommonDesktopDirectory')) "$Name.lnk"))
-  $s.TargetPath = $edge; $s.Arguments = "--app=$Url"; $s.Save()
+  $s.TargetPath = $edge; $s.Arguments = "--app=$Url $More".Trim(); $s.Save()
 }
 
 function Install-Hub {
@@ -121,8 +135,20 @@ function Install-Hub {
   Register-ScheduledTask @task -Description 'Orbyn: keeps the till working and printing with no internet.' -Force | Out-Null
   Start-ScheduledTask -TaskName $TaskName
 
-  New-Shortcut 'Orbyn Till' "http://localhost:$($cfg.port)/staff/till"
-  New-Shortcut 'Orbyn Till (internet)' "$($cfg.cloud)/staff/till"
+  # The handhelds hand in orders over the venue's own network when the internet is down. Nothing else is open to it.
+  Get-NetFirewallRule -Name $TaskName -ErrorAction SilentlyContinue | Remove-NetFirewallRule
+  try { New-NetFirewallRule -Name $TaskName -DisplayName $TaskName -Direction Inbound -Action Allow -Protocol TCP -LocalPort $cfg.port -Program $Node -RemoteAddress LocalSubnet | Out-Null }
+  catch { Write-Host "Windows Firewall could not be set ($($_.Exception.Message)). Check on a handheld that the test says 'Till: connected'." -ForegroundColor Yellow }
+
+  # A bill goes straight to the printer selected in Windows, with no window. The selection itself is never changed.
+  # The till needs an Edge profile of its own for that: an Edge that is already open ignores the setting. No Microsoft
+  # sign-in box over the till. %LOCALAPPDATA% is each Windows user's own folder, filled in when they open it.
+  $bill = Get-Printer -Name $BillPrinter -ErrorAction SilentlyContinue
+  $address = if ($bill) { (Get-PrinterPort -Name $bill.PortName -ErrorAction SilentlyContinue).PrinterHostAddress }
+  $silent = $bill -and (Test-BillPrinter $address)
+  $edge = "--user-data-dir=`"%LOCALAPPDATA%\Orbyn\till`" --no-first-run --disable-sync --disable-features=msImplicitSignin,msEdgeSyncConsent" + $(if ($silent) { ' --kiosk-printing' })
+  New-Shortcut 'Orbyn Till' "http://localhost:$($cfg.port)/staff/till" $edge
+  New-Shortcut 'Orbyn Till (internet)' "$($cfg.cloud)/staff/till" $edge
 
   $status = $null
   foreach ($i in 1..30) {
@@ -132,13 +158,21 @@ function Install-Hub {
   if (-not ($status -and $status.snapshotAt)) { throw "Installed, but the hub has not answered with a copy of the tables. Look in $data\hub.log" }
   ''
   "Orbyn is running on this PC. Open 'Orbyn Till' on the desktop."
+  if ($silent) { "Bills print straight on '$BillPrinter'. Print one to check it is the printer by the till." }
+  elseif ($bill) { "STOP AND LOOK: the printer selected in Windows, '$BillPrinter', has a KITCHEN's address ($address). Bills will ask which printer to use until that is settled." }
+  else { 'No printer is selected in Windows: bills will ask which printer to use.' }
+  $ip = (Get-NetIPConfiguration | Where-Object { $_.IPv4DefaultGateway } | Select-Object -First 1).IPv4Address.IPAddress | Select-Object -First 1
+  "On each handheld, open 'Orbyn printers' and type:  Till address  $($ip):$($cfg.port)   Till code  $($cfg.lanCode)"
+  'Give this PC a fixed address in the router, or the handhelds lose it one day.'
   if (@($cfg.printers).Count) { "It prints on: $(@($cfg.printers | ForEach-Object { $_.name }) -join ', '). Now untick 'Also print guest and till orders' on the handheld." }
   else { 'It prints nothing yet. When you are ready: install.cmd -Print on' }
 }
 
+if (-not $BillPrinter) { $BillPrinter = (Get-CimInstance Win32_Printer -Filter 'Default=True' -ErrorAction SilentlyContinue).Name }
 $me = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
 if (-not $me.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
   $pass = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSCommandPath`"", '-Port', $Port, '-Cloud', "`"$Cloud`"")
+  if ($BillPrinter) { $pass += @('-BillPrinter', "`"$BillPrinter`"") }
   if ($Print) { $pass += @('-Print', $Print) }
   Start-Process powershell.exe -Verb RunAs -ArgumentList $pass
   exit 0

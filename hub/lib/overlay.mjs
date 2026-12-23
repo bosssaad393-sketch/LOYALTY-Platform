@@ -30,10 +30,13 @@ export function roundProblem(board, items) {
   return null;
 }
 
-export const localTabId = (tableId) => `00000000-0000-4000-8000-${tableId.replace(/-/g, "").slice(-12)}`;
+const LOCAL = "00000000-0000-4000-8000-";
+export const localTabId = (tableId) => `${LOCAL}${tableId.replace(/-/g, "").slice(-12)}`;
+/** A bill opened here while the internet was down: the cloud knows it under another id. */
+export const isLocalTab = (id) => id.startsWith(LOCAL);
 
-/** `tax`: the venue's VAT rule; when prices do not include VAT, a new round adds its VAT to the bill. */
-export function overlay(snapshot, steps, now = new Date().toISOString(), tax = null) {
+/** `known`: references of rounds the snapshot has already. `tax`: the venue's VAT rule; when prices do not include VAT, a new round adds its VAT to the bill. */
+export function overlay(snapshot, steps, now = new Date().toISOString(), tax = null, known = new Set()) {
   if (!snapshot) return null;
   const b = clone(snapshot);
   b.now = now;
@@ -41,8 +44,11 @@ export function overlay(snapshot, steps, now = new Date().toISOString(), tax = n
   const menu = menuIndex(b);
   const labelOf = new Map([...(b.tables ?? []), ...(b.away ?? [])].map((t) => [t.id, t.label]));
   const tabOf = (label) => b.tabs.find((t) => t.table === label);
+  const paid = new Set();
   for (const s of steps) {
     if (s.kind === "round") {
+      // On the snapshot's bill already, unless that bill was paid here first: then it is the next guests' round.
+      if (known.has(s.ref) && !paid.has(s.tableId)) continue;
       const label = labelOf.get(s.tableId);
       if (!label) continue;
       const lines = s.items.map((i) => (menu.get(i.id) ? priceLine(menu.get(i.id), i) : null)).filter(Boolean);
@@ -70,6 +76,7 @@ export function overlay(snapshot, steps, now = new Date().toISOString(), tax = n
       b.orders = b.orders.filter((x) => x.id !== id);
       if (o) (b.served ??= []).push({ id: o.id, table: o.table, at: s.at, lines: o.lines });
     } else if (s.kind === "close") {
+      paid.add(s.tableId);
       const label = labelOf.get(s.tableId);
       if (b.away) b.away = b.away.filter((a) => a.id !== s.tableId);
       b.tabs = b.tabs.filter((t) => t.table !== label);

@@ -3,8 +3,9 @@
 // its own order. A ticket older than KEEP_MS is dropped: that food is long gone.
 // A printer that hangs up on a ticket may have printed it or not. The ticket comes again as a COPY, each time after
 // twice the wait (a printer that always hangs up must not print it all evening), and the ones behind it go on meanwhile.
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { copyTicket } from "./escpos.mjs";
+import { saveFile } from "./save.mjs";
 
 export const KEEP_MS = 3 * 60 * 60_000;
 const AGAIN_MS = 5000;
@@ -16,7 +17,7 @@ export class Paper {
     try { this.waiting = JSON.parse(readFileSync(file, "utf8")); } catch { this.waiting = []; }
   }
   // A full disk must not stop the paper: the ticket is still in memory and still goes to the printer.
-  save() { try { writeFileSync(this.file, JSON.stringify(this.waiting)); } catch (e) { this.log("Could not save the waiting tickets:", e.message); } }
+  save() { try { saveFile(this.file, JSON.stringify(this.waiting)); } catch (e) { this.log("Could not save the waiting tickets:", e.message); } }
 
   /** Saves the ticket (before the first await), then prints it behind any older one. True when it is on paper. */
   async print(printer, bytes, now = Date.now()) {

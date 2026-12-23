@@ -46,6 +46,17 @@ final class Net {
   /** Print guest and till orders here too. On after an update from 1.3: a double ticket today is better than a lost one. */
   static boolean all(Context c) { return prefs(c).getBoolean("all", true); }
 
+  /** The till PC on the venue Wi-Fi and its code, shown there when the hub is installed. Empty = no copies. */
+  static String till(Context c) { return prefs(c).getString("till", "").trim(); }
+  static String tillCode(Context c) { return prefs(c).getString("tillCode", "").trim(); }
+
+  /** On mobile data the venue's printers cannot be reached, whatever the last contact was. */
+  @SuppressWarnings("deprecation") // the new call does not exist on Android 5
+  static boolean mobileData(Context c) {
+    android.net.NetworkInfo n = ((android.net.ConnectivityManager) c.getSystemService(Context.CONNECTIVITY_SERVICE)).getActiveNetworkInfo();
+    return n != null && n.getType() == android.net.ConnectivityManager.TYPE_MOBILE;
+  }
+
   static String barWords(Context c) { return prefs(c).getString("barWords", "Drinks"); }
 
   /**

@@ -235,6 +235,8 @@ h1 { font: 600 34px/1.1 var(--serif); margin-top: 6px; }
 @keyframes fadeUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 @keyframes rule { to { width: 120px; } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+/* Paper has no fade-in: a bill printed the moment it opens would come out blank (opacity 0). */
+@media print { *, *::before, *::after { animation: none !important; transition: none !important; } }
 
 /* staff app (PWA) — follows design/templates/staff-app */
 .staff { padding-bottom: 110px; }

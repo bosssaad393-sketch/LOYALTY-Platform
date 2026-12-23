@@ -21,7 +21,8 @@ import org.json.JSONObject;
 
 /**
  * Two threads. "orbyn-paper" sends the tickets that wait in Jobs, food to the food printer and drinks to the drinks
- * printer: this device's own rounds arrive there straight from the page, at the tap. "orbyn-print" is the venue hub's
+ * printer: this device's own rounds arrive there straight from the page, at the tap. It also copies orders the internet
+ * has not taken to the till PC (Lan). "orbyn-print" is the venue hub's
  * printing job: every few seconds it asks the cloud for the rounds being made (GET /api/hub/board with the hub key)
  * and adds the guests' and the till's. Only with "Also print guest and till orders" ticked, on ONE device per venue and
  * not next to the hub on a PC: each would print those rounds. Both run with the screen off.
@@ -89,19 +90,37 @@ public class PrintService extends Service {
     else { if (wake.isHeld()) wake.release(); if (wifi.isHeld()) wifi.release(); }
   }
 
+  private boolean tillMissed;
+  private void tell(final String text) {
+    new android.os.Handler(getMainLooper()).post(new Runnable() { @Override public void run() { android.widget.Toast.makeText(PrintService.this, text, android.widget.Toast.LENGTH_LONG).show(); } });
+  }
+
   private void paper() {
     Jobs jobs = Net.jobs(this);
     Jobs.Sender net = new Jobs.Sender() { @Override public String send(Tickets.Printer p, byte[] bytes, Runnable writing) { return Net.send(p, bytes, writing); } };
+    boolean copies = false;
     while (running) {
       try {
         List<Tickets.Printer> printers = Net.printers(this);
-        hold(Net.all(this) || jobs.pending());
+        hold(Net.all(this) || jobs.pending() || (copies && jobs.uncopied()));
         jobs.pass(printers, net, System.currentTimeMillis());
         if (!jobs.pending()) jobs.check(printers, net);
-        if (!Net.all(this)) status(printers.isEmpty() ? "Not set up yet: no printer address." : jobs.problem != null ? jobs.problem : "Printers connected. Printed so far: " + jobs.count() + ". Guest and till orders do not print here.");
-        if (running) hold(Net.all(this) || jobs.pending());
+        String till = Net.till(this), code = Net.tillCode(this);
+        copies = !till.isEmpty() && !code.isEmpty();
+        String missed = null;
+        if (copies) for (java.util.Map.Entry<String, String> e : jobs.toCopy(System.currentTimeMillis()).entrySet()) {
+          String err = Lan.post(till, code, e.getValue());
+          if (err == null) { jobs.copied(e.getKey()); continue; }
+          missed = err;
+          if (!err.startsWith("HTTP/")) break; // no till there: no use trying the rest. One order it refuses holds up no other.
+        }
+        if (missed != null && !tillMissed) tell("The till does not have this order. Tell the cashier.");
+        tillMissed = missed != null;
+        if (missed != null) status("The till does not have the last orders: " + missed);
+        else if (!Net.all(this)) status(printers.isEmpty() ? "Not set up yet: no printer address." : jobs.problem != null ? jobs.problem : "Printers connected. Printed so far: " + jobs.count() + ". Guest and till orders do not print here.");
+        if (running) hold(Net.all(this) || jobs.pending() || (copies && jobs.uncopied()));
       } catch (Throwable e) { status(problem(e)); }
-      try { jobs.await(jobs.pending() ? 5000 : jobs.reached ? 0 : 15000); } catch (InterruptedException e) { return; }
+      try { jobs.await(jobs.pending() || (copies && jobs.uncopied()) ? 5000 : jobs.reached ? 0 : 15000); } catch (InterruptedException e) { return; }
     }
   }
 
@@ -145,7 +164,7 @@ public class PrintService extends Service {
       JSONObject o = orders.getJSONObject(i);
       String id = o.optString("id"), ref = o.isNull("ref") ? "" : o.optString("ref", "");
       // A held round waits for the till to fire it; it prints then. A "dp-" round is the paper of the handheld that took it.
-      if (!"new".equals(o.optString("status")) || o.optBoolean("held") || ref.startsWith("dp-") || jobs.has(id, ref)) continue;
+      if (!"new".equals(o.optString("status")) || o.optBoolean("held") || noLines(o) || ref.startsWith("dp-") || jobs.has(id, ref)) continue;
       saved &= jobs.add(id, ref, Jobs.tickets(o, secs, venue, printers, Net.barWords(this), width), null, now);
     }
     for (int i = 0; notices != null && i < notices.length(); i++) {
@@ -156,6 +175,9 @@ public class PrintService extends Service {
     }
     status(!saved ? "This device could not save a ticket. Free some storage." : jobs.problem != null ? jobs.problem : "Connected. Printed so far: " + jobs.count());
   }
+
+  /** Read between the round and its dishes being written: it is complete the next time. */
+  private static boolean noLines(JSONObject o) { JSONArray l = o.optJSONArray("lines"); return l == null || l.length() == 0; }
 
   private static long parse(String iso) {
     try {

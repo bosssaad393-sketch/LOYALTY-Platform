@@ -89,6 +89,8 @@ self.addEventListener("message", (event) => {
 
 /** The network first (always fresh when online); the kept page when it fails or takes more than two seconds. */
 async function openPage(page, net) {
+  // The whole page, not its first bytes: on weak Wi-Fi one that stalls half way must not win over the kept page.
+  net = net.then(async (r) => (r.status === 200 && !r.redirected ? new Response(await r.blob(), { status: 200, headers: r.headers }) : r));
   const kept = () => keptPage(page);
   const late = new Promise((r) => setTimeout(r, SLOW_MS)).then(kept).then((k) => k || net);
   try {

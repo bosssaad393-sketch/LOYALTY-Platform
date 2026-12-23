@@ -8,16 +8,18 @@
 // Read hub/README.md first. Never put the hub key anywhere but config.json on this PC.
 
 import { createServer } from "node:http";
-import { createHash, randomUUID } from "node:crypto";
-import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { createHash, createHmac, randomUUID, timingSafeEqual } from "node:crypto";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, statSync } from "node:fs";
 import { connect } from "node:net";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Journal } from "./lib/journal.mjs";
 import { Paper } from "./lib/paper.mjs";
+import { saveFile } from "./lib/save.mjs";
+import { billPage } from "./lib/bill.mjs";
 import { kitchenTicket, noticeTicket, receiptTicket } from "./lib/escpos.mjs";
 import { routeRound, receiptPrinter } from "./lib/routing.mjs";
-import { menuIndex, overlay, priceLine, roundProblem, vatOf } from "./lib/overlay.mjs";
+import { isLocalTab, menuIndex, overlay, priceLine, roundProblem, vatOf } from "./lib/overlay.mjs";
 import { forwardHeaders, isScreen, keepable, plainCsp, rewriteSetCookie } from "./lib/proxy.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -31,7 +33,7 @@ const DATA = resolve(here, cfg.dataDir ?? "data");
 mkdirSync(DATA, { recursive: true });
 const file = (n) => join(DATA, n);
 const readJson = (n, dflt) => { try { return JSON.parse(readFileSync(file(n), "utf8")); } catch { return dflt; } };
-const writeJson = (n, v) => writeFileSync(file(n), JSON.stringify(v));
+const writeJson = (n, v) => { try { saveFile(file(n), JSON.stringify(v)); return true; } catch (e) { log(`Could not save ${n}:`, e.message); return false; } };
 const sha = (s) => createHash("sha256").update(s).digest("hex");
 const LOG = cfg.logFile ? resolve(here, cfg.logFile) : null;
 const log = (...a) => {
@@ -46,13 +48,17 @@ const log = (...a) => {
 const journal = new Journal(file("journal.jsonl"));
 let state = readJson("snapshot.json", null); // { board, kitchen, receipt, venue, at }
 const printed = new Set(readJson("printed.json", []));
+/** Steps the cloud did not take, or took at another amount: a person has to look. Kept for the status page. */
+const toCheck = readJson("tocheck.json", []);
 const devices = new Set(readJson("devices.json", []));
 // Pages and files kept so a till opens with no internet, on disk too (a restart during an outage keeps them).
 mkdirSync(file("pages"), { recursive: true });
 const pageFile = (path) => file(join("pages", sha(path)));
 const keptPage = (path) => { try { const meta = readJson(join("pages", sha(path) + ".json"), null); return meta ? { type: meta.type, body: readFileSync(pageFile(path)) } : null; } catch { return null; } };
-const keepPage = (path, type, body) => { writeFileSync(pageFile(path), body); writeJson(join("pages", sha(path) + ".json"), { path, type }); };
+const keepPage = (path, type, body) => { try { saveFile(pageFile(path), body); } catch { return; } writeJson(join("pages", sha(path) + ".json"), { path, type }); };
 let online = false;
+/** Bills paid here with no internet, by tab, so the till can print the receipt and a second copy. */
+const paidBills = new Map();
 
 // ---- the cloud ------------------------------------------------------------------------------------------------------
 
@@ -60,20 +66,41 @@ async function cloud(path, init = {}) {
   return fetch(new URL(path, CLOUD), { ...init, headers: { ...(init.headers ?? {}), authorization: `Bearer ${cfg.key}` }, signal: AbortSignal.timeout(init.timeout ?? 6000) });
 }
 
-let refreshing = false;
+let refreshing = false, onDisk = null;
 async function refresh() {
   if (refreshing) return;
   refreshing = true;
   try {
+    // What the cloud had answered before this copy was made is in it; anything answered later is still laid on top.
+    const answered = journal.entries.filter((e) => journal.done.has(e.ref)).map((e) => e.ref);
     const r = await cloud("/api/hub/board");
     if (r.status === 401) { log("The cloud refused the hub key. Check config.json, or ask the owner for a new key."); online = true; return; }
     if (!r.ok) throw new Error(`board ${r.status}`);
-    const fresh = await r.json();
+    let fresh = await r.json(), applied = answered;
+    // The tills go back to the cloud only once it has every step taken without it. Until then its board is neither before
+    // nor after those steps, and mixing the two bills a round twice or not at all: the hub's own copy and list go on.
+    let failed = null;
+    const sent = await sync().catch((e) => { failed = e; });
+    if (failed && state) {
+      log("Could not send the offline steps yet:", failed.message ?? failed);
+      online = false;
+      printNewRounds(fresh.kitchen);
+      printNotices(fresh.kitchen);
+      return;
+    }
+    if (sent) {
+      applied = journal.entries.filter((e) => journal.done.has(e.ref)).map((e) => e.ref);
+      const again = await cloud("/api/hub/board");
+      if (!again.ok) throw new Error(`board ${again.status}`);
+      fresh = await again.json();
+    }
+    state = { ...fresh, applied, at: new Date().toISOString() };
+    // Last: a line that drops again before this leaves the tills on the copy they had.
     if (!online) log("Internet is back.");
     online = true;
-    await sync().catch((e) => log("Could not send the offline steps yet:", e?.message ?? e));
-    state = { ...fresh, at: new Date().toISOString() };
-    writeJson("snapshot.json", state);
+    const same = JSON.stringify({ ...state, at: 0, board: { ...state.board, now: 0 } });
+    // Only now: a copy that has every step is on disk. The same board is not written again every few seconds.
+    if (same === onDisk || writeJson("snapshot.json", state)) { onDisk = same; journal.compact(); }
     printNewRounds();
     printNotices();
   } catch (e) {
@@ -84,12 +111,12 @@ async function refresh() {
   }
 }
 
-/** Sends the journal to the cloud, oldest first, in batches. Stops at the first failure and tries again later. */
+/** Sends the journal to the cloud, oldest first, in batches. Stops at the first failure and tries again later. How many steps it answered. */
 async function sync() {
-  let size = 50;
+  let size = 10, sent = 0;
   for (;;) {
     const batch = journal.pending().slice(0, size);
-    if (!batch.length) { journal.compact(); return; }
+    if (!batch.length) return sent;
     const entries = batch.map(({ localId, localOrderId, lines, ...e }) => {
       void localId; void lines;
       // A round the hub took itself is served by its reference; the cloud finds the round by it.
@@ -111,8 +138,14 @@ async function sync() {
       journal.ack(x.ref, x.result);
       const round = batch.find((e) => e.ref === x.ref && e.kind === "round");
       if (round && String(x.result).startsWith("refused")) cancelRound(x.ref, round.tableId, round.lines);
-      if (String(x.result).startsWith("refused") || String(x.result).includes("check it")) log("Needs a look:", x.ref, x.result);
+      if (String(x.result).startsWith("refused") || String(x.result).includes("check it")) {
+        const e = batch.find((s) => s.ref === x.ref);
+        log("Needs a look:", x.ref, x.result);
+        toCheck.push({ kind: e?.kind, at: e?.at, table: tableLabel(e?.tableId), totalFils: e?.totalFils, result: x.result });
+        writeJson("tocheck.json", toCheck.slice(-50));
+      }
     }
+    sent += results.length;
     log(`Sent ${results.length} offline steps to the cloud.`);
   }
 }
@@ -158,10 +191,11 @@ const handheldPrints = (ref) => typeof ref === "string" && ref.startsWith("dp-")
  * staff fire it. With no printers set another program prints: its rounds count as done, so the day the printers are
  * added here the open ones do not all print a second time.
  */
-function printNewRounds() {
+function printNewRounds(kitchen = state?.kitchen) {
   const before = printed.size;
-  for (const o of state?.kitchen?.orders ?? []) {
-    if (o.status !== "new" || o.held || handheldPrints(o.ref) || printed.has(o.id) || (o.ref && printed.has(o.ref))) continue;
+  for (const o of kitchen?.orders ?? []) {
+    // No dishes = read between the round and its dishes being written: it is complete at the next look.
+    if (o.status !== "new" || o.held || !o.lines?.length || handheldPrints(o.ref) || printed.has(o.id) || (o.ref && printed.has(o.ref))) continue;
     printed.add(o.id);
     if (o.ref) printed.add(o.ref);
     printRound({ table: o.table, no: o.no, at: o.at, lines: o.lines });
@@ -203,11 +237,11 @@ function cancelRound(ref, tableId, lines) {
 }
 
 /** Changed orders and moved tables (only the last few minutes, so a restart never reprints old slips). */
-function printNotices() {
+function printNotices(kitchen = state?.kitchen) {
   const kitchens = (cfg.printers ?? []).filter((p) => p.role !== "receipt");
   if (!kitchens.length) return;
   const before = printed.size;
-  for (const n of state?.kitchen?.notices ?? []) {
+  for (const n of kitchen?.notices ?? []) {
     const key = `n:${n.id}`;
     if (printed.has(key) || Date.now() - Date.parse(n.at) > 5 * 60_000) continue;
     printed.add(key);
@@ -218,9 +252,55 @@ function printNotices() {
 
 // ---- answering the till with no internet ----------------------------------------------------------------------------
 
-const board = () => overlay(state?.board, journal.pending(), new Date().toISOString(), state?.receipt);
+/** What was done here and is not in the copy of the board yet, sent or not. A step the cloud refused did not happen. */
+const steps = () => journal.entries.filter((e) => !state?.applied?.includes(e.ref) && !String(journal.done.get(e.ref) ?? "").startsWith("refused"));
+/** Rounds the copy already has: a handheld may have sent one to the cloud itself while it still waits here. */
+const known = () => new Set((state?.kitchen?.orders ?? []).map((o) => o.ref).filter(Boolean));
+const board = () => overlay(state?.board, steps(), new Date().toISOString(), state?.receipt, known());
+/** The held half of a round has a reference of its own (web/src/lib/table/db.ts, heldRef). */
+const bothHalves = (ref) => [ref, `h-${ref}`.slice(0, 64)];
+/** The rounds on a table's bill now: those taken here since it was last paid. */
+function roundsOnBill(tableId) {
+  let refs = [];
+  for (const e of journal.entries) if (e.tableId === tableId) refs = e.kind === "close" ? [] : e.kind === "round" ? [...refs, ...bothHalves(e.ref)] : refs;
+  return refs;
+}
 const json = (res, status, body) => { res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" }); res.end(JSON.stringify(body)); };
 const staffCookie = (req) => /(?:^|;\s*)loyalty_staff=([^;]+)/.exec(req.headers.cookie ?? "")?.[1] ?? null;
+
+/** Writes a round down for the cloud, once per reference, and prints it unless a handheld does. */
+function takeRound(ref, at, table, body) {
+  const menu = menuIndex(state.board);
+  const lines = ticketLines(body) ?? body.items.filter((i) => !i.hold && menu.has(i.id)).map((i) => priceLine(menu.get(i.id), i));
+  if (journal.add({ kind: "round", ref, at, tableId: body.tableId, items: body.items, localId: randomUUID(), lines }) && lines.length && !handheldPrints(ref) && !printed.has(ref)) {
+    printed.add(ref);
+    printRound({ table, no: null, at, lines, offline: !online });
+    savePrinted();
+  }
+}
+
+/**
+ * A handheld's round the internet has not taken, over the venue Wi-Fi (sunmi-app, Lan.java), so this till can bill it.
+ * The handheld sends it to the cloud as well: whichever gets there first places it, and the reference makes it one order.
+ */
+function lanRound(req, res, raw) {
+  const mine = createHmac("sha256", cfg.lanCode).update(raw).digest(), theirs = Buffer.from(String(req.headers["x-orbyn-sign"] ?? ""), "hex");
+  if (theirs.length !== mine.length || !timingSafeEqual(theirs, mine)) return json(res, 401, { error: "Wrong till code." });
+  let q = null;
+  try { q = JSON.parse(raw.toString("utf8")); } catch { /* answered below */ }
+  if (q?.ping === true) return json(res, 200, { ok: true });
+  const b = q?.body, items = b?.items, at = new Date(q?.at ?? NaN);
+  if (!REF.test(q?.ref ?? "") || isNaN(at) || !Array.isArray(items) || !items.length || items.length > 200 || !items.every((i) => typeof i?.id === "string" && Number.isInteger(i.qty) && i.qty > 0)) return json(res, 400, { error: "Not a round." });
+  // The cloud has it already and only the answer was lost, or it was billed here in an earlier outage and the handheld was
+  // off since: a second copy would double the bill.
+  if (known().has(q.ref) || printed.has(`r:${q.ref}`)) return json(res, 200, { ok: true });
+  const table = tableLabel(b.tableId);
+  if (!table) return json(res, 503, { error: "This till does not know that table yet." });
+  takeRound(q.ref, at.toISOString(), table, b);
+  printed.add(`r:${q.ref}`);
+  savePrinted();
+  return json(res, 200, { ok: true });
+}
 
 async function offlineApi(req, res, path, body) {
   // Only a till or handheld that was signed in while the internet was up may use the hub with no internet.
@@ -239,19 +319,13 @@ async function offlineApi(req, res, path, body) {
     // Already on paper from the tap, and the cloud may have placed it before the line went: only the cloud can refuse it.
     const problem = printed.has(ref) ? null : roundProblem(state.board, body.items);
     if (problem) return json(res, 409, { error: problem });
-    const menu = menuIndex(state.board);
-    const lines = ticketLines(body) ?? body.items.filter((i) => !i.hold && menu.has(i.id)).map((i) => priceLine(menu.get(i.id), i));
-    if (journal.add({ kind: "round", ref, at, tableId: body.tableId, items: body.items, localId: randomUUID(), lines }) && lines.length && !handheldPrints(ref) && !printed.has(ref)) {
-      printed.add(ref);
-      printRound({ table, no: null, at, lines, offline: true });
-      savePrinted();
-    }
+    takeRound(ref, at, table, body);
     return json(res, 200, board());
   }
 
   if (req.method === "POST" && path === "/api/staff/board/order") {
     if (body?.action !== "serve") return json(res, 503, { error: "That needs the internet. Only Served works offline." });
-    const local = journal.pending().find((e) => e.localId === body.orderId);
+    const local = steps().find((e) => e.localId === body.orderId);
     journal.add({ kind: "serve", ref: randomUUID(), at, ...(local ? { localOrderId: local.localId } : { orderId: body.orderId }) });
     return json(res, 200, board());
   }
@@ -265,13 +339,16 @@ async function offlineApi(req, res, path, body) {
     const method = body.method ?? "cash";
     const tendered = method === "cash" && body.tenderedFils ? Number(body.tenderedFils) : undefined;
     if (tendered !== undefined && tendered < tab.balanceFils) return json(res, 400, { error: "The cash handed over is less than the amount." });
-    journal.add({ kind: "close", ref: randomUUID(), at, tableId, method, ...(tendered ? { tenderedFils: tendered } : {}), totalFils: tab.totalFils });
+    const ref = randomUUID();
+    journal.add({ kind: "close", ref, at, tableId, method, ...(tendered ? { tenderedFils: tendered } : {}), totalFils: tab.totalFils, seenAt: state.board.now, orderIds: (state.board.orders ?? []).filter((o) => o.table === tab.table).map((o) => o.id), refs: roundsOnBill(tableId) });
+    paidBills.set(tab.id, { ref, tab, at, paid: { method, tenderedFils: tendered } });
+    if (paidBills.size > 200) paidBills.delete(paidBills.keys().next().value);
     const rp = receiptPrinter(cfg.printers ?? []);
     if (rp) {
       const r = state.receipt ?? {};
       void paper.print(rp, receiptTicket({ venue: state.venue, header: r.header, footer: r.footer, vatNumber: r.vatNumber, table: tab.table, lines: tab.lines ?? [], totalFils: tab.totalFils, vatFils: vatOf(tab.totalFils, r.rateBp, true), rateBp: r.rateBp, paid: true, method, tenderedFils: tendered, at, width: cfg.printWidth ?? 42 }));
     }
-    // No receipt link: the hub printed the receipt itself (the cloud gives it a number when it syncs).
+    // Without a receipt printer of the hub's own, the till opens the receipt and prints it (offlineBill).
     return json(res, 200, { ...board(), changeFils: tendered ? tendered - tab.balanceFils : 0 });
   }
 
@@ -280,9 +357,15 @@ async function offlineApi(req, res, path, body) {
 
 // ---- the server -----------------------------------------------------------------------------------------------------
 
-function readBody(req) {
-  return new Promise((resolve) => { const parts = []; req.on("data", (c) => parts.push(c)); req.on("end", () => resolve(Buffer.concat(parts))); });
+function readBody(req, max = Infinity) {
+  return new Promise((resolve, reject) => {
+    const parts = [];
+    let size = 0;
+    req.on("data", (c) => { size += c.length; if (size > max) { req.destroy(); reject(new Error("too large")); } else parts.push(c); });
+    req.on("end", () => resolve(Buffer.concat(parts)));
+  });
 }
+const thisPc = (req) => /^(::ffff:)?127\.|^::1$/.test(req.socket.remoteAddress ?? "");
 
 async function passOn(req, res, path, raw) {
   const r = await fetch(new URL(req.url, CLOUD), { method: req.method, headers: forwardHeaders(req.headers, `${CLOUD.protocol}//${CLOUD.host}`), body: ["GET", "HEAD"].includes(req.method) ? undefined : raw, redirect: "manual",
@@ -305,11 +388,28 @@ async function passOn(req, res, path, raw) {
   res.end(body);
 }
 
+/** The bill or receipt the cloud cannot show: it is out of reach, or has not heard yet that this bill exists or is paid. */
+function offlineBill(req, path) {
+  const id = /^\/staff\/receipt\/([0-9a-f-]{36})$/.exec(path)?.[1], who = staffCookie(req);
+  if (!id || req.method !== "GET" || !who || !devices.has(sha(who)) || !state?.board) return null;
+  const done = paidBills.get(id), waits = (ref) => journal.pending().some((e) => e.ref === ref);
+  if (online && !isLocalTab(id) && !(done && waits(done.ref))) return null;
+  const open = board().tabs.find((t) => t.id === id);
+  const tab = open ?? done?.tab;
+  if (!tab) return null;
+  const q = new URL(req.url, "http://hub").searchParams;
+  // The hub's own receipt printer already gave the paper when the bill was paid: no second one.
+  return billPage({ venue: state.venue, receipt: state.receipt ?? {}, tab, paid: open ? null : done.paid, at: open ? new Date().toISOString() : done.at, gift: q.get("gift") === "1", print: q.get("print") === "1" && (!!open || !receiptPrinter(cfg.printers ?? [])) });
+}
+
 async function answer(req, res, path, raw, body) {
+  const page = () => { const html = offlineBill(req, path); if (html) { res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" }); res.end(html); } return !!html; };
+  if (page()) return;
   if (online) {
     try { return await passOn(req, res, path, raw); } catch (e) { online = false; log("Cloud did not answer; the hub takes over.", e?.message ?? ""); }
   }
   if (path.startsWith("/api/")) return await offlineApi(req, res, path, body);
+  if (page()) return; // the line went while the cloud was being asked
   const kept = keepable(path) ? keptPage(path) : null;
   if (kept) { res.writeHead(200, { "content-type": kept.type }); return res.end(kept.body); }
   res.writeHead(503, { "content-type": "text/plain; charset=utf-8" });
@@ -318,10 +418,16 @@ async function answer(req, res, path, raw, body) {
 
 const HOST = cfg.host ?? "0.0.0.0"; // 127.0.0.1 = only this PC
 const server = createServer(async (req, res) => {
-  const path = new URL(req.url, "http://hub").pathname;
   try {
+    // Inside the try, and only this host: any device on the network can send "//", which is no address at all.
+    const url = new URL(req.url, "http://hub");
+    if (url.host !== "hub") return json(res, 400, { error: "Bad address." });
+    const path = url.pathname;
+    if (cfg.lanCode && path === "/lan/round" && req.method === "POST") return lanRound(req, res, await readBody(req, 32 * 1024));
+    // With a till code the screens are for this PC only: the network may hand in a round and nothing else.
+    if (cfg.lanCode && !thisPc(req)) return json(res, 403, { error: "Open Orbyn on the till itself." });
     if (path === "/hub/status") {
-      return json(res, 200, { online, snapshotAt: state?.at ?? null, waiting: journal.pending().length, unprinted: paper.waiting.length, refused: journal.refused().map((e) => ({ kind: e.kind, at: e.at, result: e.result })), printers: (cfg.printers ?? []).map((p) => p.name) });
+      return json(res, 200, { online, snapshotAt: state?.at ?? null, waiting: journal.pending().length, unprinted: paper.waiting.length, refused: toCheck.slice(-50), printers: (cfg.printers ?? []).map((p) => p.name) });
     }
     const raw = await readBody(req);
     let body = null;
@@ -342,7 +448,7 @@ server.on("error", (e) => {
   process.exit(1);
 });
 await new Promise((ready) => server.listen(PORT, HOST, ready)); // nothing is printed or sent before the port is ours
-log(`Venue hub on port ${PORT}. Tills open http://${HOST === "127.0.0.1" ? "localhost" : "<this PC's address>"}:${PORT}/staff/till`);
+log(`Venue hub on port ${PORT}. Tills open http://${HOST === "127.0.0.1" || cfg.lanCode ? "localhost" : "<this PC's address>"}:${PORT}/staff/till`);
 
 await refresh();
 setInterval(() => void refresh(), Number(cfg.pollSeconds ?? 3) * 1000);
