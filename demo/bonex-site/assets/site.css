@@ -70,7 +70,7 @@ html[lang=ar] .eyebrow,html[lang=ar] .kick{letter-spacing:0;font-size:15px;text-
 .mnav .top{display:flex;justify-content:space-between;align-items:center}.mnav .burger{display:block}
 .mnav nav{display:grid}.mnav nav a{font:500 25px/1.3 var(--fh);color:var(--navy);text-decoration:none;padding:13px 0;border-bottom:1px solid var(--line)}
 /* opening: the Burj Khalifa film with three cards beside it */
-.bento{display:grid;grid-template-columns:minmax(0,2.55fr) minmax(0,1fr);grid-template-rows:repeat(3,minmax(0,1fr));gap:var(--gap);min-height:clamp(600px,calc(100svh - 130px),860px)}
+.bento{display:grid;grid-template-columns:minmax(0,2.55fr) minmax(0,1fr);grid-template-rows:repeat(3,auto);align-content:stretch;gap:var(--gap);height:clamp(660px,calc(100svh - 136px),860px)}
 .hero{position:relative;grid-row:1/4;background:#08172a;color:#fff;overflow:hidden;border-radius:var(--r);display:flex;align-items:flex-end}
 .hero .hero-m img,.hero video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:12% 50%}
 .hero .hero-m img{animation:push 10s var(--ease) both}@keyframes push{from{transform:scale(1.05)}}
@@ -88,7 +88,7 @@ a.t1:hover{background:#dce7f0}a.t3:hover{background:var(--deep)}
 .tile .pill{margin-top:auto}.t3 .pill{color:#fff}.pill svg{width:17px;height:17px;transition:transform .2s}[dir=rtl] .pill svg{transform:scaleX(-1)}
 a:hover>.pill{background:var(--navy);border-color:var(--navy);color:#fff}a.t3:hover>.pill,.vcard:hover>.pill{background:#fff;border-color:#fff;color:var(--navy)}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto}
-.chips a{display:inline-flex;align-items:center;min-height:42px;padding:0 16px;background:#fff;border-radius:999px;text-decoration:none;font-size:15.5px;font-weight:500;color:var(--navy);transition:background-color .2s,color .2s}
+.chips a{display:inline-flex;align-items:center;min-height:42px;padding:0 15px;background:#fff;border-radius:999px;text-decoration:none;font-size:15.5px;font-weight:500;color:var(--navy);transition:background-color .2s,color .2s}
 .chips a:hover{background:var(--navy);color:#fff}
 /* four short promises */
 .bene{padding:clamp(28px,3.4vw,46px) 0}
@@ -296,13 +296,14 @@ html[lang=ar] .faq summary{font-weight:600}
 .intro{display:none}
 html.intro-on .intro{display:block;position:fixed;inset:0;z-index:300;background:#07121f}html.intro-on body{overflow:hidden}
 .intro video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+@media (max-aspect-ratio:8/5){.intro{background:#061523!important}.intro video{height:auto;aspect-ratio:16/9;top:50%;transform:translateY(-50%) scale(1.2);-webkit-mask-image:linear-gradient(transparent,#000 22%,#000 78%,transparent);mask-image:linear-gradient(transparent,#000 22%,#000 78%,transparent)}}
 html.intro-out .intro{opacity:0;transition:opacity .6s}
 .skipi{position:absolute;bottom:28px;inset-inline-end:28px;min-height:44px;padding:0 22px;border:1px solid rgba(255,255,255,.5);border-radius:999px;background:rgba(7,18,31,.5);color:#fff;cursor:pointer}
 /* smaller screens */
 @media (max-width:1360px){.askb{width:56px;height:56px;padding:0;justify-content:center}.askb span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.tel bdi{display:none}.tools{gap:12px}.nav a{padding-inline:9px;font-size:15.5px}.nav a::after{inset-inline:9px}}
 @media (max-width:1160px){.nav{display:none}.burger{display:block}.tel bdi{display:inline}}
 @media (max-width:1000px){.wrap{width:calc(100% - 40px)}
-.bento{grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:minmax(480px,62svh) auto;min-height:0}.hero{grid-column:1/-1;grid-row:1}.tile{min-height:220px}
+.bento{grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:minmax(480px,62svh) auto;height:auto}.hero{grid-column:1/-1;grid-row:1}.tile{min-height:220px}
 .sgrid,.sgrid.n3,.vgrid,.cgrid,.cgrid.n3{grid-template-columns:repeat(2,minmax(0,1fr))}
 .bene ul,.ogrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:26px 0}.ogrid li{border:0;padding:0}.ogrid li:nth-child(even){padding-inline-start:24px}.bene li:nth-child(odd){border:0;padding-inline-start:0}.bene li:nth-child(even){padding-inline-end:0}
 .dfeat,.split,.wel,.fq,.layout,.profile{grid-template-columns:minmax(0,1fr)}.split .img{order:-1}.split .img,.wel .img{min-height:0;aspect-ratio:3/2}
@@ -337,3 +338,4 @@ p{text-wrap:pretty}body{font-size:16.5px;padding-bottom:calc(74px + env(safe-are
 .ask{inset:auto 0 0;width:100%;max-height:88dvh;border-radius:20px 20px 0 0}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}html{scroll-behavior:auto}}
 @media print{.mbar,.askb,.demo{display:none}}
+@media (max-height:760px) and (min-width:1001px){.hero .txt{padding-bottom:92px}}
