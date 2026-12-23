@@ -17,7 +17,9 @@ function Uninstall-Hub {
     Write-Host "$($status.waiting) steps have not reached the cloud and $($status.unprinted) tickets have not printed." -ForegroundColor Yellow
     if ((Read-Host 'Better: put the internet and printers back on and wait. Remove anyway? Type YES') -cne 'YES') { throw 'Nothing was removed.' }
   }
-  if (Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue) { Stop-ScheduledTask -TaskName $TaskName; Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false }
+  $tasks = New-Object -ComObject Schedule.Service; $tasks.Connect(); $root = $tasks.GetFolder('\')
+  $t = try { $root.GetTask($TaskName) } catch { $null }
+  if ($t) { $t.Stop(0); $root.DeleteTask($TaskName, 0) }
   Get-Process -Name node -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $Node } | ForEach-Object { Stop-Process -Id $_.Id -Force; $_.WaitForExit(5000) | Out-Null }
   Get-NetFirewallRule -Name $TaskName -ErrorAction SilentlyContinue | Remove-NetFirewallRule
   foreach ($n in 'Orbyn Till', 'Orbyn Till (internet)') {

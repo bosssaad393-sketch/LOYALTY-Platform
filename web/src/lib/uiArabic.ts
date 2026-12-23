@@ -352,6 +352,7 @@ export const AR: Record<string, string> = {
   "Mobile number": "رقم الهاتف",
   "Rest paid in cash, close tab": "دُفع الباقي نقداً، أغلق الحساب",
   "Cash paid, close tab": "دُفع نقداً، أغلق الحساب",
+  "Nothing to pay: close the bill": "لا يوجد مبلغ للدفع: إغلاق الفاتورة",
   "Tap again to close the tab": "اضغط مرة أخرى لإغلاق الحساب",
   "A round is still open on this tab.": "ما زال هناك طلب مفتوح على هذا الحساب.",
   "Sort by": "الترتيب حسب",

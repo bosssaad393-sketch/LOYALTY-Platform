@@ -522,6 +522,14 @@ export async function closeTabCash(venueId: string, tabId: string, staffId: stri
   const done = await withMoneyLock(venueId, tabId, async () => {
     const now = new Date().toISOString();
     const m = await tabMoney(venueId, tabId);
+    // A table opened by mistake: nothing ordered, nothing paid. It is no sale, so no way of paying, no receipt number and
+    // no visit for the guest, and no closing time, which is what every report counts bills by.
+    if (m.paidFils <= 0 && orders.every((o) => o.status === "cancelled")) {
+      const gone = must(await db().from("tabs").update({ status: "paid", paid_method: null, points_added: 0, closed_by: staffId }).eq("id", tabId).eq("venue_id", venueId).eq("status", "open").select("id")) as unknown[];
+      if (!gone.length) return "not_found" as const;
+      must(await db().from("table_requests").update({ handled_at: now, handled_by: staffId }).eq("tab_id", tabId).eq("venue_id", venueId).is("handled_at", null).select("id"));
+      return "empty" as const;
+    }
     const earlier = m.paidFils > 0 ? (await tillPaymentsOf(venueId, [tabId])).map((p) => p.method) : [];
     const methods = new Set([...earlier, ...(m.onlineFils > 0 ? ["tap"] : [])]);
     if (m.balanceFils > 0) methods.add(method);
@@ -541,6 +549,7 @@ export async function closeTabCash(venueId: string, tabId: string, staffId: stri
     await stampReceipt(venueId, tabId, m.bill, await venueTax(venueId));
     return "ok" as const;
   });
+  if (done === "empty") return "ok";
   if (done !== "ok") return done;
   // Points for a points venue; at a visit-card venue the paid bill counts the guest's visit by itself.
   await rewardPaidTab(venueId, tabId, staffId);

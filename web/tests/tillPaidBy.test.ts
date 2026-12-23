@@ -61,6 +61,25 @@ describe("closing a bill at the till", () => {
     expect((await close(json({ tabId: TAB, method: "card" }))).status).toBe(409);
     expect(tab().status).toBe("open");
   });
+  it("a table opened with nothing ordered closes as no sale: no method, no receipt, on no report", async () => {
+    h.state.tables.till_payments = [];
+    h.state.tables.table_requests = [{ id: id(51), venue_id: V, table_id: T1, tab_id: TAB, kind: "waiter", created_at: AT, handled_at: null }];
+    for (const orders of [[], [{ ...h.state.tables.orders![0], status: "cancelled" }]]) {
+      h.state.tables.orders = orders;
+      Object.assign(tab(), { status: "open", points_added: null, closed_by: null });
+      expect((await close(json({ tabId: TAB }))).status).toBe(200);
+      expect(tab()).toMatchObject({ status: "paid", paid_method: null, closed_at: null, points_added: 0, closed_by: "s1" });
+      expect(tab().receipt_no ?? null).toBeNull();
+    }
+    expect(h.state.tables.till_payments).toHaveLength(0);
+    expect(h.state.tables.table_requests[0].handled_at).not.toBeNull();
+  });
+  it("food given free of charge is still a sale of 0.000, not an empty table", async () => {
+    h.state.tables.order_items = [{ id: id(41), venue_id: V, order_id: ORDER, name_en: "Tea", price_fils: 0, qty: 1, created_at: AT }];
+    expect((await close(json({ tabId: TAB }))).status).toBe(200);
+    expect(tab().paid_method).toBe("cash");
+    expect(tab().closed_at).not.toBeNull();
+  });
   it("needs a staff sign-in", async () => {
     h.staff = null;
     expect((await close(json({ tabId: TAB, method: "cash" }))).status).toBe(401);

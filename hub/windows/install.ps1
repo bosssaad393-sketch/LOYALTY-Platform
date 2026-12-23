@@ -46,9 +46,35 @@ function New-HubConfig($Old, [string]$Key, [string]$Cloud, [int]$Port, [string]$
   }
 }
 
+# Straight to the Task Scheduler, not through the *-ScheduledTask commands: those go through Windows' WMI, and on
+# the first real till a step after the key stopped with "The system cannot find the file specified" (23 December 2026).
+function Get-TaskRoot { $s = New-Object -ComObject Schedule.Service; $s.Connect(); $s.GetFolder('\') }
+
+function Get-HubTaskXml([string]$NodeExe, [string]$Config, [string]$Folder) {
+  $x = { param($t) [Security.SecurityElement]::Escape($t) }
+  # shortcut: after a crash the hub is back within a minute, not at once; use a real service if that is ever too slow.
+  @"
+<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
+  <RegistrationInfo><Description>Orbyn: keeps the till working and printing with no internet.</Description></RegistrationInfo>
+  <Triggers>
+    <BootTrigger><Enabled>true</Enabled></BootTrigger>
+    <TimeTrigger><Repetition><Interval>PT1M</Interval></Repetition><StartBoundary>$((Get-Date).ToString('yyyy-MM-ddTHH:mm:ss', [Globalization.CultureInfo]::InvariantCulture))</StartBoundary><Enabled>true</Enabled></TimeTrigger>
+  </Triggers>
+  <Principals><Principal id="Author"><UserId>S-1-5-19</UserId><RunLevel>LeastPrivilege</RunLevel></Principal></Principals>
+  <Settings>
+    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>
+    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries><StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>
+    <StartWhenAvailable>true</StartWhenAvailable><Enabled>true</Enabled><ExecutionTimeLimit>PT0S</ExecutionTimeLimit>
+  </Settings>
+  <Actions Context="Author"><Exec><Command>$(& $x $NodeExe)</Command><Arguments>$(& $x "hub.mjs `"$Config`"")</Arguments><WorkingDirectory>$(& $x $Folder)</WorkingDirectory></Exec></Actions>
+</Task>
+"@
+}
+
 # Only this hub's own node.exe, never another one on the PC.
 function Stop-Hub {
-  if (Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue) { Disable-ScheduledTask -TaskName $TaskName | Out-Null; Stop-ScheduledTask -TaskName $TaskName }
+  $t = try { (Get-TaskRoot).GetTask($TaskName) } catch { $null }
+  if ($t) { $t.Enabled = $false; $t.Stop(0) }
   Get-Process -Name node -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $Node } | ForEach-Object { Stop-Process -Id $_.Id -Force; $_.WaitForExit(5000) | Out-Null }
 }
 
@@ -101,8 +127,13 @@ function Install-Hub {
   if (Test-Path -LiteralPath $ConfigFile) { $old = Get-Content -LiteralPath $ConfigFile -Raw | ConvertFrom-Json }
   $key = ''
   if (-not $old) {
-    $secret = Read-Host 'Paste the hub key (Owner screen > Rules > Till settings > Venue hub)' -AsSecureString
-    $key = (New-Object System.Net.NetworkCredential('', $secret)).Password.Trim()
+    # Pasting into this window is hard on a touch till, so a key that was just copied is taken from the clipboard.
+    $key = try { "$(Get-Clipboard)".Trim() } catch { '' }
+    if ($key -match '^hub_[A-Za-z0-9_-]+$') { Write-Host 'Using the hub key you copied. Please wait...' }
+    else {
+      $secret = Read-Host 'Paste the hub key (Owner screen > Rules > Till settings > Venue hub)' -AsSecureString
+      $key = (New-Object System.Net.NetworkCredential('', $secret)).Password.Trim()
+    }
     if ($key -notmatch '^hub_[A-Za-z0-9_-]+$') { throw 'That is not a hub key. It starts with hub_. Nothing was installed.' }
     $answer = Test-HubKey $srcNode $Cloud $key
     if ($answer -eq '401') { throw 'The owner screen does not know this key. Add a hub there again and copy the new key. Nothing was installed.' }
@@ -124,11 +155,13 @@ function Install-Hub {
   # What the PC looked like before us, so any later problem with the other till software can be compared.
   $before = Join-Path $Store 'before-orbyn.txt'
   if (-not (Test-Path -LiteralPath $before)) {
+    # Only a note for later: a list Windows cannot give is left out.
     & {
+      $ErrorActionPreference = 'SilentlyContinue'
       'PRINTERS'; Get-Printer -ErrorAction SilentlyContinue | Format-Table Name, DriverName, PortName -AutoSize
-      'PORTS IN USE'; Get-NetTCPConnection -State Listen | Sort-Object LocalPort | Format-Table LocalAddress, LocalPort, @{ n = 'Program'; e = { (Get-Process -Id $_.OwningProcess -ErrorAction SilentlyContinue).ProcessName } } -AutoSize
-      'RUNNING SERVICES'; Get-Service | Where-Object Status -eq 'Running' | Format-Table Name, DisplayName -AutoSize
-      'START-UP'; Get-CimInstance Win32_StartupCommand | Format-Table Name, Location -AutoSize
+      'PORTS IN USE'; Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue | Sort-Object LocalPort | Format-Table LocalAddress, LocalPort, @{ n = 'Program'; e = { (Get-Process -Id $_.OwningProcess -ErrorAction SilentlyContinue).ProcessName } } -AutoSize
+      'RUNNING SERVICES'; Get-Service -ErrorAction SilentlyContinue | Where-Object Status -eq 'Running' | Format-Table Name, DisplayName -AutoSize
+      'START-UP'; Get-CimInstance Win32_StartupCommand -ErrorAction SilentlyContinue | Format-Table Name, Location -AutoSize
     } | Out-String -Width 200 | Set-Content -LiteralPath $before -Encoding utf8
   }
 
@@ -140,17 +173,9 @@ function Install-Hub {
   # No byte-order mark: the hub's JSON reader refuses one.
   [IO.File]::WriteAllText($ConfigFile, ($cfg | ConvertTo-Json -Depth 5), (New-Object Text.UTF8Encoding $false))
 
-  # shortcut: after a crash the hub is back within a minute, not at once; use a real service if that is ever too slow.
-  $again = New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes 1)
-  $task = @{
-    TaskName  = $TaskName
-    Action    = New-ScheduledTaskAction -Execute $Node -Argument "hub.mjs `"$ConfigFile`"" -WorkingDirectory $App
-    Trigger   = @((New-ScheduledTaskTrigger -AtStartup), $again)
-    Principal = New-ScheduledTaskPrincipal -UserId 'S-1-5-19' -LogonType ServiceAccount -RunLevel Limited
-    Settings  = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable
-  }
-  Register-ScheduledTask @task -Description 'Orbyn: keeps the till working and printing with no internet.' -Force | Out-Null
-  Start-ScheduledTask -TaskName $TaskName
+  # 6 = make it or replace it, 5 = a Windows account without a password (LOCAL SERVICE).
+  $task = (Get-TaskRoot).RegisterTask($TaskName, (Get-HubTaskXml $Node $ConfigFile $App), 6, 'S-1-5-19', $null, 5)
+  $task.Run($null) | Out-Null
 
   # The handhelds hand in orders over the venue's own network when the internet is down. Nothing else is open to it.
   Get-NetFirewallRule -Name $TaskName -ErrorAction SilentlyContinue | Remove-NetFirewallRule
@@ -178,7 +203,7 @@ function Install-Hub {
   if ($silent) { "Bills print straight on '$BillPrinter'. Print one to check it is the printer by the till." }
   elseif ($bill) { "STOP AND LOOK: the printer selected in Windows, '$BillPrinter', has a KITCHEN's address ($address). Bills will ask which printer to use until that is settled." }
   else { 'No printer is selected in Windows: bills will ask which printer to use.' }
-  $ip = (Get-NetIPConfiguration | Where-Object { $_.IPv4DefaultGateway } | Select-Object -First 1).IPv4Address.IPAddress | Select-Object -First 1
+  $ip = (Get-NetIPConfiguration -ErrorAction SilentlyContinue | Where-Object { $_.IPv4DefaultGateway } | Select-Object -First 1).IPv4Address.IPAddress | Select-Object -First 1
   "On each handheld, open 'Orbyn printers' and type:  Till address  $($ip):$($cfg.port)   Till code  $($cfg.lanCode)"
   'Give this PC a fixed address in the router, or the handhelds lose it one day.'
   if (@($cfg.printers).Count) { "It prints on: $(@($cfg.printers | ForEach-Object { $_.name }) -join ', '). Now untick 'Also print guest and till orders' on the handheld." }
@@ -195,6 +220,10 @@ if (-not $me.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
   exit 0
 }
 $code = 0
-try { Install-Hub } catch { Write-Host "`nNOT DONE: $($_.Exception.Message)" -ForegroundColor Red; $code = 1 }
+try { Install-Hub } catch {
+  Write-Host "`nNOT DONE: $($_.Exception.Message.Trim())" -ForegroundColor Red; $code = 1
+  # Not one of our own messages: say which step it was.
+  if ($_.FullyQualifiedErrorId -ne $_.Exception.Message) { Write-Host "Step: line $($_.InvocationInfo.ScriptLineNumber): $("$($_.InvocationInfo.Line)".Trim())" -ForegroundColor Red }
+}
 Read-Host "`nPress Enter to close" | Out-Null
 exit $code

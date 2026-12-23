@@ -769,7 +769,9 @@ export function TablePanel({ label, tile, data, now, act, onClose, targets, onMo
             ) : (
             <div className="tl-pay one">
               {/* The payment screen (PaySheet.tsx): ways to pay, split, change, tips, and a clear confirm. */}
-              <button type="button" className="tl-btn tl-close tl-do" disabled={!tab.canClose || tab.balanceFils <= 0} onClick={() => setPaySheet(true)}>{t("Pay {money}", { money: money(tab.balanceFils) })}</button>
+              {tab.canClose && tab.balanceFils <= 0
+                ? <Sure className="tl-btn tl-close" label={t("Nothing to pay: close the bill")} again={t("Tap again to close the tab")} onSure={() => act("close", { tabId: tab.id })} />
+                : <button type="button" className="tl-btn tl-close tl-do" disabled={!tab.canClose} onClick={() => setPaySheet(true)}>{t("Pay {money}", { money: money(tab.balanceFils) })}</button>}
             </div>
             )}
             {paySheet && data.till && <PaySheet key={tab.balanceFils} tab={tab} till={data.till} act={act} isManager={isManager} error={error} refresh={refresh} onClose={() => setPaySheet(false)} />}
