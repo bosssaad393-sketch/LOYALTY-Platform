@@ -1,0 +1,48 @@
+/* The dashboard only. glass.css is shared with the Sunmi and stays as it is. Colours: the venue's deep green, gold for money,
+   mint for "fine", coral for "late". No glow, no neon: depth comes from a quiet gradient, a thin light edge and good spacing. */
+:root { --gold: #d3b57a; --gold2: #e6d3a6; --mint: #8fd0a8; --coral: #ff9a86; --panel-a: rgba(31, 78, 58, .92); --panel-b: rgba(15, 52, 38, .94); }
+.band .eyebrow { letter-spacing: .06em; text-transform: uppercase; font-size: 13px; font-weight: 600; color: var(--gold2); }
+.band h1 { text-transform: none; letter-spacing: .01em; }
+.panel, .strip { background: linear-gradient(165deg, var(--panel-a), var(--panel-b)); box-shadow: 0 18px 44px rgba(0, 0, 0, .26), inset 0 1px 0 rgba(255, 255, 255, .13); }
+.panel > h2 { font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--gold2); }
+.strip > header { background: rgba(255, 255, 255, .03); }
+.strip h2::before { background: var(--mint); }
+.strip.now h2::before { animation: beat 2.4s ease-in-out infinite; }
+.figs dt { font-size: 13px; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+.figs dd small { color: var(--dim); }
+.figs .late dd b { color: var(--coral); }
+.figs .big dd b { color: var(--gold2); }
+.figs.four-eq { grid-template-columns: repeat(2, minmax(0, 1fr)); } .figs.four-eq div:nth-child(3) { border-inline-start: 0; } .figs.four-eq div:nth-child(n+3) { border-top: 1px solid var(--frame); }
+@media (min-width: 700px) { .figs.four-eq { grid-template-columns: repeat(4, minmax(0, 1fr)); } .figs.four-eq div:nth-child(3) { border-inline-start: 1px solid var(--frame); } .figs.four-eq div:nth-child(n+3) { border-top: 0; } }
+.hero { background: linear-gradient(135deg, rgba(48, 98, 72, .95), rgba(14, 50, 36, .96)); border-color: rgba(211, 181, 122, .42); }
+.cols.even { grid-template-columns: 1fr; } @media (min-width: 900px) { .cols.even { grid-template-columns: 1fr 1fr; } }
+.chart .bars i { background: rgba(211, 181, 122, .42); border-radius: 6px 6px 0 0; transform-origin: bottom; } .chart .bars .on i { background: linear-gradient(180deg, var(--gold2), var(--gold)); }
+.chart .bars div { padding: 0 3px; } .chart .bars i { display: block; width: 100%; max-width: 46px; }
+.list .what small { display: block; }
+.share { display: block; height: 4px; margin-top: 8px; border-radius: 999px; background: linear-gradient(90deg, var(--gold), var(--gold2)); opacity: .85; transition: width .6s ease; }
+.list .n small { display: block; font: 500 13px/1.3 var(--sans); color: var(--dim); text-align: end; }
+.mixbar { display: flex; height: 16px; margin: 18px 0 4px; border-radius: 999px; overflow: hidden; background: rgba(255, 255, 255, .08); } .mixbar i { display: block; height: 100%; transition: width .6s ease; } .mixbar i + i { border-inline-start: 2px solid rgba(15, 52, 38, .95); }
+.m-cash { background: var(--gold); } .m-card { background: var(--mint); } .m-benefit { background: #dfe7e1; }
+.dot { flex: none; width: 12px; height: 12px; border-radius: 50%; }
+.list.mix li { padding: 12px 0; }
+.live li { background: linear-gradient(165deg, var(--panel-a), var(--panel-b)); border-inline-start-color: var(--gold); } .live .late { border-inline-start-color: var(--coral); } .live .calm { border-inline-start-color: var(--mint); }
+.live .late .state { color: var(--coral); } .live .calm .state { color: var(--mint); }
+.side { background: linear-gradient(180deg, rgba(31, 78, 58, .94), rgba(12, 44, 32, .95)); }
+.side nav [aria-current] { color: var(--gold2); }
+@media (max-width: 480px) { .form .pair { grid-template-columns: 1fr; } }
+@keyframes beat { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .45; transform: scale(.8); } }
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes grow { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+@keyframes wide { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@media (prefers-reduced-motion: no-preference) {
+  .enter > * { animation: rise .55s cubic-bezier(.2, .7, .2, 1) both; } .enter > :nth-child(2) { animation-delay: .06s; } .enter > :nth-child(3) { animation-delay: .12s; } .enter > :nth-child(4) { animation-delay: .18s; } .enter > :nth-child(5) { animation-delay: .24s; } .enter > :nth-child(n+6) { animation-delay: .3s; }
+  .enter .chart .bars i { animation: grow .8s cubic-bezier(.2, .7, .2, 1) both; } .enter .share { transform-origin: left; animation: wide .8s cubic-bezier(.2, .7, .2, 1) both; } .enter .mixbar { animation: wide .8s cubic-bezier(.2, .7, .2, 1) both; transform-origin: left; }
+  .figs b { transition: color .3s; }
+}
+.toast { position: fixed; right: 20px; bottom: 20px; z-index: 30; display: grid; grid-template-columns: 1fr auto; grid-gap: 2px 16px; min-width: 240px; max-width: calc(100vw - 40px); padding: 14px 18px; border: 1px solid rgba(211, 181, 122, .5); border-radius: 16px; background: linear-gradient(165deg, rgba(40, 92, 67, .98), rgba(14, 50, 36, .98)); box-shadow: 0 16px 40px rgba(0, 0, 0, .4); }
+.toast b { font-size: 17px; color: var(--gold2); } .toast span { font: 600 18px/1.2 var(--serif); } .toast small { grid-column: 1 / -1; color: var(--muted); font-size: 14px; }
+.toast + .toast { bottom: 100px; } .toast + .toast + .toast { bottom: 180px; }
+@media (prefers-reduced-motion: no-preference) { .toast { animation: toast 6s ease both; } }
+@keyframes toast { 0% { opacity: 0; transform: translateY(16px); } 6%, 90% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(8px); } }
+@media (max-width: 480px) { .toast { left: 12px; right: 12px; bottom: 12px; } }
+@media (max-width: 559px) { .hero .figs.four { grid-template-columns: repeat(2, minmax(0, 1fr)); } .hero .figs.four > :last-child { grid-column: 1 / -1; border-top: 1px solid var(--frame); border-inline-start: 0; } .hero .figs .big ~ div:nth-child(3) { border-inline-start: 1px solid var(--frame); } }
