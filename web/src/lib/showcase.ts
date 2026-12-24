@@ -105,12 +105,14 @@ function weighted(r: Rnd, xs: Dish[]): Dish {
   for (const x of xs) if ((n -= x.w) <= 0) return x;
   return xs[0];
 }
-const NOTES = ["No onion", "Less sugar", "Extra spicy", "Sauce on the side", "Well done", "No garlic"];
+const NOTES = ["No onion", "Extra spicy", "Sauce on the side", "No garlic"], MAINS = new Set([...POOL.breakfast.mains, ...POOL.lunch.mains].map((d) => d.id));
+/** A note that makes sense for the dish: nobody orders a juice without onion. */
+const noteFor = (r: Rnd, d: Dish): string | null => r() >= 0.12 ? null : MAINS.has(d.id) ? pick(r, NOTES) : /Karak|Tea|Juice/.test(d.en) ? "Less sugar" : null;
 
 type Line = { d: Dish; qty: number; note: string | null };
 function lines(r: Rnd, wanted: Dish[]): Line[] {
   const out: Line[] = [];
-  for (const d of wanted) { const had = out.find((l) => l.d === d); if (had) had.qty++; else out.push({ d, qty: 1, note: r() < 0.09 ? pick(r, NOTES) : null }); }
+  for (const d of wanted) { const had = out.find((l) => l.d === d); if (had) had.qty++; else out.push({ d, qty: 1, note: noteFor(r, d) }); }
   return out;
 }
 
