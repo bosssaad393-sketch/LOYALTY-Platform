@@ -66,7 +66,7 @@ const T2 = {
 };
 Object.assign(T.en, T2.en); Object.assign(T.ar, T2.ar);
 const S = { lang: "en", screen: "lobby" };
-/* where this was opened from: the venue and table are passed on by the guest page (?v=roshinah&t=<table code>&l=ar) */
+/* where this was opened from: the venue and table are passed on by the guest page (?v=<venue>&t=<table code>&l=ar) */
 const P = new URLSearchParams(location.search);
 const CTX = { v: (P.get("v") || "").replace(/[^a-z0-9-]/gi, "").slice(0, 60), t: (P.get("t") || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 64) };
 if (P.get("l") === "ar" || P.get("l") === "en") S.lang = P.get("l");
