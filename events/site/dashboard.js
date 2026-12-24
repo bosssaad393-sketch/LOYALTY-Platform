@@ -84,8 +84,8 @@ function orders() {
       panel("Sales by hour, BHD", chart(r.hours.map((x) => ({ label: String(x.hour).padStart(2, "0"), title: `${x.hour}:00: BHD ${bhd(x.fils)}, ${plural(x.orders, "order", "orders")}`, fils: Number(x.fils) })))),
       panel("How they paid", h("ul", { class: "list" }, Object.entries(METHODS).map(([k, [en]]) => h("li", {}, h("span", { class: "what" }, en, h("small", {}, plural(r.methods[k]?.orders ?? 0, "order", "orders"))), h("span", { class: "n num" }, bhd(r.methods[k]?.fils))))))),
     h("div", { class: "cols" }, sold("What sold"), panel("Who sold", r.sellers.length ? h("ul", { class: "list" }, r.sellers.map((x) => h("li", {}, h("span", { class: "what" }, x.name || "No name", h("small", {}, plural(x.orders, "order", "orders"))), h("span", { class: "n num" }, bhd(x.fils))))) : h("p", { class: "dim" }, "Nothing sold yet."))),
-    panel(r.list.length < 40 ? "All orders" : "The latest 40 orders", r.list.length ? h("ul", { class: "list" }, r.list.map((o) => h("li", { class: o.status === "cancelled" ? "void" : null },
-      h("span", { class: "what num" }, `${o.number}: ${o.lines.map((l) => `${l.qty} × ${l.optName ?? l.name}`).join(", ")}`, h("small", {}, `${day === "all" ? `${dayName(o.day)}, ` : ""}${clock(o.at)}, ${METHODS[o.method][0]}, ${STATUS[o.status]}${o.seller ? `, ${o.seller}` : ""}`)),
+    panel(r.list.length < 40 ? "All orders" : "The latest 40 orders", h("p", { class: "dim" }, "Money back? Cancel the order on the Sunmi: it prints the credit note the tax law asks for. Cancelling here prints nothing."), r.list.length ? h("ul", { class: "list" }, r.list.map((o) => h("li", { class: o.status === "cancelled" ? "void" : null },
+      h("span", { class: "what num" }, `${o.number}: ${o.lines.map((l) => `${l.qty} × ${l.optName ?? l.name}`).join(", ")}`, h("small", {}, `${day === "all" ? `${dayName(o.day)}, ` : ""}${clock(o.at)}, ${METHODS[o.method][0]}, ${STATUS[o.status]}${o.note ? ` (${o.note})` : ""}${o.seller ? `, ${o.seller}` : ""}`)),
       h("span", { class: "side2" }, h("span", { class: "n num" }, bhd(o.total)), o.status === "cancelled" ? null : [" ", sure("Cancel", "Sure?", async () => { try { await ask("cancel", { id: o.id }); } catch (e) { alert(why(e)); } load(); })])))) : h("p", { class: "dim" }, "No orders on this day.")),
   ];
 }
@@ -94,7 +94,7 @@ async function download() {
   let all;
   try { all = (await ask("report", { day: which(), all: true })).list; } catch (e) { alert(why(e)); return; }
   const cell = (v) => `"${String(v).replace(/^[=+\-@]/, "'$&").replace(/"/g, '""')}"`;
-  const rows = [["Number", "Day", "Time", "Order", "Total BHD", "Paid by", "Status", "Sold by"], ...all.reverse().map((o) => [o.number, o.day, clock(o.at), o.lines.map((l) => `${l.qty} x ${lineName(l)}`).join("; "), bhd(o.total), METHODS[o.method][0], STATUS[o.status], o.seller])];
+  const rows = [["Number", "Day", "Time", "Order", "Total BHD", "Paid by", "Status", "Sold by", "Credit note"], ...all.reverse().map((o) => [o.number, o.day, clock(o.at), o.lines.map((l) => `${l.qty} x ${lineName(l)}`).join("; "), bhd(o.total), METHODS[o.method][0], STATUS[o.status], o.seller, o.note ?? ""])];
   const a = h("a", { download: `orbyn-events-${which() ?? "all"}.csv`, href: URL.createObjectURL(new Blob(["\ufeff" + rows.map((x) => x.map(cell).join(",")).join("\r\n")], { type: "text/csv" })) });
   document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }

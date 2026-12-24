@@ -15,8 +15,16 @@ test("the bill of a seller with a VAT number: a tax invoice, and the sums are ri
   assert.deepEqual([row(b, "Tikka Taco, Spicy").sum, row(b, "2 × 2.000").ar, row(b, "Tikka Taco, Not Spicy").sum], ["4.000", "تيكا تاكو، حار", "2.000"]);
   assert.deepEqual([row(b, "Total excl. VAT").sum, row(b, "VAT 10%").sum, row(b, "Total incl. VAT").big], ["5.455", "0.545", "BHD 6.000"]);
   assert.deepEqual([row(b, "Date").v, row(b, "Invoice no.").v, row(b, "Served by").v, row(b, "Paid, Cash").ar], ["26/12/2026 00:30", "261225-27", "Mona", "مدفوعة، نقداً"], "Bahrain time; the number belongs to the event's day");
-  for (const want of ["فاتورة ضريبية", `VAT No. ${START.vatNumber}`, "CR No. 38264-09", "All prices include VAT 10%"]) assert.ok(words(b).includes(want), want);
+  for (const want of ["فاتورة ضريبية", `VAT No. ${START.vatNumber}`, "CR No. 38264-09", "Block 745, Sanad, Bahrain", "All prices include VAT 10%"]) assert.ok(words(b).includes(want), want);
   assert.equal(b.at(-1).mid, "Powered by Orbyn");
+});
+
+test("a second print says that it is a copy; money that went back gets a credit note of its own", () => {
+  assert.ok(!row(bill(order, START, LINK), "Duplicate of original") && row(bill({ ...order, copy: true }, START, LINK), "Duplicate of original").ar === "نسخة طبق الأصل");
+  const b = bill({ ...order, status: "cancelled", statusAt: "2026-12-25T21:45:00.000Z", note: "CN-4" }, START, LINK);
+  assert.deepEqual([row(b, "CREDIT NOTE").ar, row(b, "Credit note no.").sum, row(b, "For invoice no.").sum, row(b, "Date").sum], ["إشعار دائن", "CN-4", "261225-27", "26/12/2026 00:45"]);
+  assert.deepEqual([row(b, "VAT 10%").sum, row(b, "Total incl. VAT").big, row(b, "Refunded, Cash").ar], ["0.545", "BHD 6.000", "تم رد المبلغ، نقداً"]);
+  assert.ok(row(b, "Customer") && words(b).includes(`VAT No. ${START.vatNumber}`) && !b.some((r) => r.qr) && !/TAX INVOICE|Paid/.test(words(b)));
 });
 
 test("no VAT number: a plain receipt that does not say VAT anywhere", () => {

@@ -74,6 +74,7 @@ test("the next person on the same Sunmi: another name, the same letter and numbe
   const ali = await ask("login", { role: "staff", pin: "5522" }, mona.token);
   assert.deepEqual([ali.same, ali.name, ali.letter, ali.last], [true, "Ali", "", 1]);
   assert.deepEqual((await ask("sync", { orders: [hers, his] }, mona.token)).saved, [hers.id, his.id], "the Sunmi's own sign-in goes on");
+  assert.deepEqual((await ask("sync", { orders: [] }, mona.token)).orders.map((o) => o.seller).sort(), ["Ali", "Mona", "Mona"], "a bill printed again names the same seller");
   const boss = (await ask("login", { role: "owner", pin: "123456" })).token, r = await ask("report", { day: DAY }, boss);
   assert.deepEqual(r.sellers, [{ name: "Mona", orders: 2, fils: 4000 }, { name: "Ali", orders: 1, fils: 2000 }], "a sale keeps its seller, also when it is sent later");
   assert.deepEqual(r.list.map((o) => o.seller).sort(), ["Ali", "Mona", "Mona"]);
@@ -131,6 +132,23 @@ test("the number on the receipt opens that order, however it is typed, and only 
   await db.query("update events.orders set day = day - 1 where id = $1", [o.id]);
   assert.equal((await call("find", { number: "8" })).body.o, null, "yesterday's number 8 is not today's");
   await db.query("delete from events.orders where id = $1", [o.id]);
+});
+
+test("credit notes: each Sunmi's own run of numbers, kept with the order, and the first one counts", async () => {
+  const { db: _, ...d } = await database(), h = api({ rpc: d.rpc }), ask = async (n, b, t = "") => (await h(new Request(`http://x/api/${n}`, { method: "POST", headers: { "x-events-token": t }, body: JSON.stringify(b) }))).json();
+  await _.query("insert into events.people values ('Mona', $1)", [await hashPin("4411")]);
+  await _.query("update events.settings set owner_pin = $1", [await hashPin("123456")]);
+  const one = (await ask("login", { role: "staff", pin: "4411" })).token, two = (await ask("login", { role: "staff", pin: "4411" })).token, boss = (await ask("login", { role: "owner", pin: "123456" })).token;
+  const x = order(1), y = order(2), z = order(3), send = async (t, ...orders) => ask("sync", { orders }, t);
+  assert.equal((await send(one, x, y, z)).notes, 0);
+  await send(one, { ...later(x, "cancelled"), note: "CN-1" });
+  assert.deepEqual([(await send(one, { ...later(y, "cancelled"), note: "CN-12" })).notes, (await send(two)).notes], [12, 0], "12, not 1 and 2; the other Sunmi has its own run");
+  await send(two, { ...later(x, "cancelled", 50), note: "CN-B1" });
+  await ask("cancel", { id: z.id }, boss);
+  assert.equal((await ask("report", {}, boss)).list.find((o) => o.id === z.id).note, null, "cancelled on the dashboard: no paper, so no number");
+  await send(two, { ...later(z, "cancelled", 50), note: "CN-B1" }, { ...order(4, { letter: "B" }), note: "CN-B9" }, { ...order(5, { letter: "B", status: "cancelled" }), note: "nonsense" });
+  const r = await send(two), note = Object.fromEntries(r.orders.map((o) => [o.letter + o.n, o.note]));
+  assert.deepEqual([r.notes, note], [1, { 1: "CN-1", 2: "CN-12", 3: "CN-B1", B4: null, B5: null }]);
 });
 
 test("undo works, an old status never beats a newer one, and cancelled stays cancelled", async () => {

@@ -21,8 +21,8 @@ create table if not exists events.settings (
   push_private text
 );
 insert into events.settings (id) values (1) on conflict do nothing;
--- The company's details as its own bill shows them (24 Dec 2026). From the moment the dashboard has its PIN, only the dashboard changes them.
-update events.settings set vat_number = coalesce(vat_number, '220005953300002'), receipt_header = coalesce(receipt_header, E'Al Roshinah Restaurant & Cafe\nCR No. 38264-09\n+973 77909080\nalroshinah.com') where owner_pin is null;
+-- The company's details as its own bill and its own website show them (24 Dec 2026). The tax law asks for the address. From the moment the dashboard has its PIN, only the dashboard changes them.
+update events.settings set vat_number = coalesce(vat_number, '220005953300002'), receipt_header = coalesce(receipt_header, E'Al Roshinah Restaurant & Cafe\nBuilding 1376W, Road 4541\nBlock 745, Sanad, Bahrain\nCR No. 38264-09\n+973 77909080\nalroshinah.com') where owner_pin is null;
 
 -- Who sells: everybody has their own PIN on the Sunmi, and every sale carries the seller's name.
 create table if not exists events.people (name text primary key check (length(name) between 1 and 40), pin text not null);
@@ -59,6 +59,7 @@ create table if not exists events.orders (
 );
 alter table events.orders add column if not exists ip text;
 alter table events.orders add column if not exists seller text not null default '';
+alter table events.orders add column if not exists note text; -- the number of the credit note the Sunmi printed when the money went back
 alter table events.devices add column if not exists name text not null default ''; -- who is selling on it now
 create index if not exists orders_day on events.orders (day);
 create index if not exists orders_active on events.orders (created_at) where status in ('new', 'making', 'ready');
@@ -189,6 +190,7 @@ begin
         update events.orders set status = st, status_at = greatest(at_, old.status_at), ready_at = case when st = 'making' then null when st = 'cancelled' then ready_at else coalesce(ready_at, at_) end where id = old.id;
         if st = 'ready' then ready := ready || old.id; end if;
       end if;
+      if st = 'cancelled' and o->>'note' ~ '^CN-[A-Z]{0,2}[0-9]{1,6}$' then update events.orders set note = coalesce(note, o->>'note') where id = (o->>'id')::uuid and status = 'cancelled'; end if;
       saved := saved || jsonb_build_array(o->>'id');
     exception when others then
       -- One order the database cannot take must not hold up the rest; the Sunmi keeps it and shows it.
@@ -198,7 +200,8 @@ begin
   return jsonb_build_object(
     'now', now(), 'saved', saved, 'refused', refused, 'letter', d.letter, 'settings', events.public_settings(), 'day', events.day_of(now()),
     'last', (select coalesce(max(n), 0) from events.orders where day = events.day_of(now()) and letter = d.letter),
-    'orders', (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'token', token, 'day', day, 'letter', letter, 'n', n, 'lines', lines, 'total', total_fils, 'method', method, 'status', status, 'statusAt', status_at, 'at', created_at) order by created_at), '[]')
+    'notes', (select coalesce(max(substr(note, 4 + length(d.letter))::int), 0) from events.orders where note ~ ('^CN-' || d.letter || '[0-9]+$')), -- this Sunmi's last credit note
+    'orders', (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'token', token, 'day', day, 'letter', letter, 'n', n, 'lines', lines, 'total', total_fils, 'method', method, 'seller', seller, 'note', note, 'status', status, 'statusAt', status_at, 'at', created_at) order by created_at), '[]')
       from events.orders where (status in ('making', 'ready') and created_at > now() - interval '20 hours') or (status in ('done', 'cancelled') and status_at > now() - interval '30 minutes') or (status = 'new' and created_at > now() - interval '2 hours')),
     'alert', (select coalesce(jsonb_agg(endpoint), '[]') from events.alerts where order_id = any(ready)));
 end $$;
@@ -296,7 +299,7 @@ begin
     'sauces', (select coalesce(jsonb_agg(jsonb_build_object('name', name, 'opt', opt, 'optName', opt_name, 'qty', qty, 'fils', fils) order by qty desc), '[]') from l),
     'methods', (select coalesce(jsonb_object_agg(method, jsonb_build_object('orders', c, 'fils', f)), '{}') from (select method, count(*) c, sum(total_fils) f from s group by 1) q),
     'hours', (select coalesce(jsonb_agg(jsonb_build_object('hour', h, 'orders', c, 'fils', f) order by h0), '[]') from (select extract(hour from (created_at at time zone 'UTC') + interval '3 hours')::int h, (extract(hour from (created_at at time zone 'UTC') + interval '3 hours')::int + 19) % 24 h0, count(*) c, sum(total_fils) f from s group by 1, 2) q),
-    'list', (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'number', letter || n, 'day', day, 'at', created_at, 'lines', lines, 'total', total_fils, 'method', method, 'status', status, 'seller', seller, 'readyAt', ready_at) order by created_at desc), '[]')
+    'list', (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'number', letter || n, 'day', day, 'at', created_at, 'lines', lines, 'total', total_fils, 'method', method, 'status', status, 'seller', seller, 'note', note, 'readyAt', ready_at) order by created_at desc), '[]')
       from (select * from o order by created_at desc limit case when p_all_orders then 20000 else 40 end) q),
     'sellers', (select coalesce(jsonb_agg(jsonb_build_object('name', seller, 'orders', c, 'fils', f) order by f desc, seller), '[]') from (select seller, count(*) c, sum(total_fils) f from s group by 1) q),
     'settings', events.public_settings(),

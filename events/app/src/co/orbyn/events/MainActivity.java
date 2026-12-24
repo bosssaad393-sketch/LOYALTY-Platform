@@ -104,7 +104,7 @@ public class MainActivity extends Activity {
     String type = file.endsWith(".html") ? "text/html" : file.endsWith(".js") ? "text/javascript" : file.endsWith(".css") ? "text/css" : file.endsWith(".png") ? "image/png" : file.endsWith(".webp") ? "image/webp" : file.endsWith(".woff2") ? "font/woff2" : file.endsWith(".ttf") ? "font/ttf" : null;
     if (type == null) return null;
     Map<String, String> head = new HashMap<String, String>();
-    head.put("Cache-Control", "no-store"); // a newer app must never show an older page
+    if (type.startsWith("text/")) head.put("Cache-Control", "no-store"); // a newer app must never show an older page; a picture read again at every tap would flicker
     head.put("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
     try { return new WebResourceResponse(type, type.startsWith("text/") ? "utf-8" : null, 200, "OK", head, getAssets().open(file)); }
     catch (IOException e) { return null; }

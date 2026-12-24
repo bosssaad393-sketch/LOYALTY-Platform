@@ -21,6 +21,9 @@ Sunmi changes the seller, the Sunmi keeps its letter and its numbers, and every 
 
 `site/receipt.js` draws the customer's bill as one picture (384 dots wide): Arabic, English and the logo print the same on
 every device. With a VAT number it is a tax invoice with net, VAT and total; without one it does not say VAT anywhere.
+Bahrain's VAT regulations decide what is on it (articles 52 to 54): the seller's name, address and VAT number; a second print says
+"Duplicate of original"; a paid order that is cancelled on the Sunmi prints a credit note with its own running number (CN-1, CN-B1).
+The dashboard can cancel too, but prints nothing. Collected orders stay on the Sunmi for half an hour, for refunds.
 
 An order from the QR code gets a number Q1, Q2... and waits under "To pay" on the Sunmi. It is made, and counted, only once
 it is paid; unpaid it leaves the list after two hours. The dashboard can switch phone orders off: the code then shows the menu.

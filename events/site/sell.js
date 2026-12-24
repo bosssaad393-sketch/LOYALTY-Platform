@@ -5,7 +5,7 @@ import { qr } from "./qr.js";
 import { receipt } from "./receipt.js";
 
 const KEY = "orbyn-events", app = $("#app");
-/** token, name (who is selling), alone (selling before anybody signed in), letter, day + last (the number given out last), settings, orders (what is open or not sent yet), ref (the right time, see now) */
+/** token, name (who is selling), alone (selling before anybody signed in), letter, day + last (the number given out last), notes (the last credit note), settings, orders (what is open or not sent yet), ref (the right time, see now) */
 // The browser writes its own storage to the disk seconds later, so a dead battery could lose sales. The app writes its copy
 // at once (keep), and the newer of the two is used at the start.
 const read = (get) => { try { return JSON.parse(get() || "null"); } catch { return null; } };
@@ -82,6 +82,13 @@ function payPhone(was, method) {
   shown = o.id; tab = "sell";
   print(o); render(); sync(); scrollTo(0, 0);
 }
+/** Paid and called off: the money goes back, and the customer gets a credit note for it. The law wants those numbered one after
+    the other, so each Sunmi counts its own (notes). One that has its number already is printed again as it was. */
+function cancel(was) {
+  const o = live(was), had = !!o.note;
+  if (!had) { s.notes = (s.notes ?? 0) + 1; o.note = `CN-${s.letter}${s.notes}`; setStatus(o, "cancelled"); }
+  shown = o.id; tab = "sell"; print(o, had); render(); scrollTo(0, 0);
+}
 function setStatus(was, status) {
   const o = live(was);
   o.status = status; o.statusAt = new Date(Math.max(now(), Date.parse(o.statusAt) + 1)).toISOString(); o.pending = true; mark(o);
@@ -90,15 +97,17 @@ function setStatus(was, status) {
 
 // ---- printing: the app gives the page window.OrbynEvents.print(base64) and answers through window.printed(ok) --------------
 
-function print(o) {
+// The tax law wants a second paper marked as a copy. blank: no paper has come out for these orders yet, so the next one is the first.
+const jobs = [], blank = new Set();
+function print(o, second = false) {
   if (!window.OrbynEvents) { printed = "No printer on this device. The customer can scan the code here."; return; }
-  printed = "Printing";
+  printed = "Printing"; jobs.push(o.id);
   try {
-    let t = ""; for (const b of receipt(o, s.settings, linkOf(o))) t += String.fromCharCode(b);
+    let t = ""; for (const b of receipt({ ...o, copy: second && !blank.has(o.id) }, s.settings, linkOf(o))) t += String.fromCharCode(b);
     window.OrbynEvents.print(btoa(t));
-  } catch { printed = "Not printed. The sale is saved. Tap Print again."; }
+  } catch { jobs.pop(); blank.add(o.id); printed = "Not printed. The sale is saved. Tap Print again."; }
 }
-window.printed = (ok) => { printed = ok ? "Printed" : "Not printed. The sale is saved. Turn Bluetooth on, check the paper, then tap Print again."; render(); };
+window.printed = (ok) => { const id = jobs.shift(); if (ok) blank.delete(id); else blank.add(id); printed = ok ? "Printed" : "Not printed, but saved. Check the paper and Bluetooth, then tap Print again."; render(); };
 
 // ---- sending -----------------------------------------------------------------------------------------------------------
 
@@ -115,7 +124,7 @@ async function sync() {
     const t1 = up(), time = Date.parse(r.now) + (t1 - t0) / 2;
     if (!timed()) { s.ref = { boot, up: t1, time }; s.day = ""; restamp(true); }
     else if (Math.abs(time - now()) > 2000) s.ref = { boot, up: t1, time };
-    s.settings = r.settings; s.letter = r.letter;
+    s.settings = r.settings; s.letter = r.letter; s.notes = Math.max(s.notes ?? 0, r.notes ?? 0);
     if (r.day > s.day) { s.day = r.day; s.last = r.last; } else if (r.day === s.day) s.last = Math.max(s.last, r.last);
     // Only what the server has answered for is let go; a button pressed while this was on its way is still to be sent.
     for (const o of s.orders) if (sent[o.id] === o.statusAt) { if (r.saved.includes(o.id)) o.pending = false; else if (r.refused.includes(o.id)) { o.pending = false; o.refused = true; } }
@@ -197,15 +206,25 @@ function doneView(o) {
     o.method === "cash" && notes.length ? h("div", { class: "change num" }, notes.map((n) => h("div", {}, `From BHD ${n / 1000}`, h("b", {}, bhd(n - o.total)), "change"))) : null,
     h("p", { class: printed.startsWith("Not") ? "bad" : "dim", role: "status" }, printed),
     h("button", { type: "button", class: "main", onclick: () => go("sell") }, "New order ", h("span", { lang: "ar" }, "طلب جديد")),
-    h("div", { class: "two" }, h("button", { type: "button", onclick: () => { print(o); render(); } }, "Print again"), sure("Cancel this order", "Tap again to cancel", () => { shown = null; setStatus(o, "cancelled"); })));
+    h("div", { class: "two" }, h("button", { type: "button", onclick: () => { print(o, true); render(); } }, "Print again"), sure("Cancel this order", "Tap again to cancel", () => cancel(o))));
 }
+const backView = (o) => h("div", { class: "view done" },
+  h("article", { class: "row paid" }, h("div", {},
+    h("p", { class: "dim" }, "Cancelled ", h("span", { lang: "ar" }, "ملغي")), h("p", { class: "no num" }, `${o.letter}${o.n}`), what(o)),
+    h("div", { class: "change num" }, h("div", {}, "Give back", h("b", {}, bhd(o.total)), METHODS[o.method][0]))),
+  h("p", { class: "note" }, "The customer gets the credit note."),
+  h("p", { class: printed.startsWith("Not") ? "bad" : "dim", role: "status" }, printed),
+  h("button", { type: "button", class: "main", onclick: () => go("sell") }, "New order ", h("span", { lang: "ar" }, "طلب جديد")),
+  h("button", { type: "button", onclick: () => cancel(o) }, o.note ? "Print again" : "Print the credit note"));
 
 // The next order moves up under the finger, so the second tap of a double tap would answer for the wrong customer.
 let tapped = 0;
 const step = (o, status) => { if (Date.now() - tapped > 600) { tapped = Date.now(); setStatus(o, status); } };
 function ordersView() {
-  const reprint = (o) => h("button", { type: "button", class: "quiet", onclick: () => { shown = o.id; tab = "sell"; print(o); render(); scrollTo(0, 0); } }, "Print again");
-  const make = making(), pick = ready();
+  const reprint = (o) => h("button", { type: "button", class: "quiet", onclick: () => { shown = o.id; tab = "sell"; print(o, true); render(); scrollTo(0, 0); } }, "Print again");
+  const make = making(), pick = ready(), back = (o) => sure("Cancel", "Tap again to cancel", () => cancel(o));
+  // Collected: still here for half an hour, for whoever wants their money back or a second bill.
+  const gone = s.orders.filter((o) => o.status === "done" && now() - Date.parse(o.statusAt) < 30 * 60_000).sort((a, b) => Date.parse(b.statusAt) - Date.parse(a.statusAt));
   const head = (label, n) => h("h2", { class: "sec" }, label, h("b", { class: "num" }, String(n)));
   return h("div", { class: "view" },
     refused().length ? h("div", { class: "note bad" }, `Not saved on the dashboard: ${refused().map((o) => `number ${o.letter}${o.n}, BHD ${bhd(o.total)}`).join("; ")}. Write this down and tell Orbyn.`) : null,
@@ -215,12 +234,14 @@ function ordersView() {
     make.map((o) => h("article", { class: "row", "data-late": o.at },
       h("div", { class: "head" }, number(o), from(o), h("span", { class: "for" }, timer(o.at), h("small", { class: "num" }, `since ${clock(o.at)}`))), dishes(o),
       h("div", { class: "acts one" }, h("button", { type: "button", class: "main", onclick: () => step(o, "ready") }, "Ready ", h("span", { lang: "ar" }, "جاهز"))),
-      h("div", { class: "more" }, reprint(o), sure("Cancel", "Tap again to cancel", () => setStatus(o, "cancelled"))))),
+      h("div", { class: "more" }, reprint(o), back(o)))),
     pick.length ? head("Ready to collect", pick.length) : null,
     pick.map((o) => h("article", { class: "row go" },
       h("div", { class: "head" }, number(o), from(o), h("span", { class: "for" }, timer(o.statusAt), h("small", { class: "num" }, `ready since ${clock(o.statusAt)}`))), dishes(o),
       h("div", { class: "acts" }, h("button", { type: "button", class: "main", onclick: () => step(o, "done") }, "Collected ", h("span", { lang: "ar" }, "تم الاستلام")), h("button", { type: "button", onclick: () => step(o, "making") }, "Not ready")),
-      h("div", { class: "more" }, h("span", { class: "dim num" }, `Made in ${span(o)}`), reprint(o)))));
+      h("div", { class: "more" }, h("span", { class: "dim num" }, `Made in ${span(o)}`), reprint(o)))),
+    gone.length ? head("Collected, last half hour", gone.length) : null,
+    gone.map((o) => h("article", { class: "row gone" }, h("div", { class: "head" }, number(o), from(o), h("span", { class: "for" }, h("small", { class: "num" }, `at ${clock(o.statusAt)}`))), what(o), h("div", { class: "more" }, reprint(o), back(o)))));
 }
 
 // The screen is only redrawn when something on it changed, and never under a finger: a button replaced mid-tap loses the tap.
@@ -234,7 +255,7 @@ function render() {
   if (sig === drawn) return;
   if (finger || $("[data-armed]")) { late = true; return; }
   drawn = sig;
-  const signed = (r) => { Object.assign(s, { token: r.same ? s.token : r.token, name: r.name, last: r.day === s.day && r.letter === s.letter ? Math.max(s.last, r.last) : r.last, letter: r.letter, day: r.day, alone: false }); signedOut = who = false; save(); render(); sync(); };
+  const signed = (r) => { Object.assign(s, { token: r.same ? s.token : r.token, name: r.name, last: r.day === s.day && r.letter === s.letter ? Math.max(s.last, r.last) : r.last, notes: r.letter === s.letter ? s.notes : 0, letter: r.letter, day: r.day, alone: false }); signedOut = who = false; save(); render(); sync(); };
   if (who && !signedOut) {
     app.replaceChildren(signIn("staff", "Who is selling now?", signed, s.token), h("div", { class: "sign later" }, h("button", { type: "button", onclick: () => { who = false; render(); } }, s.name ? `Back, ${s.name} goes on` : "Back")));
     return;
@@ -250,11 +271,11 @@ function render() {
     h("header", { class: "top" },
       h("div", {}, signedOut ? h("p", {}, s.settings.event) : h("button", { type: "button", class: "seller", "aria-label": `${s.name || "Nobody"} is selling. Change the person.`, onclick: () => { who = true; render(); } },
         icon("M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4 21a8 8 0 0 1 16 0"), h("span", {}, h("u", {}, s.name || "Who is selling?"), s.letter ? `, Sunmi ${s.letter}` : "")),
-        h("h1", {}, tab === "orders" ? "Orders" : tab === "phone" ? "To pay" : o ? "Paid" : "New order")),
+        h("h1", {}, tab === "orders" ? "Orders" : tab === "phone" ? "To pay" : !o ? "New order" : o.status === "cancelled" ? "Cancelled" : "Paid")),
       signedOut ? h("button", { type: "button", class: "main in", onclick: () => { s.alone = false; save(); render(); } }, left ? `Sign in to send ${left}` : "Sign in")
         : [online ? null : h("span", { class: "pill bad" }, "Offline"), left ? h("span", { class: "pill num" }, online ? `Sending ${left}` : `${left} kept`) : null],
       h("b", { class: "clock num" }, clock(now()))),
-    tab === "orders" ? ordersView() : tab === "phone" ? phoneView() : o && o.status !== "cancelled" ? doneView(o) : sellView(),
+    tab === "orders" ? ordersView() : tab === "phone" ? phoneView() : !o ? sellView() : o.status === "cancelled" ? backView(o) : doneView(o),
     h("nav", { class: "tabs" }, t("orders", "Orders", "M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01", open), t("sell", "New order", "M12 5v14M5 12h14"),
       (s.settings.phone && !signedOut) || waiting().length || tab === "phone" ? t("phone", "To pay", "M3 7h18v11H3zM3 11h18M7 15h3", waiting().length) : null)));
   scrollTo(0, y); tick();
