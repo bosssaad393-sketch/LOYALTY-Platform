@@ -135,7 +135,7 @@ function Wifi({ call, isOwner }: { call: Call; isOwner: boolean }) {
         <>
           <label className="ow-field">
             <span className="ow-lbl">{t("Wi-Fi name (network)")}</span>
-            <input className="ow-in" dir="ltr" name="name" maxLength={64} defaultValue={wifi.data.name ?? ""} disabled={!isOwner} autoComplete="off" placeholder="Spaloon-Guest" />
+            <input className="ow-in" dir="ltr" name="name" maxLength={64} defaultValue={wifi.data.name ?? ""} disabled={!isOwner} autoComplete="off" placeholder="Guest Wi-Fi" />
           </label>
           <label className="ow-field">
             <span className="ow-lbl">{t("Wi-Fi password")}</span>

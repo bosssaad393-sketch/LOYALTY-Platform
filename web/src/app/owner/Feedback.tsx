@@ -27,16 +27,10 @@ function GoogleReviews({ call }: { call: Call }) {
   const g = useGet<GView>(call, "/api/owner/reviews");
   const v = g.data;
   const t = useT();
+  if (!v || !v.configured) return null;
   return (
     <section className="ow-panel" aria-labelledby="ow-h-g">
       <h2 className="ow-h" id="ow-h-g">{t("On Google")}</h2>
-      {g.error && <p className="ow-msg bad">{t(g.error)}</p>}
-      {!v && !g.error && <Loading />}
-      {v && !v.configured && (
-        <p className="ow-note">{v.reason === "no_place"
-          ? t("Add your Google review link on the Rules screen to see your Google reviews here.")
-          : t("Google reviews appear here once a Google Places API key is added to the app's settings.")}</p>
-      )}
       {v && v.configured && !v.ok && <p className="ow-msg bad">{t(v.error)}</p>}
       {v && v.configured && v.ok && (
         <>

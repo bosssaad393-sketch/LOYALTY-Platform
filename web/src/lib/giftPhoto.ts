@@ -64,8 +64,8 @@ export async function composeGiftStrip(lit3x: Buffer, photo: Buffer, n: Niche): 
   // The photo fills the opening; its edges fall into the shadow of the wall so it sits IN the niche, not on the card.
   const shade = Buffer.from(
     `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><defs>
-      <radialGradient id="v" cx="0.5" cy="0.6" r="0.78"><stop offset="0.42" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#02140c" stop-opacity="0.8"/></radialGradient>
-      <linearGradient id="t" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#02140c" stop-opacity="0.55"/><stop offset="0.36" stop-color="#000" stop-opacity="0"/></linearGradient>
+      <radialGradient id="v" cx="0.5" cy="0.6" r="0.78"><stop offset="0.42" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#021014" stop-opacity="0.8"/></radialGradient>
+      <linearGradient id="t" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#021014" stop-opacity="0.55"/><stop offset="0.36" stop-color="#000" stop-opacity="0"/></linearGradient>
     </defs><rect width="100%" height="100%" fill="url(#v)"/><rect width="100%" height="100%" fill="url(#t)"/></svg>`,
   );
   const mask = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><path d="${arch}" fill="#fff"/></svg>`);

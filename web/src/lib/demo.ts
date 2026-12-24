@@ -25,10 +25,13 @@ export const SAMPLE_DEV_EMAIL = "developer@sample.orbyn.co";
 export const SAMPLE_DEV_PASSWORD = "orbyn-sample";
 export const SAMPLE_DEV_ID = "00000000-0000-4000-8000-000000000901";
 
+/** The Orbyn showcase (lib/showcase.ts): shown to people as the finished product, so no screen says it is a sample. */
+export const showcase = (env: Env = process.env): boolean => sampleMode(env) && env.SAMPLE_MENU?.trim().toLowerCase() === "orbyn";
+
 export type SampleNote = { ownerPin: string; staffPin: string; devEmail: string; devPassword: string } | null;
 
 export function sampleNote(env: Env = process.env): SampleNote {
-  return sampleMode(env) ? { ownerPin: SAMPLE_OWNER_PIN, staffPin: SAMPLE_STAFF_PIN, devEmail: SAMPLE_DEV_EMAIL, devPassword: SAMPLE_DEV_PASSWORD } : null;
+  return sampleMode(env) && !showcase(env) ? { ownerPin: SAMPLE_OWNER_PIN, staffPin: SAMPLE_STAFF_PIN, devEmail: SAMPLE_DEV_EMAIL, devPassword: SAMPLE_DEV_PASSWORD } : null;
 }
 
 /**

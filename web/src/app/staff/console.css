@@ -7,11 +7,11 @@
  * Every rule starts with :root so it wins whatever order the files load in.
  */
 :root :is(.tl, .kd, .wt) { background: transparent; color: #fff; }
-:root :is(.tl-top, .wt-bar, .kd-head) { background: rgb(0 0 0 / 0.45); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border-block-end: 1px solid rgb(255 255 255 / 0.14); }
+:root :is(.tl-top, .wt-bar) { background: rgb(0 0 0 / 0.45); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border-block-end: 1px solid rgb(255 255 255 / 0.14); }
 :root :is(.tl-panel, .tl-queue) { background: rgb(0 0 0 / 0.42); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); }
 :root .tl-panel { border-inline-start: 1px solid rgb(255 255 255 / 0.18); }
 :root .tl-queue { border-inline-end: 1px solid rgb(255 255 255 / 0.18); }
-:root .tl-order { background: rgb(10 20 15 / 0.82); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); }
+:root .tl-order { background: rgb(4 20 24 / 0.82); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); }
 
 /* Cards: clear glass, a thin light edge, white text. No blur of their own. */
 :root :is(.tl-tile, .wt-table, .kd-ticket, .tl-round, .tl-call, .sh-report, .sk-row, .tl-dish, .tl-qrow, .tl-banner) {
@@ -19,12 +19,13 @@
 }
 :root :is(.tl-panel, .tl-queue) :is(.tl-round, .tl-qrow, .tl-call, .tl-banner) { background: rgb(255 255 255 / 0.07); }
 :root :is(.tl-tile.free, .wt-table.s-free) { background: rgb(0 0 0 / 0.22); border-color: rgb(255 255 255 / 0.14); }
+:root .wt-table.s-ready { background: var(--gold2); border-color: var(--gold2); color: var(--on-gold); }
 :root .tl-tile.open { border-color: rgb(255 255 255 / 0.55); }
 :root :is(.tl-tstate, .tl-ttotal, .tl-qhead small) { color: rgb(255 255 255 / 0.78); }
 
 /* Needs action: solid white, dark text. */
-:root .tl-tile.new, :root .tl-qrow.s-new { background: rgb(255 255 255 / 0.94); border-color: #fff; color: #0d1a14; }
-:root .tl-tile.new :is(.tl-tname, .tl-tstate, .tl-ttotal), :root .tl-qrow.s-new :is(b, small, .tl-qlines) { color: #0d1a14; }
+:root .tl-tile.new, :root .tl-qrow.s-new { background: rgb(255 255 255 / 0.94); border-color: #fff; color: #04191d; }
+:root .tl-tile.new :is(.tl-tname, .tl-tstate, .tl-ttotal), :root .tl-qrow.s-new :is(b, small, .tl-qlines) { color: #04191d; }
 :root .tl-tile.picked, :root .tl-qrow.picked { outline: 3px solid #fff; outline-offset: 3px; }
 :root .tl-tname { font-size: 24px; font-weight: 800; }
 :root .tl-tstate { font-size: 15px; font-weight: 700; }
@@ -34,15 +35,15 @@
   background: rgb(255 255 255 / 0.1); border: 1px solid rgb(255 255 255 / 0.3); color: #fff; border-radius: 999px;
 }
 :root :is(.tl-ordernew, .kd-go.start, .tl-paneltake, .tl-do, .tl-send, .tl-filters button.on, .wt-area.on, .kd-chips button.on) {
-  background: #fff; border-color: #fff; color: #0d1a14; font-weight: 800;
+  background: #fff; border-color: #fff; color: #04191d; font-weight: 800;
 }
-:root :is(.tl-filters button.on b) { color: #0d1a14; }
-:root .tl-queue .tl-gh b { background: #fff; color: #0d1a14; }
+:root :is(.tl-filters button.on b) { color: #04191d; }
+:root .tl-queue .tl-gh b { background: #fff; color: #04191d; }
 /* The small gold accents too: white instead. */
 :root .tl-round.new, :root .tl-dish.has { border-color: #fff; }
 :root :is(.tl-round.new .tl-status, .tl-lines small, .tl-tile.held .tl-tstate) { color: #fff; }
-:root .tl-dish b { background: #fff; color: #0d1a14; }
-:root .tl-change .tl-do, :root .tl-change .tl-btn.tl-do { background: #fff; border-color: #fff; color: #0d1a14; }
+:root .tl-dish b { background: #fff; color: #04191d; }
+:root .tl-change .tl-do, :root .tl-change .tl-btn.tl-do { background: #fff; border-color: #fff; color: #04191d; }
 :root .tl-tile.held { border-color: rgb(255 255 255 / 0.6); }
 :root .tl-filters { background: transparent; }
 
@@ -73,13 +74,13 @@
 
 /* Guest calls (waiter, bill, coal): one small square each under the header (Saad, 22 Dec 2026). */
 :root .tl-calls { list-style: none; margin: 0; padding: 8px 12px 0; display: flex; flex-wrap: wrap; gap: 8px; }
-:root .tl-callmsg { width: 92px; display: grid; gap: 4px; padding: 6px; border-radius: 14px; background: #fff; color: #0d1a14; }
+:root .tl-callmsg { width: 92px; display: grid; gap: 4px; padding: 6px; border-radius: 14px; background: #fff; color: #04191d; }
 :root .tl-callmsg.late { box-shadow: inset 0 0 0 3px #d9534f; }
 :root .tl-callopen { display: grid; justify-items: center; gap: 2px; padding: 4px 0 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
 :root .tl-callopen b { font-size: 24px; line-height: 1; }
 :root .tl-callopen span { font-size: 13px; font-weight: 700; }
 :root .tl-callopen small { font-size: 12px; opacity: 0.7; }
-:root .tl-calldone { min-height: 32px; border: 0; border-radius: 10px; background: #0d1a14; color: #fff; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+:root .tl-calldone { min-height: 32px; border: 0; border-radius: 10px; background: #04191d; color: #fff; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
 :root .tl-calls { gap: 6px; padding: 6px 10px 0; }
 :root .tl-callmsg { padding: 5px; border-radius: 12px; gap: 3px; }
 :root .dv-calls { padding: 0 0 4px; }
@@ -98,7 +99,7 @@
 :root .tl:not(.dv) .tl-body.is-cards.has-panel { grid-template-columns: minmax(0, 1fr) 360px; }
 :root .tl-boardsw { display: inline-flex; gap: 4px; }
 :root .tl-boardsw button { min-height: 40px; padding: 0 14px; border: 1px solid rgb(255 255 255 / 0.3); border-radius: 999px; background: transparent; color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
-:root .tl-boardsw button.on { background: #fff; color: #0d1a14; border-color: #fff; }
+:root .tl-boardsw button.on { background: #fff; color: #04191d; border-color: #fff; }
 
 /* From the extras build: the order screen is worked on for minutes, so the till behind must not show through; the demo strip sits under open sheets. */
 :root .tl-order { background: rgb(var(--shade-rgb) / 0.94); backdrop-filter: blur(26px) saturate(1.2); -webkit-backdrop-filter: blur(26px) saturate(1.2); }
@@ -114,5 +115,7 @@
 :root .tl .tl-thumbs { display: flex; gap: 4px; flex-wrap: wrap; }
 :root .tl .tl-thumbs .tl-othumb { inline-size: 28px; block-size: 28px; }
 :root .tl .tl-thumbs i.tl-othumb { display: none; }
+/* A dish without a photo shows the mark, not an empty square. */
+:root :is(.tl, .tl-cards) i.tl-othumb { background: url(/orbyn-mark.svg) center / 52% no-repeat rgb(255 255 255 / 0.06); }
 :root .tl .tl-tline { align-items: center; gap: 8px; }
 :root .tl .tl-tline { grid-template-columns: auto minmax(0, 1fr) auto auto; }

@@ -8,6 +8,8 @@ import "./visit.css";
 import "./glass.css";
 import { cardArt, wallLoop, wordmark } from "@/lib/venueArt";
 import WallLoop from "@/components/WallLoop";
+import ShowGuard from "@/components/ShowGuard";
+import { showcase } from "@/lib/demo";
 import "@/components/motion.css";
 import { brandColors, brandFinish, brandFont, brandName, brandStyle, brandVenue, usesOrbynLook } from "@/lib/brand";
 
@@ -55,8 +57,9 @@ const arSans = Noto_Sans_Arabic({ subsets: ["arabic"], variable: "--font-arsans"
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   const venue = brandVenue();
-  const orbyn = usesOrbynLook();
   const finish = brandFinish();
+  // Orbyn on glass stands before its own wall picture instead of the drawn ground.
+  const orbyn = usesOrbynLook() && finish !== "glass";
   const font = brandFont();
   const loop = finish === "glass" ? wallLoop(venue) : null;
   const mark = wordmark(venue);
@@ -70,7 +73,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   } as CSSProperties;
   return (
     // suppressHydrationWarning: the guest hub marks "opening already seen" on this element before the page hydrates.
-    <html lang="en" suppressHydrationWarning style={style} className={`${orbyn ? "look-orbyn " : ""}${finish !== "default" ? "look-matte " : ""}${finish === "glass" ? "look-glass " : ""}${sans.variable} ${arabic.variable} ${display.variable} ${displayArabic.variable} ${baskerville.variable} ${jost.variable} ${naskh.variable} ${marcellus.variable} ${hanken.variable} ${arSans.variable} ${oswald.variable} ${cinzel.variable} ${arKufi.variable}${font === "marcellus" || font === "oswald" || font === "cinzel" ? " type-inscribed" : ""}${font === "oswald" || font === "cinzel" ? " type-poster" : ""}${font === "cinzel" ? " type-wide" : ""}`}>
+    <html lang="en" suppressHydrationWarning style={style} className={`${showcase() ? "show " : ""}${orbyn ? "look-orbyn " : ""}${finish !== "default" ? "look-matte " : ""}${finish === "glass" ? "look-glass " : ""}${sans.variable} ${arabic.variable} ${display.variable} ${displayArabic.variable} ${baskerville.variable} ${jost.variable} ${naskh.variable} ${marcellus.variable} ${hanken.variable} ${arSans.variable} ${oswald.variable} ${cinzel.variable} ${arKufi.variable}${font === "marcellus" || font === "oswald" || font === "cinzel" ? " type-inscribed" : ""}${font === "oswald" || font === "cinzel" ? " type-poster" : ""}${font === "cinzel" ? " type-wide" : ""}`}>
       <body>
         {orbyn && (
           <div className="og" aria-hidden="true">
@@ -82,6 +85,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         )}
         {loop && <WallLoop src={loop} />}
         {children}
+        {showcase() && <ShowGuard />}
       </body>
     </html>
   );

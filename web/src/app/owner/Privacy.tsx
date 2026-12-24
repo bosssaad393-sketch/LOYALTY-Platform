@@ -49,7 +49,7 @@ export default function Privacy({ call, venue, visitVenue = false }: { call: Cal
 
   return (
     <>
-      <PageHead eyebrow={t("Your guests’ data")} title={t("Data and privacy")}>{t("{venue} owns its guests’ data. Orbyn only processes it for you.", { venue })}</PageHead>
+      <PageHead eyebrow={t("Your guests’ data")} title={t("Data and privacy")}>{t("You own your guests’ data. Orbyn only processes it for you.")}</PageHead>
       {loaded.error && <LoadError text={loaded.error} onRetry={loaded.reload} />}
       {!data && !loaded.error && <Loading />}
       {data && (
@@ -83,7 +83,7 @@ export default function Privacy({ call, venue, visitVenue = false }: { call: Cal
 
             <section className="ow-panel" aria-labelledby="ow-h-export">
               <h2 className="ow-h" id="ow-h-export">{t("Export")}</h2>
-              <p className="ow-note ow-lead">{visitVenue ? t("A spreadsheet of your guests with their phone, email and visits. Every download is logged.") : t("A spreadsheet of your guests with their phone, email and points. Every download is logged.")}</p>
+              <p className="ow-note">{visitVenue ? t("A spreadsheet of your guests with their phone, email and visits. Every download is logged.") : t("A spreadsheet of your guests with their phone, email and points. Every download is logged.")}</p>
               <div className="ow-actions">
                 <a className="ow-btn" href="/api/owner/export" download>{t("Download all guests (CSV)")}</a>
               </div>
@@ -92,7 +92,7 @@ export default function Privacy({ call, venue, visitVenue = false }: { call: Cal
 
           <section className="ow-panel ow-gap-top" aria-labelledby="ow-h-terms">
             <h2 className="ow-h" id="ow-h-terms">{t("Terms and privacy")}</h2>
-            <p className="ow-note ow-lead">
+            <p className="ow-note">
               {t("The text guests accept when they join.")}{" "}
               {data.terms.isDefault ? t("Guests currently see the standard terms. Saving your own text replaces them.") : data.terms.updatedAt ? t("Last saved {date}.", { date: shortDate(data.terms.updatedAt, t) }) : ""}
             </p>

@@ -7,7 +7,7 @@
 
 /* ---- Matte finish: flat colour, fine lines, no light effects. Only when BRAND_FINISH=matte. ---- */
 .look-matte {
-  --ok: #9ccfa9;
+  --ok: #2be39a;
   --ground: color-mix(in srgb, var(--bg) 74%, #000);
   --r-tight: 3px;
   --r-sm: 3px;
@@ -230,8 +230,8 @@ img.vc-mark { width: auto; height: 15cqw; }
 .vca-lit { opacity: var(--lamp, 0); transition: opacity 1.4s ease; z-index: -1; }
 .vca.lit .vca-lit { opacity: 1; }
 [dir="rtl"] .vca-face { transform: scaleX(-1); }
-.vca-shade { position: absolute; inset: 0; z-index: -1; background: linear-gradient(to right, rgb(0 14 8 / 0.36), rgb(0 14 8 / 0.1) 46%, transparent 60%); }
-[dir="rtl"] .vca-shade { background: linear-gradient(to left, rgb(0 14 8 / 0.36), rgb(0 14 8 / 0.1) 46%, transparent 60%); }
+.vca-shade { position: absolute; inset: 0; z-index: -1; background: linear-gradient(to right, rgb(1 12 14 / 0.36), rgb(1 12 14 / 0.1) 46%, transparent 60%); }
+[dir="rtl"] .vca-shade { background: linear-gradient(to left, rgb(1 12 14 / 0.36), rgb(1 12 14 / 0.1) 46%, transparent 60%); }
 .vca::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.12); pointer-events: none; }
 /* The mark is always set left to right (a Latin wordmark), so its side is given physically, per page direction. */
 .vca .vca-mark { position: absolute; top: 6.6cqw; left: 6.6cqw; }
@@ -415,7 +415,7 @@ button.mn-hit:focus-visible { outline: 2px solid var(--text); outline-offset: -3
 .mn-row.off :is(b, .mn-price) { color: var(--dim); }
 .mn-empty { margin-block-start: 26px; color: var(--muted); }
 .mn-dlg { width: min(440px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); margin: auto; padding: 0; border: 1px solid var(--line); border-radius: 24px; background: var(--bg); color: var(--text); overflow: hidden auto; }
-.mn-dlg::backdrop { background: rgb(0 10 6 / 0.62); }
+.mn-dlg::backdrop { background: rgb(1 9 11 / 0.62); }
 .mn-dlg-ph { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; background: rgb(255 255 255 / 0.06); }
 .mn-dlg-tx { display: grid; gap: 8px; padding: 20px 20px 4px; }
 .mn-dlg-tx h3 { margin: 0; font: 400 28px/1.15 var(--serif); text-wrap: balance; }
@@ -518,8 +518,8 @@ html[style*="--venue-wordmark"] .hub-intro-mark::before { display: none; }
 .jn-invited { margin-block: 4px 14px; color: var(--muted); }
 
 /* ---- Guest: ask for a table (app/book). One pane, the same fields as the join page. ---- */
-.bk-form { display: grid; gap: 14px; }
-.bk-two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.bk-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.bk-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
 .bk-err { min-height: 1.4em; margin: 0; color: var(--bad); font-size: var(--fs-base); }
 .bk-mine { display: grid; gap: 14px; }
 .bk-state { font: 500 20px/1.3 var(--serif); margin: 0; }
@@ -555,8 +555,8 @@ html[style*="--venue-wordmark"] .tb-crest { content: var(--venue-wordmark); widt
 /* The Add to Apple Wallet button right under the card picture (Saad: easy to see, on the first screen). */
 .vp-wallet { display: flex; align-items: center; justify-content: center; width: 100%; margin-block-start: 12px; min-height: 56px; font-size: 17px; text-decoration: none; }
 /* Saad, 2026-11-27: the Apple Wallet button under the card is beige, not black. */
-.btn.wallet.vp-wallet { background: #e9dfcb; border-color: #d6c8ab; color: #1c1a15; }
-.btn.wallet.vp-wallet:hover { background: #f1e9d8; border-color: #d6c8ab; }
+.btn.wallet.vp-wallet { background: #eaf7f5; border-color: #bfe3e0; color: #04191d; }
+.btn.wallet.vp-wallet:hover { background: #ffffff; border-color: #bfe3e0; }
 
 /* ---- Guest page: the table's bill, shown in full ---- */
 .hub-billbox { margin-block-start: 6px; padding: 14px 18px; border: 1px solid var(--line); border-radius: 16px; background: color-mix(in srgb, var(--bg) 55%, transparent); text-align: start; }

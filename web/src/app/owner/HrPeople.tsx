@@ -181,7 +181,7 @@ export function RecordList({ call, records, names, onChanged }: { call: Call; re
               <th>{names ? <>{names.get(r.employeeId) ?? "?"}<br /></> : null}<span className={names ? "rp-who" : undefined}>{dateText(r.day, t)}{r.dayTo && r.dayTo !== r.day ? ` → ${dateText(r.dayTo, t)}` : ""}</span></th>
               <td>{r.sub ? t(SUB[r.sub] ?? r.sub) : ""}{r.status !== "approved" ? ` · ${t(LEAVE_STATE[r.status] ?? r.status)}` : ""}</td>
               <td dir="ltr">{r.kind === "attendance" ? (r.timeIn ? `${r.timeIn} – ${r.timeOut ?? "…"}${hoursOf(r) ? ` · ${hoursOf(r)} h` : ""}` : "") : r.amountFils != null ? money(r.amountFils) : r.score != null ? `${r.score} / 5` : ""}</td>
-              <td>{[r.title, r.detail].filter(Boolean).join(": ")}{r.source === "fingerprint" ? ` · ${t("Fingerprint")}` : ""}</td>
+              <td>{[[r.title, r.detail].filter(Boolean).join(": "), r.source === "fingerprint" ? t("Fingerprint") : ""].filter(Boolean).join(" · ")}</td>
               <td>{r.hasFile && <button type="button" className="ow-btn ow-ghost" onClick={() => show(r.id)}>{t("Open")}</button>}{r.status === "pending" && <span className="hr-answer"><button type="button" className="ow-btn" onClick={() => answer(r.id, "approved")}>{t("Approve")}</button><button type="button" className="ow-btn ow-ghost" onClick={() => answer(r.id, "rejected")}>{t("Reject")}</button></span>}</td>
             </tr>
           ))}

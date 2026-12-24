@@ -162,7 +162,7 @@ function paintChrome() {
 
 function lobby() {
   const tiles = [
-    ["xo", `<div style="display:flex;gap:6px;width:100%;height:60%;filter:drop-shadow(0 0 6px rgba(79,230,180,.4))"><svg viewBox="0 0 100 100" style="flex:1;fill:none;stroke:#4fe6b4;stroke-width:12;stroke-linecap:round"><path d="M20 20L80 80M80 20L20 80"/></svg><svg viewBox="0 0 100 100" style="flex:1;fill:none;stroke:#fff;stroke-width:12"><circle cx="50" cy="50" r="31"/></svg></div>`],
+    ["xo", `<div style="display:flex;gap:6px;width:100%;height:60%;filter:drop-shadow(0 0 6px rgba(79,230,180,.4))"><svg viewBox="0 0 100 100" style="flex:1;fill:none;stroke:#14f1e9;stroke-width:12;stroke-linecap:round"><path d="M20 20L80 80M80 20L20 80"/></svg><svg viewBox="0 0 100 100" style="flex:1;fill:none;stroke:#fff;stroke-width:12"><circle cx="50" cy="50" r="31"/></svg></div>`],
     ["dom", `<div style="display:flex;gap:4px;transform:rotate(-12deg)">${domHTML([6, 6], "v")}${domHTML([3, 5], "v")}</div>`],
     ["bal", `<div style="display:flex;transform:rotate(-8deg)">${cardHTML({ r: "J", s: "S" }, "", 'style="--w:44px"')}${cardHTML({ r: "9", s: "H" }, "", 'style="--w:44px;margin-inline-start:-18px"')}</div>`]
   ];

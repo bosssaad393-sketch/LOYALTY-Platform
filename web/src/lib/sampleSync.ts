@@ -1,5 +1,5 @@
 import "server-only";
-import { sampleMode } from "./demo";
+import { sampleMode, showcase } from "./demo";
 import { sampleCardRows, sampleTakeCard, type SampleCardRows } from "./fakeDb";
 
 /**
@@ -8,7 +8,7 @@ import { sampleCardRows, sampleTakeCard, type SampleCardRows } from "./fakeDb";
  * the page. Best effort, two seconds at most, never throws. A real deployment does nothing here.
  */
 export async function pullSampleCard(cardId: string): Promise<void> {
-  if (!sampleMode()) return;
+  if (!sampleMode() || showcase()) return; // the showcase is one process
   const base = (process.env.PUBLIC_BASE_URL ?? "").replace(/\/+$/, "");
   if (!/^https?:\/\//.test(base)) return;
   try {

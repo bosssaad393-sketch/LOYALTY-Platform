@@ -1,4 +1,4 @@
-import { sampleMode } from "./demo";
+import { sampleMode, showcase } from "./demo";
 
 // Practice mode (Saad, 18 Dec 2026): staff learn the till on a separate deployment that runs on sample data with the
 // venue's own menu (ORBYN_DEMO=1, SAMPLE_MENU=<venue>, PRACTICE_MODE=1). It can never reach the real database
@@ -8,7 +8,7 @@ type Env = Record<string, string | undefined>;
 
 /** "practice" on a training deployment, "demo" on any other sample deployment, null on a real one. */
 export function sampleKind(env: Env = process.env): "practice" | "demo" | null {
-  if (!sampleMode(env)) return null;
+  if (!sampleMode(env) || showcase(env)) return null;
   return env.PRACTICE_MODE === "1" ? "practice" : "demo";
 }
 

@@ -3,7 +3,7 @@
 .bd-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
 .bd-venue { color: var(--muted); font-size: var(--fs-base); font-weight: 600; }
 .bd-title { font: 600 32px/1.1 var(--serif); margin: 2px 0 0; }
-.bd-link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: var(--r-sm); color: var(--muted); font-size: var(--fs-base); font-weight: 600; text-decoration: none; white-space: nowrap; }
+.bd-link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; background: none; font-family: inherit; cursor: pointer; border: 1px solid var(--line); border-radius: var(--r-sm); color: var(--muted); font-size: var(--fs-base); font-weight: 600; text-decoration: none; white-space: nowrap; }
 .bd-error { margin-block-start: 12px; padding: 12px 14px; border: 1px solid var(--bad); border-radius: var(--r-sm); color: var(--bad); font-size: var(--fs-base); }
 .bd-empty { margin-block-start: 40px; text-align: center; color: var(--muted); }
 
@@ -183,7 +183,7 @@
 
 /* What the kitchen screen says about a round (/staff/kitchen). */
 .bd-stage { padding: 2px 9px; border: 1px solid #f5b84b; border-radius: var(--r-xl); color: #f5b84b; font-size: var(--fs-sm); font-weight: 700; white-space: nowrap; }
-.bd-stage.ready { background: var(--ok); border-color: var(--ok); color: #04190f; }
+.bd-stage.ready { background: var(--ok); border-color: var(--ok); color: #04191d; }
 .bd-card.bd-ticket.ready { border-color: var(--ok); }
 
 /* Saad, 22 Dec 2026: smaller order boxes so a busy night fits on one screen. */
@@ -202,3 +202,10 @@
 .bd-ticket .btn { min-height: 34px; padding-inline: 12px; font-size: 14px; }
 .bd-racts { gap: 6px; }
 .bd-racts .btn, .bd-racts .bd-quiet { min-height: 34px; font-size: 13px; }
+/* A phone: the title on its own row, the links in one line that scrolls. */
+@media (max-width: 700px) {
+  .bd-head { flex-direction: column; align-items: stretch; }
+  .bd-headlinks { overflow-x: auto; scrollbar-width: none; }
+  .bd-headlinks > * { flex: none; white-space: nowrap; }
+  .bd-alerts { display: inline-flex; align-items: center; }
+}

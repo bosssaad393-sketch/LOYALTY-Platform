@@ -6,7 +6,7 @@
   grid-template-columns: repeat(var(--n), minmax(0, 1fr));
   margin: 24px 0 0;
   padding: var(--pad);
-  border: 1px solid color-mix(in srgb, var(--gold, #c9a96e) 30%, rgb(255 255 255 / 0.12));
+  border: 1px solid color-mix(in srgb, var(--gold, #14f1e9) 30%, rgb(255 255 255 / 0.12));
   border-radius: 20px;
   background: color-mix(in srgb, var(--bg) 52%, transparent);
   -webkit-backdrop-filter: blur(14px) saturate(1.2);
@@ -18,7 +18,7 @@
   inset-inline-start: calc(var(--pad) + var(--at) * (100% - 2 * var(--pad)) / var(--n));
   width: calc((100% - 2 * var(--pad)) / var(--n));
   border-radius: 16px;
-  background: var(--sand, var(--gold2, #d8c08f));
+  background: var(--sand, var(--gold2, #5af5f0));
   box-shadow: 0 6px 18px rgb(0 0 0 / 0.22), inset 0 1px 0 rgb(255 255 255 / 0.35);
   transition: inset-inline-start 0.38s cubic-bezier(0.22, 0.8, 0.2, 1);
 }
@@ -39,7 +39,7 @@
   transition: color 0.25s ease;
 }
 .meal-opt b { font: 600 16px/1.1 var(--sans); letter-spacing: 0.01em; white-space: nowrap; }
-.meal-opt.on { color: var(--coal, #17140f); }
+.meal-opt.on { color: var(--coal, #04191d); }
 .meal-opt:focus-visible, .meal-card:focus-visible { outline: 2px solid var(--sand, var(--gold2)); outline-offset: 2px; }
 
 /* Before the guest has chosen: the question and three large choices, in the menu's place. */
@@ -54,7 +54,7 @@
   gap: 12px;
   min-height: 76px;
   padding: 0 22px;
-  border: 1px solid color-mix(in srgb, var(--gold, #c9a96e) 30%, rgb(255 255 255 / 0.12));
+  border: 1px solid color-mix(in srgb, var(--gold, #14f1e9) 30%, rgb(255 255 255 / 0.12));
   border-radius: 22px;
   background: color-mix(in srgb, var(--bg) 52%, transparent);
   -webkit-backdrop-filter: blur(14px) saturate(1.2);
@@ -72,7 +72,7 @@
 [lang="ar"] .meal-card b { font-family: var(--display-arabic, var(--serif)), var(--serif); font-weight: 500; }
 .meal-card svg { flex: none; color: var(--sand, var(--gold2)); }
 [dir="rtl"] .meal-card svg { transform: scaleX(-1); }
-.meal-card:active { transform: scale(0.985); background: var(--sand, var(--gold2, #d8c08f)); color: var(--coal, #17140f); }
+.meal-card:active { transform: scale(0.985); background: var(--sand, var(--gold2, #5af5f0)); color: var(--coal, #04191d); }
 .meal-card:active svg { color: inherit; }
 @keyframes meal-in { from { opacity: 0; transform: translateY(10px); } }
 @media (prefers-reduced-motion: reduce) { .meal-thumb, .meal-opt, .meal-card { transition: none; animation: none; } }

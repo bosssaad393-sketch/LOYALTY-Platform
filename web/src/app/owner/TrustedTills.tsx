@@ -60,7 +60,7 @@ export default function TrustedTills({ call }: { call: Call }) {
             <form className="ow-form" onSubmit={add} style={{ display: "grid", gap: 10, marginBlockStart: 14 }}>
               <label className="ow-field">
                 <span className="ow-lbl">{t("Add the device you are holding")}</span>
-                <input className="ow-in" name="name" required maxLength={60} placeholder={t("For example: Sanad counter iPad")} autoComplete="off" />
+                <input className="ow-in" name="name" required maxLength={60} placeholder={t("For example: Front counter iPad")} autoComplete="off" />
               </label>
               <p className="ow-note">{t("Do this on the till itself: open this page on it, signed in as the owner. The device remembers it for as long as it keeps being used.")}</p>
               <div className="ow-actions"><button className="ow-btn" type="submit" disabled={busy}>{t("Make this device a till")}</button></div>

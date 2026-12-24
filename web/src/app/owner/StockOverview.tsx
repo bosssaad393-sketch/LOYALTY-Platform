@@ -31,7 +31,6 @@ export default function StockOverview({ call }: { call: Call }) {
       {v && v.ready && v.active > 0 && (
         <div className="sd">
           <section className="sd-kpis" aria-label={t("Key figures")}>
-            <div className="sd-kpi"><span className="sd-kpi-l">{t("Stock value")}</span><b>–</b><small>{t("Add a cost to each item to see it")}</small></div>
             <div className="sd-kpi"><span className="sd-kpi-l">{t("Active items")}</span><b>{n(v.active)}</b><small>{t("Items the venue keeps")}</small></div>
             <div className="sd-kpi"><span className="sd-kpi-l">{t("Low stock")}</span><b>{n(v.low)}</b><small>{t("At or under their low level")}</small></div>
             <div className="sd-kpi"><span className="sd-kpi-l">{t("Out of stock")}</span><b className={v.out ? "sd-bad" : ""}>{n(v.out)}</b><small>{t("Nothing left")}</small></div>

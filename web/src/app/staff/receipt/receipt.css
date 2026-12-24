@@ -35,7 +35,7 @@ body:has(.rc)::before, body:has(.rc)::after { display: none !important; }
 .rc-rate p { text-align: center; margin: 0; }
 .rc-stars { display: flex; gap: 4px; }
 .rc-stars button { font-size: 34px; line-height: 1; background: none; border: 0; color: #bbb; padding: 4px; cursor: pointer; }
-.rc-stars button.on { color: #c9a96e; }
+.rc-stars button.on { color: var(--gold, #14f1e9); }
 .rc-rate textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: 15px; padding: 8px; border: 1px solid #000; border-radius: 6px; }
 .rc-rate .rc-send { font: inherit; font-size: 15px; padding: 10px 22px; border: 1px solid #000; background: #000; color: #fff; border-radius: 8px; }
 .rc-rate .rc-send:disabled { opacity: .4; }

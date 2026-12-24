@@ -243,6 +243,9 @@ export default function TableApp({ token, label, venueName, venueSlug, menu: ini
     </>
   );
 
+  // After the round is drawn: on a first order the list of rounds does not exist yet when send() finishes.
+  useEffect(() => { if (fresh) document.getElementById("tb-rounds")?.scrollIntoView({ behavior: "smooth", block: "start" }); }, [fresh]);
+
   /** The guest's own Send: every dish that asks for a choice needs one, and the choice travels in the kitchen note. */
   function sendCart() {
     if (picked.some(missing)) { setError(t("chooseFirst")); return; }
@@ -263,7 +266,6 @@ export default function TableApp({ token, label, venueName, venueSlug, menu: ini
     setCancelled(false);
     setSent(true);
     setFresh(typeof data.orderId === "string" ? data.orderId : null);
-    document.getElementById("tb-rounds")?.scrollIntoView({ behavior: "smooth", block: "start" });
     return true;
   }
 

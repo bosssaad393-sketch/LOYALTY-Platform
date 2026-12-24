@@ -115,6 +115,8 @@ export const savedOptionWords = (options: LineOption[] | null | undefined, ar = 
 /** The most an order line's note holds (order_items.note). */
 const NOTE_MAX = 120;
 const CUT = "… · ";
+/** The words in a kitchen note are in the staff's language: Arabic unless STAFF_LANGUAGE=en. */
+const arabicNote = () => process.env.STAFF_LANGUAGE?.trim().toLowerCase() !== "en";
 /** The option words and the typed note in one line. Too long = the words are cut, never the note: it may be an allergy. */
 function kitchenNote(words: string, note: string): string {
   const all = [words, note].filter(Boolean).join(" · ");
@@ -126,7 +128,7 @@ function kitchenNote(words: string, note: string): string {
 export function ownNote(note: string | null | undefined, options: LineOption[] | null | undefined): string | null {
   const n = (note ?? "").trim();
   if (!options?.length) return n || null;
-  const words = savedOptionWords(options).join(" · ");
+  const words = savedOptionWords(options, arabicNote()).join(" · ");
   if (!n.startsWith(words)) {
     // The words were cut to leave room for the note (kitchenNote), or, on older rounds, to 120 with no note left.
     let same = 0;
@@ -170,7 +172,7 @@ export function priceCart(cart: Cart, menu: MenuRow[]): { ok: true; lines: Price
     // An extra made at another station (a karak with a breakfast) becomes its own line there, with its own price and tick.
     const routed = all.filter((c) => c.cat && !c.size);
     const chosen = all.filter((c) => !routed.includes(c));
-    const note = kitchenNote(optionWords(chosen).join(" · "), i.note ?? "");
+    const note = kitchenNote(optionWords(chosen, arabicNote()).join(" · "), i.note ?? "");
     const seat = { ...(i.seat ? { seat: i.seat } : {}), ...(i.hold ? { hold: true } : {}) };
     return [
       {

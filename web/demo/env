@@ -1,0 +1,16 @@
+# The Orbyn showcase's settings (scripts/show-pack.mjs copies this to .env.production). Nothing here is a secret: the data is invented.
+ORBYN_DEMO=1
+SAMPLE_MENU=orbyn
+SAMPLE_CARD_MODE=visits
+SAMPLE_BRANCHES=Seef,Riffa
+SAMPLE_PARTNER=Orbyn Coffee
+BRAND_NAME=Orbyn
+BRAND_DEFAULT_VENUE=orbyn
+BRAND_FINISH=glass
+BRAND_MARK=type
+BRAND_LANGUAGES=en,ar
+STAFF_LANGUAGE=en
+LOGIN_MODE=pin
+GAMES_VENUES=orbyn
+STAFF_DOOR=off
+PUBLIC_BASE_URL=https://pos.orbyn.co

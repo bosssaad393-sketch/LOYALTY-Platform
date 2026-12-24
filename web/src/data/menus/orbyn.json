@@ -1,0 +1,1110 @@
+{
+ "categories": [
+  {
+   "en": "Platters",
+   "ar": "بلاترات",
+   "meal": "breakfast",
+   "items": [
+    {
+     "en": "Turkish Platter",
+     "ar": "بلاتر الفطور التركي",
+     "noteEn": "Includes: * Turkish Omelette * Finger Salad & Olives * Clotted Cream with Honey * Olive Oil & Zaatar * Makdous * Spicy Feta Cheese * Zaatar Labneh * Beetroot Cheese * Jam * Plain Labneh * Makdous Cheese * Karak or Red Tea (Pot) * Tannour Bread Note: Items on this platter cannot be substituted.",
+     "noteAr": "لا يمكن استبدال اي طبق في الصينيه عباره عن : بيض تركي سلطة الاصابع + زيتون قشطة بالعسل زيت وزعتر مكدوس جبنة الفيتا الحاره لبنة زعتر جبنة شمندر مربى لبنة ساده جبنة مكدوس دلة كرك أو شاي أحمر خبز تنور",
+     "fils": 12000,
+     "photo": "001"
+    },
+    {
+     "en": "Khaleeji Platter",
+     "ar": "بلاتر الفطور الخليجي",
+     "noteEn": "Includes: * Chicken Liver * Chickpeas * Baked Beans * Cheese Samboosa * Eggs & Tomatoes * Balaleet * Karak or Red Tea (Pot) * Fresh Bread Note: Items on this platter cannot be substituted.",
+     "noteAr": "عبارة عن : كبدة دجاج بصوص دبس الرمان نخي لوبه سمبوسه جبن بيض وطماط بلاليط دلة كرك او شاي خبز تنور فرش لا يمكن استبدال اي طبق في الصينيه",
+     "fils": 12000,
+     "photo": "002"
+    }
+   ]
+  },
+  {
+   "en": "Chef Specials",
+   "ar": "أطباق الشيف الخاصة",
+   "meal": "breakfast",
+   "items": [
+    {
+     "en": "Felafel Special",
+     "ar": "فلافل سبيشال",
+     "noteEn": "A smooth mixture of labneh and beetroot paired with feta cheese, served with freshly fried falafel in the center, and garnished with crispy bread.",
+     "noteAr": "خلطة اللبنه بالشمندر مع جبنة الفيتا وسطها الفلافل المقليه و تزين بقطع الخبز الكرسبي",
+     "fils": 3800,
+     "photo": "003"
+    },
+    {
+     "en": "Chef's Special Chicken Liver",
+     "ar": "كبد الدجاج الخاص بالشيف",
+     "noteEn": "A smooth mixture of labneh, fresh dill, and feta cheese, served with chicken liver cooked in pomegranate molasses in the center, garnished with crispy bread.",
+     "noteAr": "خلطة اللبنة بالشبنت مع جبنة الفيتا وسطها كبدة الدجاج بدبس الرمان وتزين بقطع من الخبز الكرسبي",
+     "fils": 4500,
+     "photo": "004"
+    },
+    {
+     "en": "Mama's Egg",
+     "ar": "بيض ماماز",
+     "noteEn": "Smooth and creamy scrambled eggs cooked with onions, garlic, and fresh dill.",
+     "noteAr": "بيض مخفوق مع البصل والثوم والشبنت ويقدم بشكل كريمي",
+     "fils": 2900,
+     "photo": "005"
+    },
+    {
+     "en": "O'Ali",
+     "ar": "أوه علي",
+     "noteEn": "A smooth mixture of labneh and feta cheese topped with makdous and nuts, served with pieces of boiled egg on top and drizzled with paprika sauce.",
+     "noteAr": "خلطة اللبنة وجبنةالفيتا مع المكدوس والمكسرات فوقه قطع البيض المسلوق وصوص البابريكا",
+     "fils": 3500,
+     "photo": "006"
+    },
+    {
+     "en": "Hummus & Foul",
+     "ar": "حمص بالفول",
+     "noteEn": null,
+     "noteAr": null,
+     "fils": 2900,
+     "photo": "007"
+    },
+    {
+     "en": "Lebenah Falafel",
+     "ar": "لبنة بالفلافل",
+     "noteEn": null,
+     "noteAr": null,
+     "fils": 3300,
+     "photo": "008"
+    },
+    {
+     "en": "Spicy Tikka Tacos",
+     "ar": "سبايسي تكا تاكو",
+     "noteEn": "Crispy pieces of fried bread stuffed with a special mixture of hummus and labneh, topped with fried tikka, and garnished with sweet pomegranate molasses.",
+     "noteAr": "قطع مقرمشة من الخبز المقلي، محشوة بمزيجنا الخاص من الحمص واللبنة، تعلوها قطع التكة المقلية وتُزين بدبس الرمان الحلو.",
+     "fils": 3800,
+     "photo": "009"
+    },
+    {
+     "en": "Chicken Fatteh Special",
+     "ar": "فتة دجاج سبيشل",
+     "noteEn": null,
+     "noteAr": null,
+     "fils": 4800,
+     "photo": "010"
+    },
+    {
+     "en": "Chickpeas Fatteh Special",
+     "ar": "فتة حمص سبيشل",
+     "noteEn": null,
+     "noteAr": null,
+     "fils": 3900,
+     "photo": "011"
+    }
+   ]
+  },
+  {
+   "en": "Khaleeji",
+   "ar": "خليجي",
+   "meal": "breakfast",
+   "items": [
+    {
+     "en": "Balaleet & Eggs",
+     "ar": "بلاليط وبيض",
+     "noteEn": "Sweet, aromatic saffron and cardamom vermicelli topped with a savory egg omelette.",
+     "noteAr": null,
+     "fils": 2500,
+     "photo": "012"
+    },
+    {
+     "en": "Eggs & Tomato",
+     "ar": "بيض وطماط",
+     "noteEn": "A classic, comforting scramble of soft eggs simmered with juicy, slow-cooked tomatoes.",
+     "noteAr": null,
+     "fils": 2000,
+     "photo": "013"
+    },
+    {
+     "en": "Chicken Liver",
+     "ar": "كبدة دجاج",
+     "noteEn": "Tender, pan-seared chicken livers sautéed with caramelized onions and signature spices.",
+     "noteAr": null,
+     "fils": 2800,
+     "photo": "014"
+    },
+    {
+     "en": "Chickpeas",
+     "ar": "نخي",
+     "noteEn": null,
+     "noteAr": null,
+     "fils": 1700,
+     "photo": "015"
+    },
+    {
+     "en": "Lubah",
+     "ar": "لوبة",
+     "noteEn": null,
+     "noteAr": null,
+     "fils": 1700,
+     "photo": "016"
+    },
+    {
+     "en": "Foul",
+     "ar": "فول",
+     "noteEn": null,
+     "noteAr": null,
+     "fils": 1800,
+     "photo": "017"
+    },
+    {
+     "en": "Dal",
+     "ar": "حمسة دال",
+     "noteEn": "Wholesome, slow-cooked yellow lentils seasoned with fragrant garlic, cumin, and herbs.",
+     "noteAr": null,
+     "fils": 1900,
+     "photo": "018"
+    },
+    {
+     "en": "Falafel",
+     "ar": "فلافل",
+     "noteEn": "Crispy on the outside, fluffy on the inside golden chickpea fritters blended with fresh herbs.",
+     "noteAr": null,
+     "fils": 1900,
+     "photo": "019"
+    }
+   ]
+  },
+  {
+   "en": "In the Pan",
+   "ar": "في الطابي (المقلاة)",
+   "meal": "breakfast",
+   "items": [
+    {
+     "en": "Sunny Side Up",
+     "ar": "بيض عيون",
+     "noteEn": "Two eggs fried perfectly to order with soft, golden yolks.",
+     "noteAr": null,
+     "fils": 1500,
+     "photo": "020"
+    },
+    {
+     "en": "Shakshooka",
+     "ar": "شكشوكة",
+     "noteEn": "Eggs nestled in a rich, gently spiced tomato, pepper, and onion sauce.",
+     "noteAr": null,
+     "fils": 2700,
+     "photo": "021"
+    },
+    {
+     "en": "Greek Eggs",
+     "ar": "بيض يوناني",
+     "noteEn": "A Greek-inspired egg skillet tossed with Feta Cheese, fresh, vibrant herbs and savory ingredients.",
+     "noteAr": null,
+     "fils": 3700,
+     "photo": "022"
+    },
+    {
+     "en": "Mashed Luba Shakshooka",
+     "ar": "شكشوكة لوبة مهروسة",
+     "noteEn": "Eggs nestled on a bed of mashed Luba (Beans), wIth special sauce and creamy spread cheese.",
+     "noteAr": null,
+     "fils": 3900,
+     "photo": "023"
+    },
+    {
+     "en": "Turkish Omelette",
+     "ar": "اومليت تركي",
+     "noteEn": "A Mediterranean-inspired egg skillet tossed with fresh, vibrant herbs and savory ingredients.",
+     "noteAr": null,
+     "fils": 3900,
+     "photo": "024"
+    },
+    {
+     "en": "Lava",
+     "ar": "لافا",
+     "noteEn": "Mild or Spicy shakshooka inspired eggs with cheddar cheese and special chefs sauce and cheese. (Boiled or scrambles).",
+     "noteAr": null,
+     "fils": 3900,
+     "photo": "025"
+    }
+   ]
+  },
+  {
+   "en": "Omelette Lovers",
+   "ar": "تحب الأومليت؟",
+   "meal": "breakfast",
+   "items": [
+    {
+     "en": "Plain Omelette",
+     "ar": "آومليت سادة",
+     "noteEn": null,
+     "noteAr": null,
+     "fils": 1500,
+     "photo": "026"
+    },
+    {
+     "en": "Cheese Omelette",
+     "ar": "أومليت بالجبن",
+     "noteEn": null,
+     "noteAr": null,
+     "fils": 1800,
+     "photo": "027"
+    },
+    {
+     "en": "Vegetable Omelette",
+     "ar": "أومليت بالخضار",
+     "noteEn": null,
+     "noteAr": null,
+     "fils": 1800,
+     "photo": "028"
+    },
+    {
+     "en": "Mushroom Omelette",
+     "ar": "أومليت بالفطر",
+     "noteEn": null,
+     "noteAr": null,
+     "fils": 2300,
+     "photo": "029"
+    }
+   ]
+  },
+  {
+   "en": "Hamsaat",
+   "ar": "حمسات",
+   "meal": "breakfast",
+   "items": [
+    {
+     "en": "Hamsaat Haloumi",
+     "ar": "حمسة حلومي",
+     "noteEn": "Halloumi cheese, house tomato sauce, green and black olives, mozzarella, and parmesan.",
+     "noteAr": "قطع من جبنة الحلومي يخلط بصلصة الطماطم الخاص بالشيف وقطع الزيتون الاخضر والزيتون الأسود وجبنة المازوريلا والبارميزان",
+     "fils": 4500,
+     "photo": "030"
+    },
+    {
+     "en": "Chickpeas Hamsaat",
+     "ar": "حمسة نخي",
+     "noteEn": "Savory chickpeas stir-fried with fragrant onions, garlic, and a rich spice blend.",
+     "noteAr": null,
+     "fils": 2800,
+     "photo": "031"
+    },
+    {
+     "en": "Chicken Hamsaat",
+     "ar": "حمسة دجاج",
+     "noteEn": "Tender chicken sautéed in a rich, aromatic sauce.",
+     "noteAr": null,
+     "fils": 3500,
+     "photo": "032"
+    },
+    {
+     "en": "Fried Tikka Hamsaat",
+     "ar": "حمسة تكة مقلي",
+     "noteEn": "Juicy meat Tikka pan-flashed with intense, deeply flavorful regional spices.",
+     "noteAr": null,
+     "fils": 4800,
+     "photo": "033"
+    }
+   ]
+  },
+  {
+   "en": "Hot Appetizers",
+   "ar": "مقليات",
+   "meal": "breakfast",
+   "items": [
+    {
+     "en": "French Fries",
+     "ar": "بطاطس مقلية",
+     "noteEn": null,
+     "noteAr": null,
+     "fils": 1500,
+     "photo": "034"
+    },
+    {
+     "en": "Samoosa Cheese",
+     "ar": "سمبوسة جبن",
+     "noteEn": null,
+     "noteAr": null,
+     "fils": 1900,
+     "photo": "035"
+    },
+    {
+     "en": "Spicy Potato Samoosa",
+     "ar": "سمبوسة بطاطا حارة",
+     "noteEn": null,
+     "noteAr": null,
+     "fils": 1900,
+     "photo": "036"
+    },
+    {
+     "en": "Chicken Spinach Samoosa",
+     "ar": "سمبوسة دجاج وسبانخ",
+     "noteEn": null,
+     "noteAr": null,
+     "fils": 2200,
+     "photo": "037"
+    },
+    {
+     "en": "Chicken Musakhan S.Rolls",
+     "ar": "سبرنق روول مسخن دجاج",
+     "noteEn": null,
+     "noteAr": null,
+     "fils": 2500,
+     "photo": "038"
+    },
+    {
+     "en": "Vege Spring Rolls",
+     "ar": "سبرنق روول خضرة",
+     "noteEn": null,
+     "noteAr": null,
+     "fils": 1900,
+     "photo": "039"
+    },
+    {
+     "en": "Cheese N Zattar Rolls",
+     "ar": "سبرنق روول جبن وزعتر",
+     "noteEn": null,
+     "noteAr": null,
+     "fils": 1900,
+     "photo": "040"
+    }
+   ]
+  },
+  {
+   "en": "Cold Appetizers",
+   "ar": "مقبلات",
+   "meal": "breakfast",
+   "items": [
+    {
+     "en": "Hummus",
+     "ar": "حمص",
+     "noteEn": null,
+     "noteAr": null,
+     "fils": 1800,
+     "photo": "041"
+    },
+    {
+     "en": "Grilled Feta Cheese",
+     "ar": "جبنة فيتا مشوية",
+     "noteEn": null,
+     "noteAr": null,
+     "fils": 2000,
+     "photo": "042"
+    },
+    {
+     "en": "Lebnah with Pizza Sauce",
+     "ar": "لبنة مع صلصة البيتزا",
+     "noteEn": null,
+     "noteAr": null,
+     "fils": 1800,
+     "photo": "043"
+    },
+    {
+     "en": "Spicy Hummus",
+     "ar": "بلاتر الحمص الحار",
+     "noteEn": null,
+     "noteAr": null,
+     "fils": 2500,
+     "photo": "044"
+    },
+    {
+     "en": "Feta Cheese Zattar Dip",
+     "ar": "تغميسة جبنة الفيتا بالزعتر",
+     "noteEn": "Our chef's own creation",
+     "noteAr": "من ابتكار الشيف",
+     "fils": 2400,
+     "photo": "045"
+    },
+    {
+     "en": "Feta Cheese Beetroot Dip",
+     "ar": "تغميسة جبنة الفيتا بالشمندر",
+     "noteEn": "Our chef's own creation",
+     "noteAr": "من ابتكار الشيف",
+     "fils": 2400,
+     "photo": "046"
+    },
+    {
+     "en": "Spicy Feta Cheese Dip",
+     "ar": "تغميسة جبنة الفيتا الحارة",
+     "noteEn": "Our chef's own creation",
+     "noteAr": "من ابتكار الشيف",
+     "fils": 2400,
+     "photo": "047"
+    },
+    {
+     "en": "Feta Cheese Makdoos Dip",
+     "ar": "تغميسة جبنة الفيتا بالمكدوس",
+     "noteEn": "Our chef's own creation",
+     "noteAr": "من ابتكار الشيف",
+     "fils": 2400,
+     "photo": "048"
+    },
+    {
+     "en": "Tikka Hummus Platter",
+     "ar": "بلاتر الحمص بالتكا",
+     "noteEn": null,
+     "noteAr": null,
+     "fils": 4000,
+     "photo": "049"
+    }
+   ]
+  },
+  {
+   "en": "Sides",
+   "ar": "نقنقة",
+   "meal": "breakfast",
+   "items": [
+    {
+     "en": "Shredded Cheddar",
+     "ar": "جبن مبشور",
+     "noteEn": null,
+     "noteAr": null,
+     "fils": 1500,
+     "photo": "050"
+    },
+    {
+     "en": "Cream & Honey",
+     "ar": "قشطة وعسل",
+     "noteEn": null,
+     "noteAr": null,
+     "fils": 1500,
+     "photo": "051"
+    },
+    {
+     "en": "Fried Halloumi",
+     "ar": "حلومي مقلي",
+     "noteEn": null,
+     "noteAr": null,
+     "fils": 2900,
+     "photo": "052"
+    },
+    {
+     "en": "Feta Cheese and Zaatar Balls",
+     "ar": "كرات جبنة الفيتا بالزعتر",
+     "noteEn": null,
+     "noteAr": null,
+     "fils": 1800,
+     "photo": "053"
+    },
+    {
+     "en": "Zattar Dip",
+     "ar": "تغميسة الزعتر",
+     "noteEn": null,
+     "noteAr": null,
+     "fils": 1200,
+     "photo": "054"
+    },
+    {
+     "en": "Makdous",
+     "ar": "مكدوس",
+     "noteEn": null,
+     "noteAr": null,
+     "fils": 1800,
+     "photo": "055"
+    },
+    {
+     "en": "Finger Salad & Olives",
+     "ar": "سلطة أصابع وزيتون",
+     "noteEn": null,
+     "noteAr": null,
+     "fils": 1100,
+     "photo": "056"
+    },
+    {
+     "en": "Lebneh & Zattar",
+     "ar": "لبنة وزعتر",
+     "noteEn": null,
+     "noteAr": null,
+     "fils": 1500,
+     "photo": "057"
+    },
+    {
+     "en": "Lebneh & Jam",
+     "ar": "لبنة ومربى",
+     "noteEn": null,
+     "noteAr": null,
+     "fils": 1500,
+     "photo": "058"
+    },
+    {
+     "en": "Honey",
+     "ar": "عسل",
+     "noteEn": null,
+     "noteAr": null,
+     "fils": 1000,
+     "photo": "059"
+    },
+    {
+     "en": "Jam",
+     "ar": "مربى",
+     "noteEn": null,
+     "noteAr": null,
+     "fils": 1000,
+     "photo": "060"
+    },
+    {
+     "en": "Labneh",
+     "ar": "لبنة",
+     "noteEn": null,
+     "noteAr": null,
+     "fils": 1000,
+     "photo": "061"
+    }
+   ]
+  },
+  {
+   "en": "Saj Bread",
+   "ar": "خبز الصاج",
+   "meal": "breakfast",
+   "items": [
+    {
+     "en": "Cheese and Zaater",
+     "ar": "الجبن والزعتر",
+     "noteEn": null,
+     "noteAr": null,
+     "fils": 2500,
+     "photo": "062"
+    },
+    {
+     "en": "Muhammarah",
+     "ar": "محمرة",
+     "noteEn": null,
+     "noteAr": null,
+     "fils": 2500,
+     "photo": "063"
+    },
+    {
+     "en": "Lebnah and Honey",
+     "ar": "لبنة والعسل",
+     "noteEn": null,
+     "noteAr": null,
+     "fils": 2500,
+     "photo": "064"
+    },
+    {
+     "en": "Chocolate",
+     "ar": "شيكولاتة",
+     "noteEn": null,
+     "noteAr": null,
+     "fils": 3000,
+     "photo": "065"
+    },
+    {
+     "en": "Mehyawa",
+     "ar": "مهياوة",
+     "noteEn": null,
+     "noteAr": null,
+     "fils": 2500,
+     "photo": "066"
+    },
+    {
+     "en": "Beef and Cheese",
+     "ar": "لحم وجبن",
+     "noteEn": null,
+     "noteAr": null,
+     "fils": 3000,
+     "photo": "067"
+    }
+   ]
+  },
+  {
+   "en": "From the Tanoor",
+   "ar": "من التنور",
+   "meal": "breakfast",
+   "items": [
+    {
+     "en": "Cheese Khoboz",
+     "ar": "خبر بالجبنة",
+     "noteEn": null,
+     "noteAr": null,
+     "fils": 1000,
+     "photo": "068"
+    },
+    {
+     "en": "Cheese & Zaater Khoboz",
+     "ar": "خبز بالجبنة والزعتر",
+     "noteEn": null,
+     "noteAr": null,
+     "fils": 1300,
+     "photo": "069"
+    },
+    {
+     "en": "Nutella Khoboz",
+     "ar": "خبز بالنوتيلا",
+     "noteEn": null,
+     "noteAr": null,
+     "fils": 1700,
+     "photo": "070"
+    },
+    {
+     "en": "Mehyawa Bread",
+     "ar": "خبز مهياوة",
+     "noteEn": null,
+     "noteAr": null,
+     "fils": 2000,
+     "photo": "071"
+    },
+    {
+     "en": "Khoboz with Halwa",
+     "ar": "خبز مع حلوى",
+     "noteEn": null,
+     "noteAr": null,
+     "fils": 2000,
+     "photo": "072"
+    }
+   ]
+  },
+  {
+   "en": "Soups",
+   "ar": "الشوربات",
+   "meal": "lunch",
+   "items": [
+    {
+     "en": "Mushroom Seafood Soup",
+     "ar": "شوربة مأكولات بحرية بالفطر",
+     "noteEn": "A creamy mushroom soup prepared with shrimp, mussels, fresh mushrooms, herbs, and aromatic spices.",
+     "noteAr": null,
+     "fils": 2500,
+     "photo": "101"
+    },
+    {
+     "en": "Paplou Fish Soup",
+     "ar": "شوربة سمك بابلو",
+     "noteEn": "A rich Omani-style fish soup made with kingfish, vegetables, potatoes, and traditional spices.",
+     "noteAr": null,
+     "fils": 2900,
+     "photo": "102"
+    }
+   ]
+  },
+  {
+   "en": "Salads",
+   "ar": "السلطات",
+   "meal": "lunch",
+   "items": [
+    {
+     "en": "Sherazi Salad",
+     "ar": "سلطة شيرازي",
+     "noteEn": null,
+     "noteAr": null,
+     "fils": 1500,
+     "photo": "103"
+    },
+    {
+     "en": "Rocca Salad",
+     "ar": "سلطة جرجير",
+     "noteEn": null,
+     "noteAr": null,
+     "fils": 1500,
+     "photo": "104"
+    },
+    {
+     "en": "Beetroot Quinoa Tabouleh",
+     "ar": "تبولة الكينوا بالشمندر",
+     "noteEn": null,
+     "noteAr": null,
+     "fils": 2600,
+     "photo": "105"
+    }
+   ]
+  },
+  {
+   "en": "Fish",
+   "ar": "الأسماك",
+   "meal": "lunch",
+   "items": [
+    {
+     "en": "Safi Matfi",
+     "ar": "صافي مطفي",
+     "noteEn": null,
+     "noteAr": null,
+     "fils": 8900,
+     "photo": "106"
+    },
+    {
+     "en": "Sea Bream",
+     "ar": "سي بريم",
+     "noteEn": null,
+     "noteAr": null,
+     "fils": 7500,
+     "photo": "107"
+    },
+    {
+     "en": "Fried Safi",
+     "ar": "صافي مقلي",
+     "noteEn": null,
+     "noteAr": null,
+     "fils": 8900,
+     "photo": "108"
+    },
+    {
+     "en": "Sea Bass",
+     "ar": "سي باس",
+     "noteEn": null,
+     "noteAr": null,
+     "fils": 13500,
+     "photo": "109"
+    },
+    {
+     "en": "Saloona Hamour",
+     "ar": "صالونة هامور",
+     "noteEn": null,
+     "noteAr": null,
+     "fils": 8900,
+     "photo": "110"
+    }
+   ]
+  },
+  {
+   "en": "Grilled Seafood",
+   "ar": "مأكولات بحرية مشوية",
+   "meal": "lunch",
+   "items": [
+    {
+     "en": "Grilled Shrimp",
+     "ar": "ربيان مشوي",
+     "noteEn": "Fresh grilled shrimp marinated with Bahraini spices, butter, garlic, and lemon for a smoky, flavorful finish.",
+     "noteAr": null,
+     "fils": 8900,
+     "photo": "111"
+    },
+    {
+     "en": "Grilled Salmon",
+     "ar": "سلمون مشوي",
+     "noteEn": "Premium grilled salmon seasoned with herbs, butter, lemon, and light cream sauce, served perfectly grilled.",
+     "noteAr": null,
+     "fils": 6900,
+     "photo": "112"
+    }
+   ]
+  },
+  {
+   "en": "Fried Seafood",
+   "ar": "مأكولات بحرية مقلية",
+   "meal": "lunch",
+   "items": [
+    {
+     "en": "Shrimp Tempura",
+     "ar": "ربيان تمبورا",
+     "noteEn": "Crispy golden shrimp coated in a light tempura batter and breadcrumbs, served with fresh lemon.",
+     "noteAr": null,
+     "fils": 7900,
+     "photo": "113"
+    }
+   ]
+  },
+  {
+   "en": "Specials",
+   "ar": "الأطباق الخاصة",
+   "meal": "lunch",
+   "items": [
+    {
+     "en": "Shrimp Machboos",
+     "ar": "مجبوس ربيان",
+     "noteEn": null,
+     "noteAr": null,
+     "fils": 7900,
+     "photo": "114"
+    },
+    {
+     "en": "Shrimp Nashef",
+     "ar": "ناشف ربيان",
+     "noteEn": null,
+     "noteAr": null,
+     "fils": 7900,
+     "photo": "115"
+    },
+    {
+     "en": "Machboos Hamour",
+     "ar": "مجبوس هامور",
+     "noteEn": null,
+     "noteAr": null,
+     "fils": 8900,
+     "photo": "116"
+    },
+    {
+     "en": "Matfi Kanaad",
+     "ar": "مطفي كنعد",
+     "noteEn": null,
+     "noteAr": null,
+     "fils": 7500,
+     "photo": "117"
+    },
+    {
+     "en": "Lemon Butter Shrimp Spaghetti",
+     "ar": "سباغيتي بالربيان",
+     "noteEn": null,
+     "noteAr": null,
+     "fils": 7500,
+     "photo": "118"
+    }
+   ]
+  },
+  {
+   "en": "Rice",
+   "ar": "الأرز",
+   "meal": "lunch",
+   "items": [
+    {
+     "en": "White Rice (Small)",
+     "ar": "أرز أبيض (صغير)",
+     "noteEn": null,
+     "noteAr": null,
+     "fils": 1800,
+     "photo": "119"
+    },
+    {
+     "en": "White Rice (Medium)",
+     "ar": "أرز أبيض (وسط)",
+     "noteEn": null,
+     "noteAr": null,
+     "fils": 2800,
+     "photo": "119"
+    },
+    {
+     "en": "Muhammer Rice (Small)",
+     "ar": "أرز محمر (صغير)",
+     "noteEn": null,
+     "noteAr": null,
+     "fils": 1800,
+     "photo": "120"
+    },
+    {
+     "en": "Muhammer Rice (Medium)",
+     "ar": "أرز محمر (وسط)",
+     "noteEn": null,
+     "noteAr": null,
+     "fils": 2800,
+     "photo": "120"
+    },
+    {
+     "en": "Machboos Rice (Small)",
+     "ar": "عيش مجبوس (صغير)",
+     "noteEn": null,
+     "noteAr": null,
+     "fils": 1800,
+     "photo": "121"
+    },
+    {
+     "en": "Machboos Rice (Medium)",
+     "ar": "عيش مجبوس (وسط)",
+     "noteEn": null,
+     "noteAr": null,
+     "fils": 2800,
+     "photo": "121"
+    }
+   ]
+  },
+  {
+   "en": "Sides",
+   "ar": "الأطباق الجانبية",
+   "meal": "lunch",
+   "items": [
+    {
+     "en": "French Fries",
+     "ar": "بطاطس مقلية",
+     "noteEn": null,
+     "noteAr": null,
+     "fils": 1500,
+     "photo": "122"
+    },
+    {
+     "en": "Fried Eggplant",
+     "ar": "باذنجان مقلي",
+     "noteEn": null,
+     "noteAr": null,
+     "fils": 1500,
+     "photo": "123"
+    },
+    {
+     "en": "Potato Slices",
+     "ar": "شرائح بطاطس",
+     "noteEn": null,
+     "noteAr": null,
+     "fils": 1500,
+     "photo": "124"
+    }
+   ]
+  },
+  {
+   "en": "Drinks: Traditional Cold",
+   "ar": "المشروبات: يسرسح",
+   "meal": "all",
+   "items": [
+    {
+     "en": "Rose Milk",
+     "ar": "حليب ورد",
+     "noteEn": null,
+     "noteAr": null,
+     "fils": 1300,
+     "photo": "073"
+    },
+    {
+     "en": "Rose Drink",
+     "ar": "شربت ورد",
+     "noteEn": null,
+     "noteAr": null,
+     "fils": 1300,
+     "photo": null
+    },
+    {
+     "en": "Vimto",
+     "ar": "فيمتو",
+     "noteEn": null,
+     "noteAr": null,
+     "fils": 1300,
+     "photo": "075"
+    },
+    {
+     "en": "Saffron Drink",
+     "ar": "شربت زعفران",
+     "noteEn": null,
+     "noteAr": null,
+     "fils": 1800,
+     "photo": "076"
+    },
+    {
+     "en": "Saffron Milk",
+     "ar": "حليب الزعفران",
+     "noteEn": null,
+     "noteAr": null,
+     "fils": 2000,
+     "photo": null
+    },
+    {
+     "en": "Green Drink",
+     "ar": "المشروب الأخضر",
+     "noteEn": null,
+     "noteAr": null,
+     "fils": 1200,
+     "photo": "078"
+    },
+    {
+     "en": "Karkade Original",
+     "ar": "كركديه أصلي",
+     "noteEn": null,
+     "noteAr": null,
+     "fils": 1600,
+     "photo": "079"
+    },
+    {
+     "en": "Karkade Rose",
+     "ar": "كركديه بالورد",
+     "noteEn": null,
+     "noteAr": null,
+     "fils": 1800,
+     "photo": "080"
+    },
+    {
+     "en": "Soft Drink",
+     "ar": "مشروب غازي",
+     "noteEn": null,
+     "noteAr": null,
+     "fils": 600,
+     "photo": "125"
+    }
+   ]
+  },
+  {
+   "en": "Drinks: Traditional Hot",
+   "ar": "المشروبات: تعديل مزاج",
+   "meal": "all",
+   "items": [
+    {
+     "en": "Karak Tea Cup",
+     "ar": "كوب كرك",
+     "noteEn": null,
+     "noteAr": null,
+     "fils": 600,
+     "photo": "081"
+    },
+    {
+     "en": "Karak Tea Pot",
+     "ar": "دلة كرك",
+     "noteEn": null,
+     "noteAr": null,
+     "fils": 1800,
+     "photo": "082"
+    },
+    {
+     "en": "Tea Cup",
+     "ar": "كوب شاي",
+     "noteEn": null,
+     "noteAr": null,
+     "fils": 600,
+     "photo": "083"
+    },
+    {
+     "en": "Tea Pot",
+     "ar": "دلة شاي",
+     "noteEn": null,
+     "noteAr": null,
+     "fils": 1500,
+     "photo": null
+    },
+    {
+     "en": "Moroccan Tea Pot (Small)",
+     "ar": "غوري شاي مغربي صغير",
+     "noteEn": null,
+     "noteAr": null,
+     "fils": 1500,
+     "photo": "085"
+    },
+    {
+     "en": "Moroccan Tea Pot (Big)",
+     "ar": "غوري شاي مغربي كبير",
+     "noteEn": null,
+     "noteAr": null,
+     "fils": 2300,
+     "photo": "086"
+    },
+    {
+     "en": "Turkish Coffee",
+     "ar": "قهوة تركية",
+     "noteEn": null,
+     "noteAr": null,
+     "fils": 1300,
+     "photo": "087"
+    },
+    {
+     "en": "French Coffee",
+     "ar": "قهوة فرنسية",
+     "noteEn": null,
+     "noteAr": null,
+     "fils": 1300,
+     "photo": "088"
+    }
+   ]
+  },
+  {
+   "en": "Drinks: Fresh Juices",
+   "ar": "المشروبات: عصائر طازجة",
+   "meal": "all",
+   "items": [
+    {
+     "en": "Lemon & Mint Juice",
+     "ar": "عصير ليمون ونعناع",
+     "noteEn": null,
+     "noteAr": null,
+     "fils": 1600,
+     "photo": null
+    },
+    {
+     "en": "Lemon Juice",
+     "ar": "عصير ليمون",
+     "noteEn": null,
+     "noteAr": null,
+     "fils": 1500,
+     "photo": null
+    },
+    {
+     "en": "Orange Juice",
+     "ar": "عصير برتقال",
+     "noteEn": null,
+     "noteAr": null,
+     "fils": 1900,
+     "photo": null
+    }
+   ]
+  }
+ ]
+}

@@ -1,7 +1,8 @@
 import "server-only";
-import { SAMPLE_OWNER_PIN, SAMPLE_PARTNER_PIN, SAMPLE_STAFF_PIN, SAMPLE_WAITER_PIN } from "./demo";
+import { SAMPLE_OWNER_PIN, SAMPLE_PARTNER_PIN, SAMPLE_STAFF_PIN, SAMPLE_WAITER_PIN, showcase } from "./demo";
 import { sampleGuests } from "./fakeSeed";
 import { pinLookup } from "./pinHash";
+import { fillShowcase, rememberChange, startLife, withoutContacts } from "./showcase";
 
 /**
  * Stand-in for Supabase in sample mode (demo.ts): LOYALTY_FAKE_DB=1 while developing, or ORBYN_DEMO=1 on a demo site.
@@ -11,8 +12,6 @@ import { pinLookup } from "./pinHash";
 
 type Row = Record<string, unknown>;
 type Result = { data: unknown; error: { code: string; message: string } | null };
-
-import roshinahMenu from "@/data/menus/roshinah.json";
 
 const uuid = () => crypto.randomUUID();
 
@@ -24,7 +23,7 @@ const fakeId = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, 
  * public menu, pictures in public/venues/<venue>/menu) instead of the invented one below.
  */
 type OwnMenu = { categories: { en: string; ar: string | null; items: { en: string; ar: string | null; noteEn: string | null; noteAr: string | null; fils: number; photo: string | null }[] }[] };
-const OWN_MENUS: Record<string, OwnMenu> = { roshinah: roshinahMenu };
+const OWN_MENUS: Record<string, OwnMenu> = {};
 const OWN_MENU_NAME = (process.env.SAMPLE_MENU ?? "").trim().toLowerCase();
 /**
  * Example dish options and combo picks for the till demo (0043), on a few of the venue's own dishes. They are SAMPLE
@@ -320,7 +319,29 @@ function seedStore(): Record<string, Row[]> {
   });
 }
 
-const store: Record<string, Row[]> = (globalThis as { __fakeDb?: Record<string, Row[]> }).__fakeDb ??= seedStore();
+const SHOW = showcase();
+const store: Record<string, Row[]> = (globalThis as { __fakeDb?: Record<string, Row[]> }).__fakeDb ??= SHOW ? fillShowcase(seedStore()) : seedStore();
+// The showcase's room keeps moving while the server runs (never while the site is being built).
+if (SHOW && process.env.NEXT_PHASE !== "phase-production-build") startLife(store);
+/** The showcase only: everyone shares one restaurant, so nobody may change a sign-in, or close the venue or a table's code, for the others. */
+const KEPT: Record<string, string[]> = { staff_users: ["pin_lookup", "active", "role", "home_screen", "branch_id"], venues: ["active", "slug", "card_mode"], venue_tables: ["token", "active"] };
+const SEEDED: Set<unknown> = (globalThis as { __showSeeded?: Set<unknown> }).__showSeeded ??= SHOW ? new Set(Object.keys(KEPT).flatMap((t) => (store[t] ?? []).map((r) => r.id))) : new Set<unknown>();
+
+/** "2026-12-24T..." times are compared as moments (a Bahrain midnight is written with +03:00); anything else as text. */
+const asTime = (v: unknown) => (typeof v === "string" && /^\d{4}-\d\d-\d\dT/.test(v) ? Date.parse(v) : NaN);
+function compare(column: string, value: string, ok: (c: number) => boolean) {
+  const t = asTime(value);
+  return (r: Row) => {
+    const x = r[column];
+    if (x === null || x === undefined) return false;
+    const c = Number.isNaN(t) ? NaN : asTime(x) - t;
+    return ok(Number.isNaN(c) ? (String(x) < value ? -1 : String(x) > value ? 1 : 0) : c);
+  };
+}
+const collator = new Intl.Collator(undefined, { numeric: true });
+/** Times and ids sort as plain text, which is many times faster over two months of rows. */
+const PLAIN = /^(\d{4}-\d\d-\d\d|[0-9a-f]{8}-)/;
+const byText = (a: string, b: string) => (PLAIN.test(a) && PLAIN.test(b) ? (a < b ? -1 : a > b ? 1 : 0) : collator.compare(a, b));
 
 /** Sample mode only: every change made since the server started is thrown away, and the sample starts over. */
 export function resetSampleData(): void {
@@ -385,7 +406,8 @@ class Query implements PromiseLike<Result> {
     return this;
   }
   in(column: string, values: unknown[]) {
-    this.filters.push((r) => values.includes(r[column]));
+    const wanted = new Set(values);
+    this.filters.push((r) => wanted.has(r[column]));
     return this;
   }
   gt(column: string, value: number) {
@@ -393,15 +415,15 @@ class Query implements PromiseLike<Result> {
     return this;
   }
   lt(column: string, value: string) {
-    this.filters.push((r) => r[column] !== null && r[column] !== undefined && String(r[column]) < value);
+    this.filters.push(compare(column, value, (c) => c < 0));
     return this;
   }
   lte(column: string, value: string) {
-    this.filters.push((r) => r[column] !== null && r[column] !== undefined && String(r[column]) <= value);
+    this.filters.push(compare(column, value, (c) => c <= 0));
     return this;
   }
   gte(column: string, value: string) {
-    this.filters.push((r) => String(r[column]) >= value);
+    this.filters.push(compare(column, value, (c) => c >= 0));
     return this;
   }
   /** PostgREST's or=(a.gte.x,b.eq.y): any one of the simple comparisons (eq, neq, gte, gt, lte, lt, is.null). */
@@ -448,7 +470,8 @@ class Query implements PromiseLike<Result> {
       // LOYALTY_FAKE_POINTS lets a designer see a card with points on it (design only).
       const start = this.table === "cards" ? Number(process.env.LOYALTY_FAKE_POINTS ?? 0) || 0 : 0;
       const added: Row[] = [];
-      for (const input of this.insertRows) {
+      for (const typed of this.insertRows) {
+        const input = SHOW ? withoutContacts(typed) : typed;
         const row: Row = { id: uuid(), points: start, visits: 0, created_at: new Date().toISOString(), ...DEFAULTS[this.table]?.(), ...input };
         if (this.table === "cards" && rows.some((r) => r.venue_id === row.venue_id && r.code === row.code)) {
           return { data: null, error: { code: "23505", message: "duplicate code" } };
@@ -458,16 +481,23 @@ class Query implements PromiseLike<Result> {
         }
         rows.push(row);
         added.push(row);
+        if (SHOW) rememberChange(this.table, row, null);
       }
       return { data: one ? this.project(added[0]) : added.map((r) => this.project(r)), error: null };
     }
     const matched = rows.filter((r) => this.filters.every((f) => f(r)));
     if (this.patch) {
-      for (const r of matched) Object.assign(r, this.patch);
+      if (SHOW) this.patch = withoutContacts(this.patch);
+      for (const r of matched) {
+        if (SHOW) rememberChange(this.table, r, { ...r });
+        Object.assign(r, SEEDED.has(r.id) ? Object.fromEntries(Object.entries(this.patch).filter(([k]) => !KEPT[this.table]?.includes(k))) : this.patch);
+      }
       return { data: matched.map((r) => this.project(r)), error: null };
     }
     if (this.removing) {
-      store[this.table] = rows.filter((r) => !matched.includes(r));
+      const gone = new Set(matched.filter((r) => !SEEDED.has(r.id)));
+      if (SHOW) for (const r of gone) rememberChange(this.table, r, { ...r });
+      store[this.table] = rows.filter((r) => !gone.has(r));
       return { data: null, error: null };
     }
     let hits = matched.map((r) => this.project(r));
@@ -478,7 +508,7 @@ class Query implements PromiseLike<Result> {
         // Like the app's real queries (nullsFirst: false): rows with no value go last, whichever way the sort runs.
         const xn = x === null || x === undefined, yn = y === null || y === undefined;
         if (xn || yn) return xn === yn ? 0 : xn ? 1 : -1;
-        const c = typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), undefined, { numeric: true });
+        const c = typeof x === "number" && typeof y === "number" ? x - y : byText(String(x), String(y));
         return asc ? c : -c;
       };
       hits = hits.sort((a, b) => { for (const s of this.sorts) { const c = by(s, a, b); if (c) return c; } return 0; });

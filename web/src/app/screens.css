@@ -223,9 +223,9 @@
 /* Staff home for table venues: four big buttons, the rest under More (2026-12-21). */
 .sh-hello { margin: 4px 0 14px; font: 600 20px/1.2 var(--serif); }
 .sh-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.sh-tile { display: grid; align-content: center; gap: 6px; min-height: 132px; padding: 16px; border-radius: var(--r-md); background: var(--gold2); color: var(--on-gold); text-decoration: none; -webkit-tap-highlight-color: transparent; }
+.sh-tile { display: grid; align-content: center; gap: 6px; min-height: 132px; padding: 16px; border-radius: var(--r-md); border: 1px solid rgb(var(--gold-rgb) / 0.35); border-inline-start: 3px solid var(--gold); background: rgb(10 32 37 / 0.88); color: var(--text); text-decoration: none; -webkit-tap-highlight-color: transparent; }
 .sh-tile b { font: 600 24px/1.1 var(--serif); }
-.sh-tile small { font-size: 13px; opacity: 0.8; }
+.sh-tile small { font-size: 13px; color: var(--muted); }
 .sh-more { margin: 18px 0 8px; }
 .sh-more summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; opacity: 0.8; }
 .sh-morelist { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px 0; }

@@ -20,7 +20,7 @@ const Input = z.union([
 /** Add the device in the owner's hand as a till, remove one, or switch the rule on or off. Owner only. */
 export async function POST(request: Request) {
   const parsed = Input.safeParse(await request.json().catch(() => null));
-  if (!parsed.success) return fail("Give the till a name, for example “Sanad counter”.");
+  if (!parsed.success) return fail("Give the till a name, for example “Front counter”.");
   const input = parsed.data;
   return withOwner(async (staff) => {
     if (input.action === "trust") {

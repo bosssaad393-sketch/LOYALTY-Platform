@@ -43,6 +43,9 @@ export const securityHeaders = [
 
 const nextConfig: NextConfig = {
   cacheComponents: true,
+  poweredByHeader: false,
+  // The showcase is packed as one self-contained server (scripts/show-pack.mjs).
+  ...(process.env.SHOW_PACK === "1" ? { output: "standalone" as const } : {}),
   partialPrefetching: true,
   // Apple Wallet pass images are read from disk at request time.
   // The owner and staff pages check for the venue's own home-screen icons (lib/appIcons.ts).

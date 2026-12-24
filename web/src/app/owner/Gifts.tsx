@@ -103,7 +103,7 @@ export default function Gifts({ call, isOwner }: { call: Call; isOwner: boolean 
               <div className="ow-gift-photo">
                 {/* eslint-disable-next-line @next/next/no-img-element -- the owner's own upload, shown small */}
                 {g.imageUrl && <img src={g.imageUrl} alt="" width={60} height={80} loading="lazy" />}
-                <p className="ow-note">{g.imageUrl ? t("This photo shows in the arch of the guest's card while the gift is waiting.") : t("Add a photo of this gift and it shows in the arch of the guest's card while the gift is waiting.")}</p>
+                <p className="ow-note">{g.imageUrl ? t("This photo shows on the guest's card while the gift is waiting.") : t("Add a photo of this gift and it shows on the guest's card while the gift is waiting.")}</p>
               </div>
               {isOwner && (
                 <div className="ow-actions">

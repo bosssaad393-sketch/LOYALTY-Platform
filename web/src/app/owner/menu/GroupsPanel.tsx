@@ -119,7 +119,7 @@ function GroupSheet({ call, menu, group, stock, onClose, onSaved }: { call: Call
         {previewChoices && (
           <div className="ow-sheet-sec">
             <span className="ow-lbl">{t("How the till shows it")}</span>
-            <ExtrasSheet preview dish={{ id: "preview-group", name: t("Sample dish"), priceFils: 0, choices: previewChoices }} onAdd={() => {}} onClose={() => {}} />
+            <ExtrasSheet preview dish={{ id: "preview-group", name: t("Your dish"), priceFils: 0, choices: previewChoices }} onAdd={() => {}} onClose={() => {}} />
           </div>
         )}
         <Msg note={note} />

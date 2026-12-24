@@ -298,7 +298,7 @@ export default function Offers({ call, isOwner, venue, composeSignal = 0, visitV
 
                     <p className={`ow-note ow-count${over > 0 ? " bad" : ""}`} id={ids.count}>
                       {t("{n} of {limit} characters.", { n: message.length, limit: LIMIT })}{" "}
-                      {over > 0 ? t("Shorten it by {n}.", { n: over }) : incomplete ? t("Fill in every field before you send.") : missing.length ? t("The grey words are examples. This sample may be sent as it is.") : t("Keep it short and warm.")}
+                      {over > 0 ? t("Shorten it by {n}.", { n: over }) : incomplete ? t("Fill in every field before you send.") : missing.length ? t("The grey words are examples. This message may be sent as it is.") : t("Keep it short and warm.")}
                     </p>
                   </>
                 )}

@@ -1,0 +1,36 @@
+/* The showcase's front door. Same cards as "Being ordered now": dark, a thin edge, a cyan side. */
+.sw { max-width: 1160px; margin: 0 auto; padding: 24px 20px max(24px, env(safe-area-inset-bottom)); color: var(--text); font-family: var(--font-sans), var(--font-ar), sans-serif; }
+.sw a { color: inherit; text-decoration: none; -webkit-tap-highlight-color: transparent; }
+.sw-top { display: flex; align-items: center; justify-content: space-between; }
+.sw-top img { width: 148px; height: auto; }
+.sw-lang { min-height: 44px; padding: 0 18px; border: 1px solid rgb(255 255 255 / 0.2); border-radius: 999px; background: rgb(255 255 255 / 0.06); color: var(--text); font: 600 15px/1 var(--font-sans), var(--font-ar), sans-serif; cursor: pointer; }
+.sw h1 { margin: 36px 0 0; max-width: 14ch; font-size: clamp(32px, 9vw, 60px); font-weight: 600; line-height: 1.04; letter-spacing: -0.02em; text-wrap: balance; }
+.sw[lang="ar"] h1 { letter-spacing: 0; line-height: 1.25; }
+.sw-lead { margin: 14px 0 0; max-width: 46ch; color: #b9d0cd; font-size: 16px; line-height: 1.5; }
+.sw :is(.sw-table, .sw-doors a) { display: grid; align-content: center; gap: 4px; padding: 16px; border-radius: 14px; }
+.sw b { font-weight: 600; }
+.sw-table { margin-top: 24px; min-height: 84px; background: #14f1e9; color: #04191d !important; }
+.sw-table b { font-size: 22px; }
+.sw-table small { font-size: 15px; }
+.sw-doors { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+.sw-doors a { min-height: 96px; background: rgb(10 32 37 / 0.88); border: 1px solid rgb(20 241 233 / 0.28); border-inline-start: 3px solid #14f1e9; transition: background-color 0.15s; }
+.sw-doors b { font-size: 18px; line-height: 1.2; }
+.sw-doors small { color: #a9c3c0; font-size: 13.5px; line-height: 1.35; }
+.sw a:focus-visible, .sw-lang:focus-visible { outline: 3px solid #eaf7f5; outline-offset: 3px; }
+@media (hover: hover) { .sw-doors a:hover { background: rgb(20 241 233 / 0.14); } .sw-table:hover { background: #5af5f0; } }
+.sw-pins { margin: 18px 0 0; color: #a9c3c0; font-size: 14px; line-height: 1.5; }
+.sw-qr { display: none; }
+.sw-foot { margin-top: 28px; color: #a9c3c0; font-size: 14px; }
+@media (min-width: 900px) {
+  .sw { padding: 36px 40px 28px; }
+  .sw-top img { width: 178px; }
+  .sw-body { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 56px; align-items: end; }
+  .sw h1 { margin-top: 44px; font-size: 54px; }
+  .sw-lead { font-size: 18px; }
+  .sw-doors { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .sw-doors a { min-height: 112px; }
+  .sw-qr { display: grid; gap: 6px; padding: 20px; border: 1px solid rgb(255 255 255 / 0.18); border-radius: 18px; background: rgb(10 32 37 / 0.88); }
+  .sw-qr svg { width: 100%; height: auto; border-radius: 8px; }
+  .sw-qr b { margin-top: 10px; font-size: 20px; }
+  .sw-qr small { color: #b9d0cd; font-size: 15px; line-height: 1.45; }
+}
