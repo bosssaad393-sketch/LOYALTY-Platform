@@ -2,6 +2,8 @@
    panels, white = to press, gold = figures, red = late. Plain rgb() colours, and no blur on the Sunmi: its chip stutters on it. */
 @font-face { font-family: Hanken; src: url(/fonts/hanken.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
 @font-face { font-family: Cinzel; src: url(/fonts/cinzel.woff2) format("woff2"); font-weight: 400 900; font-display: swap; }
+@font-face { font-family: Tajawal; src: url(/fonts/tajawal-500.ttf) format("truetype"); font-weight: 500; font-display: swap; } /* Arabic on the bill */
+@font-face { font-family: Tajawal; src: url(/fonts/tajawal-700.ttf) format("truetype"); font-weight: 700; font-display: swap; }
 :root { --bg: #013220; --ground: #012316; --shade: 0 20 13; --surface: #103e2d; --text: #faf8f3; --muted: #cdd4cd; --dim: #a0b1a7; --gold: #c9a96e; --gold2: #d9c39a; --gold-dim: #756240; --bad: #ff8f7f; --ok: #9ccfa9; --on: #0d1a14;
   --line: rgb(255 255 255 / .17); --rule: rgb(255 255 255 / .11); --frame: rgb(201 169 110 / .3); --sans: Hanken, system-ui, Roboto, "Segoe UI", "Noto Sans Arabic", sans-serif; --serif: Cinzel, Georgia, serif; color-scheme: dark; }
 * { box-sizing: border-box; }
@@ -32,7 +34,9 @@ input, textarea, select { width: 100%; min-height: 48px; padding: 10px 12px; bor
 /* ---- the Sunmi: top bar, one screen, tabs under the thumb */
 .sell { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; max-width: 560px; margin: 0 auto; padding-bottom: 66px; }
 .top { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 8px; min-height: 58px; padding: 7px 14px; background: rgb(var(--shade)); border-bottom: 1px solid rgb(255 255 255 / .1); }
-.top > div { flex: 1; min-width: 0; } .top p { font-size: 13px; font-weight: 600; line-height: 1.3; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .top h1 { font-size: 22px; line-height: 1.15; } .top .clock { font-size: 18px; }
+.top > div { position: relative; flex: 1; min-width: 0; } .top p { font-size: 13px; font-weight: 600; line-height: 1.3; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .top h1 { font-size: 22px; line-height: 1.15; } .top .clock { font-size: 18px; }
+.seller { display: flex; align-items: center; gap: 5px; max-width: 100%; min-height: 0; padding: 0; border: 0; border-radius: 0; background: none; font-size: 13px; line-height: 1.3; color: var(--muted); } .seller:active { background: none; color: #fff; } .seller span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .seller u { text-underline-offset: 2px; } .seller svg { flex: none; width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
+.seller::after { content: ""; position: absolute; top: -7px; right: 0; bottom: -7px; left: -14px; } /* the whole corner answers the finger */
 .pill { padding: 3px 9px; border: 1px solid currentColor; border-radius: 999px; font-size: 13px; font-weight: 700; white-space: nowrap; } .top .in { min-height: 42px; padding: 0 14px; border-radius: 999px; font-size: 14px; }
 .view { flex: 1; padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 10px; }
 .tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); background: rgb(var(--shade)); border-top: 1px solid rgb(255 255 255 / .12); }

@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { qr } from "../site/qr.js";
 import { scene } from "./scene.mjs";
 
-const [, , design = "1", out = "sign.html", address = "https://events.orbyn.co"] = process.argv;
+const [, , design = "1", out = "sign.html", address = "https://event.orbyn.co"] = process.argv;
 const b64 = (p) => readFileSync(new URL(p, import.meta.url)).toString("base64");
 const rows = qr(address), n = rows.length;
 const code = `<svg class="qr" viewBox="-4 -4 ${n + 8} ${n + 8}" shape-rendering="crispEdges"><rect x="-4" y="-4" width="${n + 8}" height="${n + 8}" fill="#fffdf8"/><path fill="#012b1b" d="${rows.flatMap((r, y) => r.map((on, x) => (on ? `M${x} ${y}h1v1h-1z` : ""))).join("")}"/></svg>`;

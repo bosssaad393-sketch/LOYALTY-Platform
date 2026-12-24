@@ -15,13 +15,17 @@ create table if not exists events.settings (
   receipt_header text,
   receipt_footer text,
   owner_pin text,
-  staff_pin text,
   setup_code text,
   phone_orders boolean not null default true,
   push_public text,
   push_private text
 );
 insert into events.settings (id) values (1) on conflict do nothing;
+-- The company's details as its own bill shows them (24 Dec 2026). From the moment the dashboard has its PIN, only the dashboard changes them.
+update events.settings set vat_number = coalesce(vat_number, '220005953300002'), receipt_header = coalesce(receipt_header, E'Al Roshinah Restaurant & Cafe\nCR No. 38264-09\n+973 77909080\nalroshinah.com') where owner_pin is null;
+
+-- Who sells: everybody has their own PIN on the Sunmi, and every sale carries the seller's name.
+create table if not exists events.people (name text primary key check (length(name) between 1 and 40), pin text not null);
 
 create table if not exists events.devices (
   id uuid primary key default gen_random_uuid(),
@@ -54,6 +58,8 @@ create table if not exists events.orders (
   constraint paid_or_not check ((method is null) = (status in ('new', 'dropped')))
 );
 alter table events.orders add column if not exists ip text;
+alter table events.orders add column if not exists seller text not null default '';
+alter table events.devices add column if not exists name text not null default ''; -- who is selling on it now
 create index if not exists orders_day on events.orders (day);
 create index if not exists orders_active on events.orders (created_at) where status in ('new', 'making', 'ready');
 
@@ -66,6 +72,7 @@ create table if not exists events.alerts (
 create table if not exists events.tries (ip text not null, role text not null, at timestamptz not null default now());
 
 alter table events.settings enable row level security;
+alter table events.people enable row level security;
 alter table events.devices enable row level security;
 alter table events.orders enable row level security;
 alter table events.alerts enable row level security;
@@ -89,44 +96,51 @@ end $$;
 
 -- ---- signing in ----------------------------------------------------------------------------------------------------
 
-/* One sign-in attempt: counted BEFORE the PIN is looked at. 5 in 15 minutes for one address, 40 for everybody.
+drop function if exists public.ev_session(text, text, text), public.ev_setup(text, text, text, text), public.ev_pin(text, text, text); -- the first version, with one PIN for every Sunmi
+
+/* One sign-in attempt: counted BEFORE the PIN is looked at. 5 in 15 minutes for one address. For everybody together 40: in
+   15 minutes for the dashboard, in a day for the Sunmi, whose PINs may be only 4 numbers long.
    Each PIN has its own count: somebody who knows the Sunmi PIN must not get more guesses at the dashboard PIN. */
 create or replace function public.ev_try(p_ip text, p_role text) returns jsonb language plpgsql security definer set search_path = events, pg_temp
 as $$
 declare s events.settings; mine int; everyone int;
 begin
   perform pg_advisory_xact_lock(815002);
-  delete from events.tries where at < now() - interval '15 minutes';
-  select count(*) filter (where ip = p_ip), count(*) into mine, everyone from events.tries where role = p_role;
+  delete from events.tries where at < now() - interval '1 day';
+  select count(*) filter (where ip = p_ip and at > now() - interval '15 minutes'), count(*) filter (where p_role = 'staff' or at > now() - interval '15 minutes') into mine, everyone from events.tries where role = p_role;
   if mine >= 5 or everyone >= 40 then return jsonb_build_object('blocked', true); end if;
   insert into events.tries (ip, role) values (p_ip, p_role);
   select * into s from events.settings where id = 1;
-  return jsonb_build_object('blocked', false, 'owner', s.owner_pin, 'staff', s.staff_pin, 'setup', s.setup_code);
+  return jsonb_build_object('blocked', false, 'owner', s.owner_pin, 'people', (select coalesce(jsonb_agg(jsonb_build_object('name', name, 'pin', pin) order by name), '[]') from events.people));
 end $$;
 
-/* The PIN was right. A Sunmi gets the first free letter (the first has none: 1, 2, 3; the next B1, B2) and the number to go on from. */
-create or replace function public.ev_session(p_role text, p_token text, p_ip text) returns jsonb language plpgsql security definer set search_path = events, pg_temp
+/* The PIN was right. A Sunmi gets the first free letter (the first has none: 1, 2, 3; the next B1, B2) and the number to go on from.
+   p_was = the Sunmi's sign-in until now: when it still counts, only the person changes and it stays the same Sunmi ('same'). */
+create or replace function public.ev_session(p_role text, p_token text, p_ip text, p_name text, p_was text) returns jsonb language plpgsql security definer set search_path = events, pg_temp
 as $$
 declare l text := ''; d events.devices; nxt int;
 begin
   delete from events.tries where ip = p_ip and role = p_role;
   if p_role = 'staff' then
+    update events.devices set name = p_name, last_seen_at = now() where token_hash = p_was and role = 'staff' and not removed returning * into d;
+  end if;
+  if p_role = 'staff' and d.id is null then
     perform pg_advisory_xact_lock(815001);
     -- Q is kept for the orders customers make on their own phones. A letter used in the last 20 hours is not given again:
     -- a Sunmi that was signed out may still hold numbers it has not sent.
     select x into l from (select i, case when i = 1 then '' when i <= 26 then chr(64 + i) else chr(64 + (i - 1) / 26) || chr(65 + (i - 1) % 26) end x from generate_series(1, 600) i) q
       where x <> 'Q' and not exists (select 1 from events.devices where role = 'staff' and letter = q.x and (not removed or last_seen_at > now() - interval '20 hours')) order by i limit 1;
   end if;
-  insert into events.devices (role, token_hash, letter) values (p_role, p_token, coalesce(l, 'ZZ')) returning * into d;
+  if d.id is null then insert into events.devices (role, token_hash, letter, name) values (p_role, p_token, coalesce(l, 'ZZ'), coalesce(p_name, '')) returning * into d; end if;
   select coalesce(max(n), 0) into nxt from events.orders where day = events.day_of(now()) and letter = d.letter;
-  return jsonb_build_object('letter', d.letter, 'day', events.day_of(now()), 'last', nxt);
+  return jsonb_build_object('letter', d.letter, 'day', events.day_of(now()), 'last', nxt, 'name', d.name, 'same', d.token_hash <> p_token);
 end $$;
 
-/* The first PINs, once, with the one-time code. */
-create or replace function public.ev_setup(p_code text, p_owner text, p_staff text, p_ip text) returns boolean language plpgsql security definer set search_path = events, pg_temp
+/* The first dashboard PIN, once, with the one-time code. */
+create or replace function public.ev_setup(p_code text, p_owner text, p_ip text) returns boolean language plpgsql security definer set search_path = events, pg_temp
 as $$
 begin
-  update events.settings set owner_pin = p_owner, staff_pin = p_staff, setup_code = null where id = 1 and setup_code is not null and setup_code = p_code;
+  update events.settings set owner_pin = p_owner, setup_code = null where id = 1 and setup_code is not null and setup_code = p_code;
   if not found then return false; end if;
   delete from events.tries where ip = p_ip and role = 'setup';
   return true;
@@ -141,7 +155,7 @@ end $$;
  */
 create or replace function public.ev_sync(p_token text, p_orders jsonb) returns jsonb language plpgsql security definer set search_path = events, pg_temp
 as $$
-declare d events.devices; o jsonb; old events.orders; at_ timestamptz; made timestamptz; saved jsonb := '[]'; refused jsonb := '[]'; ready uuid[] := '{}'; st text;
+declare d events.devices; o jsonb; old events.orders; at_ timestamptz; made timestamptz; sold_by text; saved jsonb := '[]'; refused jsonb := '[]'; ready uuid[] := '{}'; st text;
 begin
   d := events.device(p_token, 'staff');
   for o in select * from jsonb_array_elements(coalesce(p_orders, '[]')) loop
@@ -149,13 +163,14 @@ begin
       st := o->>'status';
       at_ := least((o->>'statusAt')::timestamptz, now());
       made := least((o->>'at')::timestamptz, now());
+      sold_by := left(coalesce(nullif(o->>'seller', ''), d.name), 40); -- sold before anybody signed in: whoever signs in and sends it
       select * into old from events.orders where id = (o->>'id')::uuid for update;
       if not found then
         if st in ('new', 'dropped') then raise exception 'unpaid'; end if;
         if (select sum((l->>'qty')::int * (l->>'price')::int) from jsonb_array_elements(o->'lines') l) is distinct from (o->>'total')::int then raise exception 'total'; end if;
         if exists (select 1 from jsonb_array_elements(o->'lines') l where (l->>'qty')::int < 1 or (l->>'price')::int < 0) then raise exception 'line'; end if;
-        insert into events.orders (id, token, device_id, day, letter, n, lines, qty, total_fils, method, status, status_at, created_at, ready_at)
-        values ((o->>'id')::uuid, o->>'token', d.id, (o->>'day')::date, o->>'letter', (o->>'n')::int, o->'lines',
+        insert into events.orders (id, token, device_id, seller, day, letter, n, lines, qty, total_fils, method, status, status_at, created_at, ready_at)
+        values ((o->>'id')::uuid, o->>'token', d.id, sold_by, (o->>'day')::date, o->>'letter', (o->>'n')::int, o->'lines',
           (select sum((l->>'qty')::int) from jsonb_array_elements(o->'lines') l), (o->>'total')::int, o->>'method', st, at_, made,
           case when st in ('ready', 'done') then at_ end);
         if st = 'ready' then ready := ready || (o->>'id')::uuid; end if;
@@ -164,7 +179,7 @@ begin
         if st = 'dropped' then
           update events.orders set status = st, status_at = at_, ip = null where id = old.id;
         elsif st <> 'new' then
-          update events.orders set status = st, status_at = at_, method = o->>'method', created_at = made, device_id = d.id, ip = null, ready_at = case when st in ('ready', 'done') then at_ end where id = old.id;
+          update events.orders set status = st, status_at = at_, method = o->>'method', created_at = made, device_id = d.id, seller = sold_by, ip = null, ready_at = case when st in ('ready', 'done') then at_ end where id = old.id;
           if st = 'ready' then ready := ready || old.id; end if;
         end if;
       elsif old.letter = 'Q' and old.device_id is distinct from d.id and st not in ('new', 'dropped') and made <> old.created_at then
@@ -281,10 +296,12 @@ begin
     'sauces', (select coalesce(jsonb_agg(jsonb_build_object('name', name, 'opt', opt, 'optName', opt_name, 'qty', qty, 'fils', fils) order by qty desc), '[]') from l),
     'methods', (select coalesce(jsonb_object_agg(method, jsonb_build_object('orders', c, 'fils', f)), '{}') from (select method, count(*) c, sum(total_fils) f from s group by 1) q),
     'hours', (select coalesce(jsonb_agg(jsonb_build_object('hour', h, 'orders', c, 'fils', f) order by h0), '[]') from (select extract(hour from (created_at at time zone 'UTC') + interval '3 hours')::int h, (extract(hour from (created_at at time zone 'UTC') + interval '3 hours')::int + 19) % 24 h0, count(*) c, sum(total_fils) f from s group by 1, 2) q),
-    'list', (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'number', letter || n, 'day', day, 'at', created_at, 'lines', lines, 'total', total_fils, 'method', method, 'status', status, 'readyAt', ready_at) order by created_at desc), '[]')
+    'list', (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'number', letter || n, 'day', day, 'at', created_at, 'lines', lines, 'total', total_fils, 'method', method, 'status', status, 'seller', seller, 'readyAt', ready_at) order by created_at desc), '[]')
       from (select * from o order by created_at desc limit case when p_all_orders then 20000 else 40 end) q),
+    'sellers', (select coalesce(jsonb_agg(jsonb_build_object('name', seller, 'orders', c, 'fils', f) order by f desc, seller), '[]') from (select seller, count(*) c, sum(total_fils) f from s group by 1) q),
     'settings', events.public_settings(),
-    'devices', (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'letter', letter, 'seen', last_seen_at) order by letter), '[]') from events.devices where role = 'staff' and not removed)
+    'people', (select coalesce(jsonb_agg(name order by name), '[]') from events.people),
+    'devices', (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'letter', letter, 'name', name, 'seen', last_seen_at) order by letter), '[]') from events.devices where role = 'staff' and not removed)
   ) into r;
   return r;
 end $$;
@@ -307,13 +324,32 @@ begin
   return events.public_settings();
 end $$;
 
-/* New PINs. A changed Sunmi PIN signs every Sunmi out; a changed dashboard PIN signs out every other dashboard. */
-create or replace function public.ev_pin(p_token text, p_role text, p_pin text) returns boolean language plpgsql security definer set search_path = events, pg_temp
+/* Every PIN there is, for the server to see that a new one is not taken. */
+create or replace function public.ev_pins(p_token text) returns jsonb language plpgsql security definer set search_path = events, pg_temp
 as $$
 begin
   perform events.device(p_token, 'owner');
-  if p_role = 'staff' then update events.settings set staff_pin = p_pin where id = 1; else update events.settings set owner_pin = p_pin where id = 1; end if;
-  update events.devices set removed = true where role = p_role and token_hash <> p_token;
+  return jsonb_build_object('owner', (select owner_pin from events.settings where id = 1), 'people', (select coalesce(jsonb_agg(jsonb_build_object('name', name, 'pin', pin)), '[]') from events.people));
+end $$;
+
+/* A PIN for somebody new, a new PIN for a name that is there, or none any more (p_pin null). A Sunmi that person is signed in on asks for a PIN again. */
+create or replace function public.ev_person(p_token text, p_name text, p_pin text) returns jsonb language plpgsql security definer set search_path = events, pg_temp
+as $$
+begin
+  perform events.device(p_token, 'owner');
+  if p_pin is null then delete from events.people where name = p_name;
+  else insert into events.people (name, pin) values (p_name, p_pin) on conflict (name) do update set pin = excluded.pin; end if;
+  update events.devices set removed = true where role = 'staff' and name = p_name;
+  return (select coalesce(jsonb_agg(name order by name), '[]') from events.people);
+end $$;
+
+/* A new dashboard PIN signs out every other dashboard. */
+create or replace function public.ev_pin(p_token text, p_pin text) returns boolean language plpgsql security definer set search_path = events, pg_temp
+as $$
+begin
+  perform events.device(p_token, 'owner');
+  update events.settings set owner_pin = p_pin where id = 1;
+  update events.devices set removed = true where role = 'owner' and token_hash <> p_token;
   return true;
 end $$;
 

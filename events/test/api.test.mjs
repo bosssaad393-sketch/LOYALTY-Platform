@@ -2,7 +2,7 @@
 import { before, test } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID, randomBytes } from "node:crypto";
-import { api, sha256, vapid, newKeys } from "../core.js";
+import { api, hashPin, sha256, vapid, newKeys } from "../core.js";
 import { database } from "../dev.mjs";
 import { migration } from "../db/migrate.mjs";
 import { databaseUrl } from "../db/url.mjs";
@@ -27,24 +27,61 @@ before(async () => {
 });
 
 test("nothing opens before the PINs are set, and the setup code works once", async () => {
-  assert.equal((await call("login", { role: "staff", pin: "111222" })).body.error, "not_set_up");
-  assert.equal((await call("setup", { code: "wrong-code-01234567890", owner: "123456", staff: "111222" })).status, 403);
-  assert.equal((await call("setup", { code: "one-time-code-0123456789", owner: "111222", staff: "111222" })).body.error, "same_pin");
-  assert.equal((await call("setup", { code: "one-time-code-0123456789", owner: "123456", staff: "111222" })).status, 200);
-  assert.equal((await call("setup", { code: "one-time-code-0123456789", owner: "999999", staff: "888888" })).status, 403);
-  const kept = (await db.query("select owner_pin, staff_pin from events.settings")).rows[0];
+  assert.equal((await call("login", { role: "staff", pin: "4411" })).body.error, "not_set_up");
+  assert.equal((await call("login", { role: "owner", pin: "123456" })).body.error, "not_set_up");
+  assert.equal((await call("setup", { code: "wrong-code-01234567890", owner: "123456" })).status, 403);
+  assert.equal((await call("setup", { code: "one-time-code-0123456789", owner: "1234" })).body.error, "pin", "the dashboard's PIN is a long one");
+  assert.equal((await call("setup", { code: "one-time-code-0123456789", owner: "123456" })).status, 200);
+  assert.equal((await call("setup", { code: "one-time-code-0123456789", owner: "999999" })).status, 403);
+  const kept = (await db.query("select owner_pin from events.settings")).rows[0];
   assert.ok(!JSON.stringify(kept).includes("123456"));
 });
 
-test("sign-in: right PIN for the right screen; letters and numbers", async () => {
-  assert.equal((await call("login", { role: "owner", pin: "111222" })).status, 401);
+test("everybody who sells has a PIN of their own, at least four numbers, and never the same one", async () => {
   owner = (await call("login", { role: "owner", pin: "123456" })).body.token;
-  const one = (await call("login", { role: "staff", pin: "111222" })).body, two = (await call("login", { role: "staff", pin: "111222" })).body;
-  assert.deepEqual([one.letter, two.letter, one.last, one.day], ["", "B", 0, DAY]);
+  const give = (name, pin, t = owner) => call("person", { name, pin }, t).then((r) => r.body.people ?? r.body.error);
+  assert.deepEqual(await give("Mona", "4411"), ["Mona"]);
+  assert.deepEqual(await give("Ali", "5522"), ["Ali", "Mona"]);
+  assert.equal(await give("Omar", "5522"), "same_pin");
+  assert.equal(await give("Omar", "123456"), "same_pin", "nobody at the stall gets the dashboard's PIN");
+  assert.equal(await give("Omar", "552"), "staff_pin");
+  assert.equal(await give(" ", "6633"), "person");
+  assert.equal(await give("Omar", undefined), "staff_pin", "only a plain null takes a PIN away");
+  assert.equal(await give("Omar", "6633", ""), "signed_out");
+  assert.deepEqual(await give("Ali", "5522"), ["Ali", "Mona"], "the same PIN again for the same name is fine");
+  const r = JSON.stringify((await call("report", {}, owner)).body);
+  assert.ok(r.includes('"people":["Ali","Mona"]') && !r.includes("100000."), "names, never the PINs");
+});
+
+test("sign-in: right PIN for the right screen; letters and numbers", async () => {
+  assert.equal((await call("login", { role: "owner", pin: "4411" })).status, 401);
+  assert.equal((await call("login", { role: "staff", pin: "123456" })).status, 401, "the dashboard's PIN does not sell");
+  const one = (await call("login", { role: "staff", pin: "4411" })).body, two = (await call("login", { role: "staff", pin: "5522" })).body;
+  assert.deepEqual([one.letter, two.letter, one.last, one.day, one.name, two.name, one.same], ["", "B", 0, DAY, "Mona", "Ali", false]);
   a = one.token; b = two.token;
   assert.equal((await call("sync", { orders: [] }, owner)).status, 401, "a dashboard token is not a Sunmi");
   assert.equal((await call("report", {}, a)).status, 401, "a Sunmi token does not open the dashboard");
   assert.equal((await call("report", {}, "")).status, 401);
+});
+
+test("the next person on the same Sunmi: another name, the same letter and numbers", async () => {
+  const { db: _, ...d } = await database(), h = api({ rpc: d.rpc }), ask = async (n, b, t = "") => (await h(new Request(`http://x/api/${n}`, { method: "POST", headers: { "x-events-token": t }, body: JSON.stringify(b) }))).json();
+  await _.query("insert into events.people select name, pin from jsonb_to_recordset($1) x(name text, pin text)", [JSON.stringify([{ name: "Mona", pin: await hashPin("4411") }, { name: "Ali", pin: await hashPin("5522") }])]);
+  await _.query("update events.settings set owner_pin = $1", [await hashPin("123456")]);
+  const mona = await ask("login", { role: "staff", pin: "4411" }), early = order(1, { seller: "" }), hers = order(2, { seller: "Mona" }), his = order(3, { seller: "Ali" });
+  await ask("sync", { orders: [early] }, mona.token);
+  assert.equal((await ask("login", { role: "staff", pin: "0000" }, mona.token)).error, "wrong_pin");
+  const ali = await ask("login", { role: "staff", pin: "5522" }, mona.token);
+  assert.deepEqual([ali.same, ali.name, ali.letter, ali.last], [true, "Ali", "", 1]);
+  assert.deepEqual((await ask("sync", { orders: [hers, his] }, mona.token)).saved, [hers.id, his.id], "the Sunmi's own sign-in goes on");
+  const boss = (await ask("login", { role: "owner", pin: "123456" })).token, r = await ask("report", { day: DAY }, boss);
+  assert.deepEqual(r.sellers, [{ name: "Mona", orders: 2, fils: 4000 }, { name: "Ali", orders: 1, fils: 2000 }], "a sale keeps its seller, also when it is sent later");
+  assert.deepEqual(r.list.map((o) => o.seller).sort(), ["Ali", "Mona", "Mona"]);
+  assert.deepEqual(r.devices.map((x) => [x.letter, x.name]), [["", "Ali"]]);
+  await ask("person", { name: "Ali", pin: null }, boss);
+  assert.equal((await ask("sync", { orders: [] }, mona.token)).error, "signed_out", "his Sunmi asks for a PIN again");
+  assert.equal((await ask("login", { role: "staff", pin: "5522" }, mona.token)).error, "wrong_pin");
+  assert.equal((await ask("login", { role: "staff", pin: "4411" }, mona.token)).same, false, "a sign-in that was ended does not come back");
 });
 
 test("an order sent twice is one order, and every Sunmi sees it", async () => {
@@ -169,13 +206,13 @@ test("a Sunmi that signs in again goes on from the next number; a removed one is
   const id = (await call("report", {}, owner)).body.devices.find((d) => d.letter === "").id;
   await call("remove", { id }, owner);
   assert.equal((await call("sync", { orders: [] }, a)).body.error, "signed_out");
-  const again = (await call("login", { role: "staff", pin: "111222" })).body;
+  const again = (await call("login", { role: "staff", pin: "4411" })).body;
   assert.deepEqual([again.letter, again.last], ["C", 0], "never a number a signed-out Sunmi may still hold");
   await db.query("update events.devices set last_seen_at = now() - interval '21 hours' where removed");
-  const next = (await call("login", { role: "staff", pin: "111222" })).body;
+  const next = (await call("login", { role: "staff", pin: "4411" })).body;
   assert.deepEqual([next.letter, next.last], ["", 8], "after that the letter goes on from its last number");
-  assert.equal((await call("pin", { role: "staff", pin: "777888" }, owner)).body.ok, true);
-  assert.equal((await call("sync", { orders: [] }, b)).status, 401);
+  assert.deepEqual((await call("person", { name: "Ali", pin: "7788" }, owner)).body.people, ["Ali", "Mona"]);
+  assert.equal((await call("sync", { orders: [] }, b)).status, 401, "a new PIN: his Sunmi asks for it");
   assert.equal((await call("report", {}, owner)).status, 200);
 });
 
@@ -188,12 +225,23 @@ test("five wrong PINs lock that address for a while, forty lock everybody", asyn
   assert.ok(blocked >= 5);
 });
 
-test("knowing the Sunmi PIN gives no extra guesses at the dashboard PIN", async () => {
+test("four numbers are easy to guess, so forty wrong tries in a day are the most for everybody", async () => {
+  await db.query("delete from events.tries");
+  const guess = async (n, pin = "0000") => (await call("login", { role: "staff", pin }, "", `3.3.3.${n}`)).status;
+  for (let i = 0; i < 39; i++) assert.equal(await guess(i), 401);
+  await db.query("update events.tries set at = at - interval '3 hours'");
+  assert.equal(await guess(40), 401);
+  assert.equal(await guess(41, "4411"), 429);
+  await db.query("update events.tries set at = at - interval '22 hours'");
+  assert.equal(await guess(41, "4411"), 200);
+});
+
+test("knowing a seller's PIN gives no extra guesses at the dashboard PIN", async () => {
   await db.query("delete from events.tries");
   const seen = [];
   for (let i = 0; i < 6; i++) {
     seen.push((await call("login", { role: "owner", pin: "000000" }, "", "6.6.6.6")).status);
-    assert.equal((await call("login", { role: "staff", pin: "777888" }, "", "6.6.6.6")).status, 200);
+    assert.equal((await call("login", { role: "staff", pin: "7788" }, "", "6.6.6.6")).status, 200);
   }
   assert.deepEqual(seen, [401, 401, 401, 401, 401, 429]);
 });
@@ -201,7 +249,7 @@ test("knowing the Sunmi PIN gives no extra guesses at the dashboard PIN", async 
 // ---- orders from the customer's own phone ----
 
 const phone = (over = {}) => ({ id: randomUUID(), token: token(), lines: [{ id: "tikka-taco", opt: "spicy", qty: 2 }, { id: "tikka-taco", opt: "not-spicy", qty: 1 }], ...over });
-const staffIn = async () => (await call("login", { role: "staff", pin: "777888" }, "", "5.5.5.5")).body.token;
+const staffIn = async () => (await call("login", { role: "staff", pin: "7788" }, "", "5.5.5.5")).body.token;
 const paid = (o, method = "benefit", over = {}) => ({ ...o, method, status: "making", statusAt: new Date().toISOString(), at: new Date().toISOString(), ...over });
 
 test("a phone order: the price is ours, it waits to be paid, and it is no sale until then", async () => {
@@ -286,7 +334,7 @@ test("phone orders: nonsense is refused, floods are stopped, and the owner can s
 test("no Sunmi is ever given the letter Q", async () => {
   await db.query("update events.devices set removed = true where role = 'staff'");
   const got = [];
-  for (let i = 0; i < 18; i++) { await db.query("delete from events.tries"); got.push((await call("login", { role: "staff", pin: "777888" })).body.letter); }
+  for (let i = 0; i < 18; i++) { await db.query("delete from events.tries"); got.push((await call("login", { role: "staff", pin: "7788" })).body.letter); }
   assert.equal(got.includes("Q"), false);
   assert.equal(new Set(got).size, 18);
 });
@@ -296,6 +344,16 @@ test("the database script can run again on every build and touches nothing", asy
   const before = await all();
   await db.query(await migration());
   assert.equal(await all(), before);
+});
+
+test("the bill's details are filled in until the dashboard has its PIN; after that the owner's words stay", async () => {
+  const { db: d } = await database(), now = () => d.query("select vat_number, receipt_header from events.settings").then((r) => r.rows[0]);
+  await d.query("update events.settings set vat_number = null, receipt_header = null");
+  await d.query(await migration());
+  assert.deepEqual(await now(), { vat_number: START.vatNumber, receipt_header: START.header });
+  await d.query("update events.settings set owner_pin = 'x', vat_number = null, receipt_header = 'Ours'");
+  await d.query(await migration());
+  assert.deepEqual(await now(), { vat_number: null, receipt_header: "Ours" });
 });
 
 test("wrong requests get a plain no", async () => {

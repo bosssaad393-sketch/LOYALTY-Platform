@@ -28,5 +28,5 @@ const made = await rolldown({ input: site("sell.js"), transform: { target: "es20
 const { output: [{ code }] } = await made.generate({ format: "iife", banner: OLD });
 writeFileSync(`${out}/sell.js`, code);
 writeFileSync(`${out}/sell.html`, readFileSync(site("sell.html"), "utf8").replace('<script type="module" src="/sell.js">', '<script defer src="/sell.js">'));
-for (const f of ["glass.css", "icon.png", "wordmark.png", "ground.webp", "ground-wide.webp", "dish/tikka-taco.webp", "fonts/hanken.woff2", "fonts/cinzel.woff2"]) { mkdirSync(dirname(`${out}/${f}`), { recursive: true }); copyFileSync(site(f), `${out}/${f}`); }
+for (const f of ["glass.css", "icon.png", "wordmark.png", "ground.webp", "ground-wide.webp", "dish/tikka-taco.webp", "fonts/hanken.woff2", "fonts/cinzel.woff2", "fonts/tajawal-500.ttf", "fonts/tajawal-700.ttf"]) { mkdirSync(dirname(`${out}/${f}`), { recursive: true }); copyFileSync(site(f), `${out}/${f}`); }
 if (!readFileSync(`${out}/sell.html`, "utf8").includes("<script defer")) throw new Error("sell.html has changed: the script line was not found.");

@@ -23,7 +23,10 @@ async function pinIs(pin, stored) {
   for (let i = 0; i < want.length; i++) diff |= got.charCodeAt(i) ^ want.charCodeAt(i);
   return diff === 0;
 }
-const isPin = (p) => typeof p === "string" && /^\d{6,10}$/.test(p);
+/** The dashboard's PIN has at least 6 numbers, a seller's at least 4. */
+const isPin = (p, least = 6) => typeof p === "string" && /^\d{4,10}$/.test(p) && p.length >= least;
+/** Whose PIN is it? */
+async function whose(pin, people) { for (const p of people) if (await pinIs(pin, p.pin)) return p.name; return null; }
 
 // ---- alerts on the guest's phone (Web Push, without text: the page's own worker writes "your order is ready") -----------
 
@@ -83,20 +86,21 @@ export function api({ rpc, fetch: send = fetch }) {
   const routes = {
     async login(b, ctx) {
       if (b.role !== "owner" && b.role !== "staff") throw new Refuse(400, "role");
-      if (!isPin(b.pin)) throw new Refuse(401, "wrong_pin");
+      const owner = b.role === "owner";
+      if (!isPin(b.pin, owner ? 6 : 4)) throw new Refuse(401, "wrong_pin");
       const t = await rpc("ev_try", { p_ip: ctx.ip, p_role: b.role });
       if (t.blocked) throw new Refuse(429, "wait");
-      if (!t[b.role]) throw new Refuse(409, "not_set_up");
-      if (!(await pinIs(b.pin, t[b.role]))) throw new Refuse(401, "wrong_pin");
+      if (owner ? !t.owner : !t.people.length) throw new Refuse(409, "not_set_up");
+      const name = owner ? ((await pinIs(b.pin, t.owner)) ? "" : null) : await whose(b.pin, t.people);
+      if (name === null) throw new Refuse(401, "wrong_pin");
       const token = b64u(crypto.getRandomValues(new Uint8Array(32)));
-      return { token, ...(await rpc("ev_session", { p_role: b.role, p_token: await sha256(token), p_ip: ctx.ip })) };
+      return { token, ...(await rpc("ev_session", { p_role: b.role, p_token: await sha256(token), p_ip: ctx.ip, p_name: name, p_was: ctx.token })) };
     },
     async setup(b, ctx) {
-      if (!isPin(b.owner) || !isPin(b.staff)) throw new Refuse(400, "pin");
-      if (b.owner === b.staff) throw new Refuse(400, "same_pin");
+      if (!isPin(b.owner)) throw new Refuse(400, "pin");
       if (typeof b.code !== "string" || b.code.length < 20) throw new Refuse(403, "used");
       if ((await rpc("ev_try", { p_ip: ctx.ip, p_role: "setup" })).blocked) throw new Refuse(429, "wait");
-      if (!(await rpc("ev_setup", { p_code: await sha256(b.code), p_owner: await hashPin(b.owner), p_staff: await hashPin(b.staff), p_ip: ctx.ip }))) throw new Refuse(403, "used");
+      if (!(await rpc("ev_setup", { p_code: await sha256(b.code), p_owner: await hashPin(b.owner), p_ip: ctx.ip }))) throw new Refuse(403, "used");
       return { ok: true };
     },
     async sync(b, ctx) {
@@ -143,8 +147,21 @@ export function api({ rpc, fetch: send = fetch }) {
       return { settings };
     },
     async pin(b, ctx) {
-      if ((b.role !== "owner" && b.role !== "staff") || !isPin(b.pin)) throw new Refuse(400, "pin");
-      return { ok: await rpc("ev_pin", { p_token: ctx.token, p_role: b.role, p_pin: await hashPin(b.pin) }) };
+      if (!isPin(b.pin)) throw new Refuse(400, "pin");
+      if (await whose(b.pin, (await rpc("ev_pins", { p_token: ctx.token })).people)) throw new Refuse(400, "same_pin");
+      return { ok: await rpc("ev_pin", { p_token: ctx.token, p_pin: await hashPin(b.pin) }) };
+    },
+    /** Who may sell: { name, pin } gives that name a PIN, { name, pin: null } takes it away. Answers with everybody's names. */
+    async person(b, ctx) {
+      const name = text(b.name, 40);
+      if (!name) throw new Refuse(400, "person");
+      if (b.pin !== null) {
+        if (!isPin(b.pin, 4)) throw new Refuse(400, "staff_pin");
+        const all = await rpc("ev_pins", { p_token: ctx.token }), others = all.people.filter((p) => p.name !== name);
+        if (others.length > 19) throw new Refuse(400, "people");
+        if ((await pinIs(b.pin, all.owner)) || (await whose(b.pin, others))) throw new Refuse(400, "same_pin");
+      }
+      return { people: await rpc("ev_person", { p_token: ctx.token, p_name: name, p_pin: b.pin === null ? null : await hashPin(b.pin) }) };
     },
   };
 

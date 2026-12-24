@@ -101,7 +101,7 @@ public class MainActivity extends Activity {
   private WebResourceResponse inside(String path) {
     if (path == null || path.length() < 2) return null;
     String file = "/sell".equals(path) ? "sell.html" : path.substring(1);
-    String type = file.endsWith(".html") ? "text/html" : file.endsWith(".js") ? "text/javascript" : file.endsWith(".css") ? "text/css" : file.endsWith(".png") ? "image/png" : file.endsWith(".webp") ? "image/webp" : file.endsWith(".woff2") ? "font/woff2" : null;
+    String type = file.endsWith(".html") ? "text/html" : file.endsWith(".js") ? "text/javascript" : file.endsWith(".css") ? "text/css" : file.endsWith(".png") ? "image/png" : file.endsWith(".webp") ? "image/webp" : file.endsWith(".woff2") ? "font/woff2" : file.endsWith(".ttf") ? "font/ttf" : null;
     if (type == null) return null;
     Map<String, String> head = new HashMap<String, String>();
     head.put("Cache-Control", "no-store"); // a newer app must never show an older page

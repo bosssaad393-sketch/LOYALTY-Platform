@@ -83,9 +83,9 @@ function orders() {
     h("div", { class: "cols" },
       panel("Sales by hour, BHD", chart(r.hours.map((x) => ({ label: String(x.hour).padStart(2, "0"), title: `${x.hour}:00: BHD ${bhd(x.fils)}, ${plural(x.orders, "order", "orders")}`, fils: Number(x.fils) })))),
       panel("How they paid", h("ul", { class: "list" }, Object.entries(METHODS).map(([k, [en]]) => h("li", {}, h("span", { class: "what" }, en, h("small", {}, plural(r.methods[k]?.orders ?? 0, "order", "orders"))), h("span", { class: "n num" }, bhd(r.methods[k]?.fils))))))),
-    sold("What sold"),
+    h("div", { class: "cols" }, sold("What sold"), panel("Who sold", r.sellers.length ? h("ul", { class: "list" }, r.sellers.map((x) => h("li", {}, h("span", { class: "what" }, x.name || "No name", h("small", {}, plural(x.orders, "order", "orders"))), h("span", { class: "n num" }, bhd(x.fils))))) : h("p", { class: "dim" }, "Nothing sold yet."))),
     panel(r.list.length < 40 ? "All orders" : "The latest 40 orders", r.list.length ? h("ul", { class: "list" }, r.list.map((o) => h("li", { class: o.status === "cancelled" ? "void" : null },
-      h("span", { class: "what num" }, `${o.number}: ${o.lines.map((l) => `${l.qty} × ${l.optName ?? l.name}`).join(", ")}`, h("small", {}, `${day === "all" ? `${dayName(o.day)}, ` : ""}${clock(o.at)}, ${METHODS[o.method][0]}, ${STATUS[o.status]}`)),
+      h("span", { class: "what num" }, `${o.number}: ${o.lines.map((l) => `${l.qty} × ${l.optName ?? l.name}`).join(", ")}`, h("small", {}, `${day === "all" ? `${dayName(o.day)}, ` : ""}${clock(o.at)}, ${METHODS[o.method][0]}, ${STATUS[o.status]}${o.seller ? `, ${o.seller}` : ""}`)),
       h("span", { class: "side2" }, h("span", { class: "n num" }, bhd(o.total)), o.status === "cancelled" ? null : [" ", sure("Cancel", "Sure?", async () => { try { await ask("cancel", { id: o.id }); } catch (e) { alert(why(e)); } load(); })])))) : h("p", { class: "dim" }, "No orders on this day.")),
   ];
 }
@@ -94,7 +94,7 @@ async function download() {
   let all;
   try { all = (await ask("report", { day: which(), all: true })).list; } catch (e) { alert(why(e)); return; }
   const cell = (v) => `"${String(v).replace(/^[=+\-@]/, "'$&").replace(/"/g, '""')}"`;
-  const rows = [["Number", "Day", "Time", "Order", "Total BHD", "Paid by", "Status"], ...all.reverse().map((o) => [o.number, o.day, clock(o.at), o.lines.map((l) => `${l.qty} x ${lineName(l)}`).join("; "), bhd(o.total), METHODS[o.method][0], STATUS[o.status]])];
+  const rows = [["Number", "Day", "Time", "Order", "Total BHD", "Paid by", "Status", "Sold by"], ...all.reverse().map((o) => [o.number, o.day, clock(o.at), o.lines.map((l) => `${l.qty} x ${lineName(l)}`).join("; "), bhd(o.total), METHODS[o.method][0], STATUS[o.status], o.seller])];
   const a = h("a", { download: `orbyn-events-${which() ?? "all"}.csv`, href: URL.createObjectURL(new Blob(["\ufeff" + rows.map((x) => x.map(cell).join(",")).join("\r\n")], { type: "text/csv" })) });
   document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
@@ -102,25 +102,30 @@ async function download() {
 function settings() {
   let s = r.settings;
   const said = h("p", { role: "status", hidden: true });
-  const f = (id, label, value, props = {}) => h("div", { class: "f" }, h("label", { for: id }, label), props.area ? h("textarea", { id, maxlength: "200" }, value ?? "") : h("input", { id, value: value ?? "", autocomplete: "off", ...props }));
+  const f = (id, label, value, props = {}) => h("div", { class: "f" }, h("label", { for: id }, label), props.area ? h("textarea", { id, maxlength: "200", rows: props.rows }, value ?? "") : h("input", { id, value: value ?? "", autocomplete: "off", ...props }));
   const v = (id) => $(`#${id}`).value.trim(), tell = (t, bad) => { said.textContent = t; said.className = `note${bad ? " bad" : ""}`; said.hidden = false; said.scrollIntoView({ block: "nearest" }); };
-  const pinForm = (role, label) => h("form", { class: "f", onsubmit: async (e) => {
+  const pinForm = h("form", { class: "f", onsubmit: async (e) => {
     e.preventDefault();
-    try { await ask("pin", { role, pin: v(`pin-${role}`) }); $(`#pin-${role}`).value = ""; tell(role === "staff" ? "New Sunmi PIN saved. Every Sunmi must sign in again." : "New dashboard PIN saved. Other phones must sign in again."); } catch (x) { tell(why(x), true); }
-  } }, h("label", { for: `pin-${role}` }, label), h("div", { class: "pair" }, h("input", { id: `pin-${role}`, type: "password", inputmode: "numeric", pattern: "[0-9]{6,10}", maxlength: "10", required: true, autocomplete: "new-password" }), h("button", {}, "Change")));
-  const sunmis = h("ul", { class: "list" }, r.devices.map((d) => h("li", {}, h("span", { class: "what" }, d.letter ? `Sunmi ${d.letter}` : "First Sunmi", h("small", {}, `Last seen ${clock(d.seen)}`)), sure("Sign out", "Sure?", async (b) => { try { await ask("remove", { id: d.id }); b.closest("li").remove(); } catch (x) { tell(why(x), true); } }))));
-  return [said, panel("Price and receipt", h("form", { class: "form", onsubmit: async (e) => {
+    try { await ask("pin", { pin: v("pin") }); $("#pin").value = ""; tell("New dashboard PIN saved. Other phones must sign in again."); } catch (x) { tell(why(x), true); }
+  } }, h("label", { for: "pin" }, "New PIN, 6 to 10 numbers"), h("div", { class: "pair" }, h("input", { id: "pin", type: "password", inputmode: "numeric", pattern: "[0-9]{6,10}", maxlength: "10", required: true, autocomplete: "new-password" }), h("button", {}, "Change")));
+  const person = async (name, pin) => { try { sellers.replaceChildren(...rows((await ask("person", { name, pin })).people)); tell(pin ? `Saved. ${name} signs in on the Sunmi with that PIN.` : `${name} cannot sign in any more.`); return true; } catch (x) { tell(why(x), true); return false; } };
+  const rows = (names) => names.map((n) => h("li", {}, h("span", { class: "what" }, n), sure("Remove", "Sure?", () => person(n, null)))), sellers = h("ul", { class: "list" }, rows(r.people));
+  const sunmis = h("ul", { class: "list" }, r.devices.map((d) => h("li", {}, h("span", { class: "what" }, d.letter ? `Sunmi ${d.letter}` : "First Sunmi", h("small", {}, `${d.name ? `${d.name}, last` : "Last"} seen ${clock(d.seen)}`)), sure("Sign out", "Sure?", async (b) => { try { await ask("remove", { id: d.id }); b.closest("li").remove(); } catch (x) { tell(why(x), true); } }))));
+  return [said, panel("Price and bill", h("form", { class: "form", onsubmit: async (e) => {
       e.preventDefault();
       const items = s.items.map((i) => ({ ...i, en: v(`en-${i.id}`), ar: v(`ar-${i.id}`), price: Math.round(Number(v(`price-${i.id}`).replace(",", ".")) * 1000) }));
       try { s = (await ask("save", { was: s, event: v("event"), items, vatNumber: v("vat"), header: v("header"), footer: v("footer"), phone: $("#phone").checked })).settings; tell("Saved. The Sunmi shows it within a few seconds."); } catch (x) { tell(why(x), true); }
     } },
       s.items.map((i) => h("fieldset", {}, h("legend", {}, i.en), f(`price-${i.id}`, "Price, BHD", bhd(i.price), { inputmode: "decimal", required: true }), h("div", { class: "pair" }, f(`en-${i.id}`, "Name", i.en, { maxlength: "40", required: true }), f(`ar-${i.id}`, "Arabic name", i.ar, { maxlength: "40", dir: "rtl" })))),
       f("event", "Event name", s.event, { maxlength: "40", required: true }),
-      f("header", "Receipt: address and phone", s.header, { area: true }), f("footer", "Receipt: last line", s.footer, { area: true }),
-      f("vat", "VAT number (empty = the receipt shows no VAT)", s.vatNumber, { inputmode: "numeric", maxlength: "20" }),
+      f("header", "Bill: company name, then its details", s.header, { area: true, rows: "6" }), f("footer", "Bill: last line", s.footer, { area: true }),
+      f("vat", "VAT number (empty = the bill shows no VAT)", s.vatNumber, { inputmode: "numeric", maxlength: "20" }),
       h("label", { class: "tick" }, h("input", { id: "phone", type: "checkbox", checked: s.phone }), h("span", {}, "Customers can order from the QR code", h("small", {}, "Off: the code shows the menu only."))),
       h("button", { class: "main" }, "Save"))),
-    panel("PINs", h("div", { class: "form" }, pinForm("staff", "New Sunmi PIN"), pinForm("owner", "New dashboard PIN"))),
+    panel("Who can sell", sellers, h("form", { class: "form", onsubmit: async (e) => { e.preventDefault(); if (await person(v("person"), v("person-pin"))) e.target.reset(); } },
+      h("div", { class: "pair" }, f("person", "Name", "", { maxlength: "40", required: true }), f("person-pin", "PIN, 4 to 10 numbers", "", { inputmode: "numeric", pattern: "[0-9]{4,10}", maxlength: "10", required: true })),
+      h("p", { class: "dim" }, "A new person, or a new PIN for a name that is already there."), h("button", {}, "Save"))),
+    panel("Dashboard PIN", h("div", { class: "form" }, pinForm)),
     panel("Sunmis signed in", r.devices.length ? sunmis : h("p", { class: "dim" }, "None yet."))];
 }
 
@@ -136,7 +141,7 @@ function draw() {
     h("aside", { class: "side" }, h("img", { class: "mark", src: "/wordmark.png", alt: "Al Roshinah" }), h("nav", {}, nav), h("p", { class: "who" }, r.settings.event, h("br"), "Powered by orbyn.co"), h("button", { type: "button", class: "lock", onclick: out }, "Lock")),
     h("main", { class: "page", "data-view": view }, note ? h("p", { class: "note bad", role: "alert" }, note) : null,
       // Figures of another day are never shown under this page's title.
-      view !== "settings" && r.asked !== which() ? h("p", { class: "note" }, "Loading") : view === "orders" ? orders() : view === "settings" ? [head("The stall", "Settings", "Price, receipt, PINs and the Sunmis."), settings()] : overview())));
+      view !== "settings" && r.asked !== which() ? h("p", { class: "note" }, "Loading") : view === "orders" ? orders() : view === "settings" ? [head("The stall", "Settings", "Price, bill, who can sell, and the Sunmis."), settings()] : overview())));
   scrollTo(0, y);
 }
 load();

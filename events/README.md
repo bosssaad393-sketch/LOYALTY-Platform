@@ -15,11 +15,20 @@ restaurant product: its own app (`co.orbyn.events`), its own site, its own datab
 - Tests: `node --test "test/*.test.mjs"` (needs `@electric-sql/pglite` and `jsqr`, or their paths in `PGLITE` and `JSQR`).
 
 A sale is kept on the Sunmi first and sent after; the same order sent twice stays one order. The day turns over at 05:00.
-VAT is printed only when a VAT number is set in the dashboard.
+
+Everybody who sells has a PIN of their own (4 numbers or more); the dashboard's settings say who. The name at the top of the
+Sunmi changes the seller, the Sunmi keeps its letter and its numbers, and every sale carries the seller's name.
+
+`site/receipt.js` draws the customer's bill as one picture (384 dots wide): Arabic, English and the logo print the same on
+every device. With a VAT number it is a tax invoice with net, VAT and total; without one it does not say VAT anywhere.
 
 An order from the QR code gets a number Q1, Q2... and waits under "To pay" on the Sunmi. It is made, and counted, only once
 it is paid; unpaid it leaves the list after two hours. The dashboard can switch phone orders off: the code then shows the menu.
 
+Live: https://event.orbyn.co (the app sends its sales there: `SITE`). A push builds a test site with its own database; the
+live site changes only with a production deployment of this branch.
+
 First deployment: Vercel project with root directory `events`, the Neon database connected to it, and `SETUP_CODE_SHA256` =
-the fingerprint (sha256, base64url) of the one-time code in the set-up link. The free database gives 100 computing hours a
+the fingerprint (sha256, base64url) of the one-time code in the set-up link. `PEOPLE` = `[{"name":"...","pin":"..."}]`, the PINs as
+`hashPin` in core.js writes them, puts the first sellers in; both count only until the dashboard has its PIN. The free database gives 100 computing hours a
 month: about 400 hours awake at its smallest size. The Sunmi stops asking when its screen is off, so it can sleep.

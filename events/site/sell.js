@@ -5,7 +5,7 @@ import { qr } from "./qr.js";
 import { receipt } from "./receipt.js";
 
 const KEY = "orbyn-events", app = $("#app");
-/** token, alone (selling before anybody signed in), letter, day + last (the number given out last), settings, orders (what is open or not sent yet), ref (the right time, see now) */
+/** token, name (who is selling), alone (selling before anybody signed in), letter, day + last (the number given out last), settings, orders (what is open or not sent yet), ref (the right time, see now) */
 // The browser writes its own storage to the disk seconds later, so a dead battery could lose sales. The app writes its copy
 // at once (keep), and the newer of the two is used at the start.
 const read = (get) => { try { return JSON.parse(get() || "null"); } catch { return null; } };
@@ -21,7 +21,7 @@ function save() {
   return ok;
 }
 s.settings ??= START; // the menu the app comes with, until the dashboard's own arrives
-let tab = "orders", cart = {}, shown = null, online = true, printed = "", signedOut = !s.token;
+let tab = "orders", cart = {}, shown = null, online = true, printed = "", signedOut = !s.token, who = false; // who: the PIN page is open for the next person
 
 // A Sunmi whose battery ran flat starts with a wrong date, and Android may correct it in the middle of the evening. So the
 // time comes from the server once (ref) and is counted on from there with the device's own running time, which nobody can set.
@@ -64,7 +64,7 @@ function pay(method) {
   if (s.day !== day) { s.day = day; s.last = 0; }
   s.last = Math.max(s.last, ...s.orders.filter((o) => o.letter === s.letter && (o.day === day || o.pending || o.status === "making" || o.status === "ready")).map((o) => o.n)); // never a number twice
   const at = iso();
-  const o = { id: uuid(), token: secret(), day, letter: s.letter, n: ++s.last, lines: l, total: l.reduce((t, x) => t + x.qty * x.price, 0), method, status: "making", statusAt: at, at, pending: true };
+  const o = { id: uuid(), token: secret(), day, letter: s.letter, n: ++s.last, lines: l, total: l.reduce((t, x) => t + x.qty * x.price, 0), method, seller: s.name ?? "", status: "making", statusAt: at, at, pending: true };
   mark(o, true);
   s.orders.push(o);
   if (!save()) { s.orders.pop(); Object.assign(s, before); alert("This device's memory is full. The sale was NOT saved."); return; }
@@ -77,7 +77,7 @@ const live = (was) => s.orders.find((x) => x.id === was.id) ?? s.orders[s.orders
 function payPhone(was, method) {
   const o = live(was), before = { ...o };
   if (o.status !== "new") { render(); return; }
-  Object.assign(o, { method, status: "making", at: iso(), statusAt: iso(), pending: true }); mark(o, true);
+  Object.assign(o, { method, seller: s.name ?? "", status: "making", at: iso(), statusAt: iso(), pending: true }); mark(o, true);
   if (!save()) { Object.assign(o, before); alert("This device's memory is full. The sale was NOT saved."); return; }
   shown = o.id; tab = "sell";
   print(o); render(); sync(); scrollTo(0, 0);
@@ -125,7 +125,7 @@ async function sync() {
     save();
     if (first || (unsent().length && batch.length === 50)) again = true;
   } catch (e) {
-    if (e instanceof Refused && e.message === "signed_out") { signedOut = true; s.token = ""; s.alone = false; save(); } else online = false;
+    if (e instanceof Refused && e.message === "signed_out") { signedOut = true; who = false; s.token = s.name = ""; s.alone = false; save(); } else online = false;
   }
   busy = false;
   render();
@@ -230,12 +230,17 @@ const lifted = () => { finger = false; if (late) setTimeout(() => { if (late && 
 addEventListener("pointerup", lifted); addEventListener("pointercancel", lifted);
 function render() {
   const left = unsent().length, o = shown && s.orders.find((x) => x.id === shown);
-  const sig = signedOut && !s.alone ? `sign in ${left}` : JSON.stringify([signedOut, tab, cart, shown, online, left, s.letter, s.settings, making().length, waiting().length, s.alone, s.orders.map((x) => [x.id, x.status, x.refused, x.at]), tab === "phone" ? waiting().map(minutes) : 0, o?.status, printed]);
+  const sig = signedOut && !s.alone ? `sign in ${left}` : who ? "who" : JSON.stringify([signedOut, s.name, tab, cart, shown, online, left, s.letter, s.settings, making().length, waiting().length, s.alone, s.orders.map((x) => [x.id, x.status, x.refused, x.at]), tab === "phone" ? waiting().map(minutes) : 0, o?.status, printed]);
   if (sig === drawn) return;
   if (finger || $("[data-armed]")) { late = true; return; }
   drawn = sig;
+  const signed = (r) => { Object.assign(s, { token: r.same ? s.token : r.token, name: r.name, last: r.day === s.day && r.letter === s.letter ? Math.max(s.last, r.last) : r.last, letter: r.letter, day: r.day, alone: false }); signedOut = who = false; save(); render(); sync(); };
+  if (who && !signedOut) {
+    app.replaceChildren(signIn("staff", "Who is selling now?", signed, s.token), h("div", { class: "sign later" }, h("button", { type: "button", onclick: () => { who = false; render(); } }, s.name ? `Back, ${s.name} goes on` : "Back")));
+    return;
+  }
   if (signedOut && !s.alone) {
-    app.replaceChildren(signIn("staff", "Sign in on this Sunmi", (r) => { Object.assign(s, { token: r.token, last: r.day === s.day && r.letter === s.letter ? Math.max(s.last, r.last) : r.last, letter: r.letter, day: r.day, alone: false }); signedOut = false; save(); render(); sync(); }),
+    app.replaceChildren(signIn("staff", "Sign in on this Sunmi", signed),
       h("div", { class: "sign later" }, h("button", { type: "button", onclick: () => { s.alone = true; save(); render(); } }, "No internet? Sell now, sign in later"), h("p", { class: "dim" }, "Every sale is kept on this device and sent after you sign in.")), ...(left ? [h("p", { class: "sign bad" }, `${left} sale(s) are kept on this device and are sent after you sign in.`)] : []));
     return;
   }
@@ -243,7 +248,9 @@ function render() {
   const t = (id, label, d, n) => h("button", { type: "button", class: id === "sell" ? "new" : null, "aria-current": tab === id ? "page" : null, onclick: () => go(id) }, icon(d), h("span", {}, label), n ? h("b", { class: "badge num" }, String(n)) : null);
   app.replaceChildren(h("div", { class: "sell" },
     h("header", { class: "top" },
-      h("div", {}, h("p", {}, s.settings.event, s.letter ? `, Sunmi ${s.letter}` : ""), h("h1", {}, tab === "orders" ? "Orders" : tab === "phone" ? "To pay" : o ? "Paid" : "New order")),
+      h("div", {}, signedOut ? h("p", {}, s.settings.event) : h("button", { type: "button", class: "seller", "aria-label": `${s.name || "Nobody"} is selling. Change the person.`, onclick: () => { who = true; render(); } },
+        icon("M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4 21a8 8 0 0 1 16 0"), h("span", {}, h("u", {}, s.name || "Who is selling?"), s.letter ? `, Sunmi ${s.letter}` : "")),
+        h("h1", {}, tab === "orders" ? "Orders" : tab === "phone" ? "To pay" : o ? "Paid" : "New order")),
       signedOut ? h("button", { type: "button", class: "main in", onclick: () => { s.alone = false; save(); render(); } }, left ? `Sign in to send ${left}` : "Sign in")
         : [online ? null : h("span", { class: "pill bad" }, "Offline"), left ? h("span", { class: "pill num" }, online ? `Sending ${left}` : `${left} kept`) : null],
       h("b", { class: "clock num" }, clock(now()))),
@@ -255,13 +262,15 @@ function render() {
 
 // ---- starting ---------------------------------------------------------------------------------------------------------
 
+// The bill is drawn with these letters. They are read now, so that the first sale has them.
+for (const f of ["600 20px Hanken", "700 20px Hanken", "500 20px Tajawal", "700 20px Tajawal"]) document.fonts?.load(f, "Aع").catch(() => {});
 render(); sync();
 setInterval(sync, 5000); setInterval(render, 20_000); setInterval(tick, 1000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) sync(); });
 addEventListener("online", sync);
 // The app carries this page inside itself (app/build.sh). In a browser the page is kept on the device instead, so it also
 // opens with no internet. A newer version is put aside and shown when nobody is mid-sale.
-const FILES = ["/sell", "/sell.js", "/lib.js", "/start.js", "/receipt.js", "/art.js", "/qr.js", "/glass.css", "/icon.png", "/wordmark.png", "/ground.webp", "/ground-wide.webp", "/dish/tikka-taco.webp", "/fonts/hanken.woff2", "/fonts/cinzel.woff2"];
+const FILES = ["/sell", "/sell.js", "/lib.js", "/start.js", "/receipt.js", "/art.js", "/qr.js", "/glass.css", "/icon.png", "/wordmark.png", "/ground.webp", "/ground-wide.webp", "/dish/tikka-taco.webp", "/fonts/hanken.woff2", "/fonts/cinzel.woff2", "/fonts/tajawal-500.ttf", "/fonts/tajawal-700.ttf"];
 let newer = false;
 async function keep() {
   const box = await caches.open("orbyn-events-1"), all = async () => Promise.all(FILES.map(async (f) => (await box.match(f))?.text() ?? ""));
