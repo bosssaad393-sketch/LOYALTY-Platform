@@ -149,7 +149,10 @@ test("a Sunmi that signs in again goes on from the next number; a removed one is
   await call("remove", { id }, owner);
   assert.equal((await call("sync", { orders: [] }, a)).body.error, "signed_out");
   const again = (await call("login", { role: "staff", pin: "111222" })).body;
-  assert.deepEqual([again.letter, again.last], ["", 8]);
+  assert.deepEqual([again.letter, again.last], ["C", 0], "never a number a signed-out Sunmi may still hold");
+  await db.query("update events.devices set last_seen_at = now() - interval '21 hours' where removed");
+  const next = (await call("login", { role: "staff", pin: "111222" })).body;
+  assert.deepEqual([next.letter, next.last], ["", 8], "after that the letter goes on from its last number");
   assert.equal((await call("pin", { role: "staff", pin: "777888" }, owner)).body.ok, true);
   assert.equal((await call("sync", { orders: [] }, b)).status, 401);
   assert.equal((await call("report", {}, owner)).status, 200);
@@ -202,6 +205,18 @@ test("a phone order: the price is ours, it waits to be paid, and it is no sale u
   const sold = (await call("report", { day: DAY }, owner)).body;
   assert.deepEqual([sold.sales - before.sales, sold.orders - before.orders, sold.methods.benefit.fils - before.methods.benefit.fils], [3 * price, 1, 3 * price]);
   await sync(c, { ...paid(seen), status: "ready", statusAt: new Date(Date.now() + 5).toISOString() });
+  assert.equal((await call("track", { o: o.token })).body.order.status, "ready");
+});
+
+test("one phone order paid on two Sunmis: the second is told, not thanked", async () => {
+  const c = await staffIn(), d = await staffIn(), o = phone(); await call("order", o);
+  const seen = (await sync(c)).orders.find((x) => x.id === o.id), first = paid(seen, "cash");
+  await sync(c, first); await wait(5);
+  const second = paid(seen, "card");
+  assert.deepEqual((await sync(d, second)).refused, [o.id]);
+  assert.deepEqual((await sync(c, first)).saved, [o.id], "the same payment sent twice is fine");
+  const kept = (await sync(d)).orders.find((x) => x.id === o.id);
+  assert.deepEqual((await sync(d, later(kept, "ready"))).saved, [o.id], "the other Sunmi may press Ready");
   assert.equal((await call("track", { o: o.token })).body.order.status, "ready");
 });
 

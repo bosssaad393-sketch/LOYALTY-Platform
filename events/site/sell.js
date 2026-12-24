@@ -30,7 +30,7 @@ const linkOf = (o) => `${location.origin}/o/${o.token}`;
 const byTime = (a, b) => Date.parse(a.at) - Date.parse(b.at);
 const making = () => s.orders.filter((o) => o.status === "making").sort(byTime), ready = () => s.orders.filter((o) => o.status === "ready").sort(byTime);
 /** Ordered on the customer's own phone and not paid yet. */
-const waiting = () => s.orders.filter((o) => o.status === "new").sort((a, b) => byTime(b, a)); // the newest is the one at the counter
+const waiting = () => s.orders.filter((o) => o.status === "new").sort(byTime); // oldest first: a new one must never move the card under somebody's finger
 const unsent = () => s.orders.filter((o) => o.pending), refused = () => s.orders.filter((o) => o.refused);
 
 // ---- selling -----------------------------------------------------------------------------------------------------------
@@ -140,7 +140,7 @@ function phoneView() {
       h("div", { class: "head" }, h("span", { class: "no num" }, `${o.letter}${o.n}`), h("span", { class: "due num" }, `BHD ${bhd(o.total)}`)), what(o),
       h("div", { class: "pay" }, ways((m) => payPhone(o, m), false)),
       h("div", { class: "more" }, h("span", { class: "dim num" }, `Sent ${minutes(o)} min ago`), sure("Remove", "Tap again to remove", () => setStatus(o, "dropped"))))),
-    list.length > 1 ? sure("Remove all of these", `Tap again to remove all ${list.length}`, () => waiting().forEach((o) => setStatus(o, "dropped"))) : null);
+    list.length > 1 ? sure("Remove all of these", `Tap again to remove all ${list.length}`, () => list.forEach((o) => { if (live(o).status === "new") setStatus(o, "dropped"); })) : null);
 }
 
 function doneView(o) {

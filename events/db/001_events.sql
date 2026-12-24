@@ -53,6 +53,7 @@ create table if not exists events.orders (
   ip text, -- fingerprint of the address a phone order came from, only while it waits to be paid
   constraint paid_or_not check ((method is null) = (status in ('new', 'dropped')))
 );
+alter table events.orders add column if not exists ip text;
 create index if not exists orders_day on events.orders (day);
 create index if not exists orders_active on events.orders (created_at) where status in ('new', 'making', 'ready');
 
@@ -111,9 +112,10 @@ begin
   delete from events.tries where ip = p_ip and role = p_role;
   if p_role = 'staff' then
     perform pg_advisory_xact_lock(815001);
-    -- Q is kept for the orders customers make on their own phones.
+    -- Q is kept for the orders customers make on their own phones. A letter used in the last 20 hours is not given again:
+    -- a Sunmi that was signed out may still hold numbers it has not sent.
     select x into l from (select i, case when i = 1 then '' when i <= 26 then chr(64 + i) else chr(64 + (i - 1) / 26) || chr(65 + (i - 1) % 26) end x from generate_series(1, 600) i) q
-      where x <> 'Q' and not exists (select 1 from events.devices where role = 'staff' and not removed and letter = q.x) order by i limit 1;
+      where x <> 'Q' and not exists (select 1 from events.devices where role = 'staff' and letter = q.x and (not removed or last_seen_at > now() - interval '20 hours')) order by i limit 1;
   end if;
   insert into events.devices (role, token_hash, letter) values (p_role, p_token, coalesce(l, 'ZZ')) returning * into d;
   select coalesce(max(n), 0) into nxt from events.orders where day = events.day_of(now()) and letter = d.letter;
@@ -165,6 +167,9 @@ begin
           update events.orders set status = st, status_at = at_, method = o->>'method', created_at = made, device_id = d.id, ip = null, ready_at = case when st in ('ready', 'done') then at_ end where id = old.id;
           if st = 'ready' then ready := ready || old.id; end if;
         end if;
+      elsif old.letter = 'Q' and old.device_id is distinct from d.id and st not in ('new', 'dropped') and made <> old.created_at then
+        -- Paid here as well, while another Sunmi had already taken the money: that Sunmi must be told, not thanked.
+        raise exception 'paid_twice';
       elsif st not in ('new', 'dropped') and old.status <> 'cancelled' and old.status <> st and (st = 'cancelled' or at_ >= old.status_at) then
         update events.orders set status = st, status_at = greatest(at_, old.status_at), ready_at = case when st = 'making' then null when st = 'cancelled' then ready_at else coalesce(ready_at, at_) end where id = old.id;
         if st = 'ready' then ready := ready || old.id; end if;
