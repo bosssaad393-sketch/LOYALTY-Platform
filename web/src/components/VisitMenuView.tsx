@@ -38,7 +38,7 @@ export default function VisitMenuView({ sections: all, labels }: { sections: Men
   useEffect(() => {
     const el = chips.current?.querySelector<HTMLElement>(`[data-id="${at}"]`);
     const bar = chips.current;
-    if (el && bar) bar.scrollTo({ left: el.offsetLeft - bar.clientWidth / 2 + el.clientWidth / 2, behavior: "smooth" });
+    if (el && bar) bar.scrollTo({ left: el.offsetLeft - bar.clientWidth / 2 + el.clientWidth / 2, top: el.offsetTop - bar.clientHeight / 2 + el.clientHeight / 2, behavior: "smooth" });
   }, [at]);
   useEffect(() => {
     const d = dlg.current;

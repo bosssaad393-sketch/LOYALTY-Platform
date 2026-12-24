@@ -135,7 +135,7 @@ export default function TableApp({ token, label, venueName, venueSlug, menu: ini
   useEffect(() => {
     const chip = document.querySelector<HTMLElement>(".tb-chip.on");
     const bar = chip?.parentElement;
-    if (chip && bar) bar.scrollTo({ left: chip.offsetLeft - bar.clientWidth / 2 + chip.clientWidth / 2, behavior: "smooth" });
+    if (chip && bar) bar.scrollTo({ left: chip.offsetLeft - bar.clientWidth / 2 + chip.clientWidth / 2, top: chip.offsetTop - bar.clientHeight / 2 + chip.clientHeight / 2, behavior: "smooth" });
   }, [section]);
 
   // The order sheet: a native dialog, so focus and the Escape key are handled by the browser.
@@ -384,6 +384,31 @@ export default function TableApp({ token, label, venueName, venueSlug, menu: ini
     return t(`status.${r.status}` as "status.new");
   };
 
+  /** The order being put together: in the sheet on a phone, beside the menu on a laptop (wide.css shows that column). */
+  const orderLines = (
+    <>
+      <ul className="tb-sum">
+        {picked.map((i) => (
+          <li key={i.id}>
+            <div className="tb-step">
+              <button type="button" aria-label={t("less", { item: name(i) })} onClick={() => change(i.id, -1)}>−</button>
+              <span aria-live="polite">{qty[i.id]}</span>
+              <button type="button" className="add" aria-label={t("more", { item: name(i) })} onClick={() => change(i.id, 1)}>+</button>
+            </div>
+            <b>{name(i)}</b>
+            <em>{money(unit(i) * qty[i.id])}</em>
+            <div className="tb-lineextra">
+              {choiceRows(i)}
+              <input className="tb-noteinput" type="text" dir="auto" maxLength={80} placeholder={t("notePh")} aria-label={t("noteFor", { item: name(i) })} value={notes[i.id] ?? ""} onChange={(e) => setNotes((x) => ({ ...x, [i.id]: e.target.value }))} />
+            </div>
+          </li>
+        ))}
+      </ul>
+      <div className="tb-sum-total"><span>{t("total")}</span><b>{money(total)}</b></div>
+    </>
+  );
+  const orderSend = <button type="button" className="btn primary" disabled={busy} onClick={() => sendCart()}>{busy ? t("sending") : t("send", { count })}</button>;
+
   return (
     <>
       {/* A visit venue's table code opens a guest page first (card, menu, review): this goes back to it. */}
@@ -458,6 +483,13 @@ export default function TableApp({ token, label, venueName, venueSlug, menu: ini
         )}
       </div>
 
+      <div className={`tb-right${count || tab.rounds.length ? "" : " none"}`}>
+      <aside hidden className="tb-side" aria-label={t("yourOrder")}>
+        <h2 className="tb-h">{t("yourOrder")}</h2>
+        {count > 0 ? orderLines : <p className="tb-sidehint">{t("sideEmpty")}</p>}
+        <div role="alert">{!review && !payOpen && !look && error && <p className="tb-error">{error}</p>}</div>
+        {count > 0 && orderSend}
+      </aside>
       {tab.rounds.length > 0 && (
         <section className="tb-rounds" id="tb-rounds" aria-labelledby="tb-h-rounds">
           <div className="tb-rowhead">
@@ -511,6 +543,7 @@ export default function TableApp({ token, label, venueName, venueSlug, menu: ini
           )}
         </section>
       )}
+      </div>
 
       {switching && (
         <MealSwitch value={pick} onChange={(next) => { setPick(next); const first = forMeal(menu, next)[0]; if (first) setSection(first.id); }} />
@@ -623,26 +656,9 @@ export default function TableApp({ token, label, venueName, venueSlug, menu: ini
         <div className="tb-sheet-in">
           <div className="tb-grip" aria-hidden="true" />
           <h2 className="tb-h" id="tb-h-order">{t("yourOrder")}</h2>
-          <ul className="tb-sum">
-            {picked.map((i) => (
-              <li key={i.id}>
-                <div className="tb-step">
-                  <button type="button" aria-label={t("less", { item: name(i) })} onClick={() => change(i.id, -1)}>−</button>
-                  <span aria-live="polite">{qty[i.id]}</span>
-                  <button type="button" className="add" aria-label={t("more", { item: name(i) })} onClick={() => change(i.id, 1)}>+</button>
-                </div>
-                <b>{name(i)}</b>
-                <em>{money(unit(i) * qty[i.id])}</em>
-                <div className="tb-lineextra">
-                  {choiceRows(i)}
-                  <input className="tb-noteinput" type="text" dir="auto" maxLength={80} placeholder={t("notePh")} aria-label={t("noteFor", { item: name(i) })} value={notes[i.id] ?? ""} onChange={(e) => setNotes((x) => ({ ...x, [i.id]: e.target.value }))} />
-                </div>
-              </li>
-            ))}
-          </ul>
-          <div className="tb-sum-total"><span>{t("total")}</span><b>{money(total)}</b></div>
+          {orderLines}
           {review && <div role="alert">{error && <p className="tb-error" style={{ marginBlock: "0 12px" }}>{error}</p>}</div>}
-          <button type="button" className="btn primary" disabled={busy} onClick={() => sendCart()}>{busy ? t("sending") : t("send", { count })}</button>
+          {orderSend}
           <button type="button" className="tb-more" onClick={() => setReview(false)}>{t("addMore")}</button>
         </div>
       </dialog>

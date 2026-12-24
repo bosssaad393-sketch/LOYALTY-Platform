@@ -230,7 +230,7 @@ export default async function VisitHub({ venue, branchSlug, tableLabel, orderHre
       {own.length > 1 && (
         <p className="hub-branches rv" style={{ "--i": 4 } as CSSProperties}>
           <span>{t("branches")}</span>
-          {own.map((b) => (b.id === here?.id ? <b key={b.id} aria-current="true">{b.name}</b> : <a key={b.id} href={`?b=${encodeURIComponent(b.slug)}`}>{b.name}</a>))}
+          {own.map((b) => { const name = (ar && b.nameAr) || b.name; return b.id === here?.id ? <b key={b.id} aria-current="true">{name}</b> : <a key={b.id} href={`?b=${encodeURIComponent(b.slug)}`}>{name}</a>; })}
         </p>
       )}
       <p className="foot"><PoweredBy text={poweredBy(process.env, locale)} /></p>

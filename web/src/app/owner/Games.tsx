@@ -34,7 +34,7 @@ export default function Games({ call }: { call: Call }) {
           <section className="ow-panel" aria-labelledby="ow-h-gg">
             <h2 className="ow-h" id="ow-h-gg">{t("By game")}</h2>
             <ul className="ow-list">
-              {v.perGame.map((x) => (
+              {v.perGame.filter((x) => x.game !== "bj" || x.plays > 0 /* no longer on the guests' list */).map((x) => (
                 <li key={x.game} className="ow-item">
                   <span className="ow-item-main"><b>{name[x.game]}</b><small>{t("{n} played to the end", { n: x.finished })} · {t("Average play")} {mins(x.avgSeconds)}</small></span>
                   <span className="ow-item-side"><b>{x.plays}</b></span>

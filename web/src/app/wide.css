@@ -1,0 +1,199 @@
+/* The showcase on a laptop (from 1000px): the guest pages, the handheld and the staff pages use the whole screen instead of one phone column.
+   The games have their own page: public/games/style.css. */
+@media (min-width: 1000px) {
+  html.show { --w-edge: rgb(var(--gold-rgb) / 0.3); --w-rule: rgb(var(--gold-rgb) / 0.18); --w-page: 1120px; --w-card: 430px; --w-row: 100px; }
+
+  /* The owner's "Being ordered now" card: dark glass, a fine frame, the cyan edge on the reading side. */
+  html.show :is(.hub > .hub-sheet, .tb-side, .tb-rounds, .vp .vq, .bk > .pane, .door-fb .panel, .app:has(.clauses) > .pane, .app:has(.jp) > .pane, .meal-card, .tb-sheet, .mn-dlg, .sh-tile, .dv-row) {
+    border: 1px solid var(--w-edge); border-inline-start: 3px solid var(--gold); border-radius: var(--r-tight);
+  }
+
+  /* ---- guest pages: the way back and the languages at the top, the small print at the bottom, the page itself in the middle */
+  html.show main.app:is(.hub, .bk, .vp, :has(.jp), :has(.clauses)) { position: relative; display: grid; align-content: center; column-gap: 72px; width: min(var(--w-page), 100% - 96px); min-height: 100vh; padding: 88px 0 68px; }
+  html.show main.app:is(.hub, .bk, .vp, :has(.jp), :has(.clauses)) > * { min-width: 0; }
+  html.show main.app:is(.hub, .bk, .vp, :has(.jp)) > .hub-bar { position: absolute; inset-block-start: 24px; inset-inline: 0; margin: 0; }
+  html.show main.app:is(.hub, .bk, .vp, :has(.jp), :has(.clauses)) > .foot { position: absolute; inset-block-end: 24px; inset-inline: 0; margin: 0; }
+
+  /* the table's first page: the greeting across, then the card and its buttons beside what the guest can ask for */
+  html.show .app.hub:not(:has(.door-fb)) { grid-template-columns: var(--w-card) minmax(0, 1fr); grid-template-rows: auto fit-content(1px) auto; }
+  html.show .hub > .hub-head { grid-column: 1 / -1; grid-row: 1; padding: 0; }
+  html.show .hub .hub-name { font-size: 62px; }
+  html.show .hub .hub-name:not(.ar) { line-height: 1; }
+  html.show .hub .hub-title.long .hub-name { font-size: 48px; }
+  html.show .hub .hub-lead { max-width: none; margin-block-start: 8px; }
+  html.show .hub > .hub-branches { grid-column: 2; grid-row: 1; place-self: end; margin: 0; }
+  html.show .hub > .hub-hero { grid-column: 1; grid-row: 2; }
+  html.show .hub > .hub-act { grid-column: 1; grid-row: 3; }
+  html.show .hub > .hub-sheet { grid-column: 2; grid-row: 2 / span 2; align-self: start; margin: 24px 0 0; }
+  html.show .hub > .hub-sheet > .hub-row:not(.hub-wifi), html.show .hub > .hub-sheet > .hub-wifi > summary { min-height: var(--w-row); padding-inline: 26px; grid-template-columns: 24px minmax(0, 1fr) 18px; gap: 20px; }
+  html.show .hub > .hub-sheet > .hub-row + .hub-row::before { inset-inline: 26px; background: var(--w-rule); }
+  html.show .hub > .hub-sheet .hub-wifi-in { padding-inline: 70px 26px; }
+  html.show .hub > .hub-sheet .hub-tx b { font-size: 19px; }
+
+  /* join, book, feedback: the words (and the card) on one side, the whole form on the other */
+  html.show .app:is(:has(.jp), .bk) { grid-template-columns: minmax(0, 1fr) minmax(0, 500px); }
+  html.show .app:has(.jp) > :is(.rv, .jn-invited, .jp), html.show .bk > .vh { grid-column: 1; }
+  html.show .app:is(:has(.jp), .bk) > .pane { grid-column: 2; grid-row: 1 / span 3; align-self: center; margin: 0; padding: 28px 30px; }
+  html.show .app:is(:has(.jp), .bk) .vh { padding: 0; text-align: start; }
+  html.show .app:is(:has(.jp), .bk) .vh-title, html.show .door-fb > .fb-title { margin: 0; font: 400 52px/1.08 var(--display, var(--serif)); }
+  html.show [lang="ar"] .vh-title, html.show [lang="ar"] .fb-title { font-family: var(--display-arabic), var(--serif); line-height: 1.35; }
+  html.show .app:is(:has(.jp), .bk) .vh-sub, html.show .door-fb > .fb-private { max-width: 36ch; margin: 14px 0 0; font-size: 18px; line-height: 1.5; text-align: start; }
+  html.show .app:has(.jp) > .jp { width: 100%; max-width: 560px; margin-block-start: 26px; }
+  html.show .bk > .vh { grid-row: 1 / span 3; align-self: center; }
+  html.show .bk .bk-form { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px 14px; }
+  html.show .bk .bk-form > :is(.bk-two, .bk-err, .btn, .note, :has([name="note"], textarea)) { grid-column: 1 / -1; }
+  html.show .app.hub:has(.door-fb) { grid-template-columns: minmax(0, 1fr); }
+  html.show .hub > .door-fb { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 500px); column-gap: 72px; align-content: center; margin: 0; }
+  html.show .door-fb > .fb-title { align-self: end; }
+  html.show .door-fb > .panel { grid-column: 2; grid-row: 1 / span 2; margin: 0; padding: 28px 30px; }
+
+  /* the terms: the title stays, the clauses read in two columns */
+  html.show .app:has(.clauses) { grid-template-columns: 300px minmax(0, 1fr); column-gap: 56px; padding-block-start: 48px; }
+  html.show .app:has(.clauses) > .vh { grid-column: 1; align-self: start; position: sticky; inset-block-start: 40px; padding: 0; text-align: start; }
+  html.show .app:has(.clauses) .vh-crest { margin-inline: 0; }
+  html.show .app:has(.clauses) > .pane { grid-column: 2; margin: 0; padding: 32px 34px; }
+  html.show .app .clauses { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px 40px; }
+  html.show .app:has(.clauses) > .pane > .btn { width: auto; align-self: flex-start; justify-self: start; padding-inline: 34px; }
+
+  /* the guest's card: the card and its code stay on one side, the gifts and the branches on the other */
+  html.show .app.vp { grid-template-columns: 460px minmax(0, 1fr); grid-template-rows: repeat(9, auto) 1fr; align-content: start; }
+  html.show .vp > :not(.hub-bar, .foot) { grid-column: 2; }
+  html.show .vp > .vc-wrap { grid-column: 1; grid-row: 1 / -1; align-self: start; position: sticky; inset-block-start: 24px; margin: 0; }
+
+  /* Arabic: a number or an English address starts under its label, on the right */
+  html.show [dir="rtl"] :is(.vq-code b, .bk-facts dd, .pl-addr, .hub-wifi-in dd) { text-align: right; }
+
+  /* ---- the menu: one line at the top, the categories down one side, the dishes in the middle, the order beside them */
+  html.show .app:is(.tb, .mn) { display: grid; grid-template-rows: minmax(56px, auto) repeat(60, auto) 1fr; column-gap: 28px; align-items: start; width: min(1560px, 100% - 64px); min-height: 100vh; padding: 16px 0 32px; }
+  html.show .app.tb { grid-template-columns: 196px minmax(0, 1fr) 330px; }
+  html.show .app.mn { grid-template-columns: 210px minmax(0, 1fr); }
+  html.show .app:is(.tb, .mn) > * { grid-column: 2; min-width: 0; }
+  html.show .tb > :is(.tb-back, .tb-head, .lang-row, .tb-calls) { grid-row: 1; align-self: center; margin: 0; }
+  html.show .tb > .tb-back { grid-column: 1; }
+  html.show .tb > .tb-head { justify-self: start; }
+  html.show .tb > .lang-row { justify-self: end; }
+  html.show .tb > .tb-calls { grid-column: 3; }
+  html.show .mn > .hub-bar { grid-column: 1 / -1; grid-row: 1; align-self: center; }
+  html.show .mn > .mn-title { grid-row: 1; align-self: center; justify-self: start; margin: 0; font-size: 40px; }
+  html.show .mn > .meal-ask { grid-column: 1 / -1; }
+
+  html.show .tb > .tb-chips, html.show .mn > .mn-chips {
+    grid-column: 1; grid-row: 2 / -1; position: sticky; inset-block-start: 16px; flex-direction: column; gap: 2px; max-height: calc(100vh - 104px); margin: 16px 0 0; padding: 8px; overflow: hidden auto;
+    border: 1px solid var(--w-edge); border-radius: var(--r-tight); background: var(--g-sheen), var(--g-tint); -webkit-backdrop-filter: var(--g-blur); backdrop-filter: var(--g-blur);
+  }
+  html.show .app :is(.tb-chip, .mn-chip) { flex: none; min-height: 40px; padding: 6px 12px; border: 0; border-inline-start: 3px solid transparent; border-radius: 10px; background: none; color: var(--muted); font-size: 15px; line-height: 1.25; white-space: normal; }
+  html.show .app :is(.tb-chip, .mn-chip):hover { background: rgb(255 255 255 / 0.06); color: var(--text); }
+  html.show .app :is(.tb-chip, .mn-chip).on { border-inline-start-color: var(--gold); background: rgb(var(--gold-rgb) / 0.12); color: var(--text); }
+  html.show .app :is(.tb-chip, .mn-chip):focus-visible { outline: 2px solid var(--text); outline-offset: -2px; }
+
+  html.show .app:is(.tb, .mn) > .meal { margin: 16px 0 0; }
+  html.show .tb > .tb-cat { margin-block-start: 26px; scroll-margin-block-start: 20px; }
+  html.show .mn > .mn-sec { margin-block-start: 28px; scroll-margin-block-start: 20px; }
+  html.show .tb .tb-items, html.show .mn .mn-list { grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 12px; }
+  html.show .mn .mn-list { display: grid; border: 0; border-radius: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; overflow: visible; }
+  html.show .mn .mn-row { border: 1px solid var(--g-line); border-radius: var(--r-md); background: var(--g-sheen), var(--g-tint); overflow: hidden; }
+  html.show .mn .mn-row::before { display: none; }
+  html.show .mn .mn-hit { height: 100%; }
+  html.show .tb .tb-item:hover, html.show .mn .mn-row:hover { border-color: var(--w-edge); }
+  html.show .tb .tb-item.picked { border-color: var(--gold); }
+
+  /* "Choose your menu": three large tiles side by side */
+  html.show .tb > .meal-ask { grid-column: 1 / 3; }
+  html.show .tb:has(> .tb-right.none) > .meal-ask, html.show .tb:has(> .meal-ask) > .foot { grid-column: 1 / -1; }
+  html.show .tb:has(> .meal-ask) > .tb-right.none { display: none; }
+  html.show .app:is(.tb, .mn) > .meal-ask { display: grid; align-content: center; min-height: calc(100vh - 190px); margin: 0; }
+  html.show .app .meal-ask-h { font-size: 34px; }
+  html.show .app .meal-ask-list { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-block-start: 22px; }
+  html.show .app .meal-card { min-height: clamp(220px, 42vh, 420px); padding: 26px 28px; align-items: flex-end; }
+  html.show .app .meal-card b { font-size: 34px; }
+  html.show .app .meal-card svg { width: 26px; height: 26px; margin-block-end: 6px; }
+  html.show .app .meal-card:hover { background: rgb(var(--gold-rgb) / 0.12); }
+
+  /* the order beside the menu: the list scrolls, the total and Send stay in view; the tab sits under it */
+  html.show .tb > .tb-right { grid-column: 3; grid-row: 2 / -1; position: sticky; inset-block-start: 16px; display: flex; flex-direction: column; gap: 14px; max-height: calc(100vh - 104px); margin-block-start: 16px; }
+  html.show .tb .tb-side { display: flex !important; flex-direction: column; gap: 12px; padding: 18px; background: var(--surface); }
+  html.show .tb .tb-side:has(.tb-sum) { min-height: 270px; }
+  html.show .tb-side .tb-error { margin: 0; }
+  html.show .tb-side > .btn.primary { flex: none; width: 100%; min-height: 52px; }
+  html.show .tb-side .tb-sidehint { margin: 0; padding-block-start: 12px; border-block-start: 1px solid var(--w-rule); color: var(--muted); font-size: 15px; line-height: 1.45; }
+  html.show .tb-side .tb-sum { min-height: 0; margin: 0 -10px; padding: 0 10px; overflow: hidden auto; border-block: 1px solid var(--w-rule); }
+  html.show .tb-side .tb-sum li { grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; padding-block: 12px; border-block-end-color: var(--w-rule); }
+  html.show .tb-side .tb-sum li:last-child { border-block-end: 0; }
+  html.show .tb-side .tb-sum b { grid-row: 1; grid-column: 1; }
+  html.show .tb-side .tb-sum em { grid-row: 1; grid-column: 2; color: var(--text); }
+  html.show .tb-side .tb-sum .tb-step { grid-row: 2; grid-column: 1 / -1; justify-self: start; }
+  html.show .tb-side .tb-sum-total { flex: none; padding-block: 0; }
+  html.show .tb .tb-rounds { flex: 0 1 auto; min-height: 150px; margin: 0; overflow: hidden auto; }
+  html.show .tb .tb-round { border-block-start-color: var(--w-rule); }
+  html.show .tb :is(.tb-chips, .tb-sum, .tb-rounds), html.show .mn .mn-chips { scrollbar-width: thin; scrollbar-color: rgb(255 255 255 / 0.22) transparent; }
+  html.show .tb > .tb-bar, html.show .tb:not(:has(> .meal-ask)) > [role="alert"] { display: none; }
+
+  /* one dish, or paying: a window in the middle, the photo beside the choices */
+  html.show .tb-sheet { inset: 0; width: min(480px, 100vw - 64px); height: fit-content; max-height: min(86vh, 720px); margin: auto; }
+  html.show .tb-sheet .tb-grip { display: none; }
+  html.show .tb-sheet .tb-sheet-in { padding: 24px 26px; }
+  html.show .tb-look:has(.tb-lookphoto) { width: min(900px, 100vw - 64px); }
+  html.show .tb-look .tb-sheet-in:has(.tb-lookphoto) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: repeat(9, auto) 1fr auto; column-gap: 28px; align-items: start; min-height: 440px; padding-block: 0; padding-inline: 0 26px; }
+  html.show .tb-look .tb-sheet-in:has(.tb-lookphoto) > * { grid-column: 2; }
+  html.show .tb-look .tb-sheet-in > .tb-lookphoto { grid-column: 1; grid-row: 1 / -1; align-self: stretch; position: sticky; inset-block-start: 0; width: 100%; height: 100%; min-height: 440px; max-height: min(86vh - 2px, 718px); margin: 0; aspect-ratio: auto; }
+  html.show .tb-look .tb-sheet-in:has(.tb-lookphoto) > .tb-h { margin-block-start: 26px; padding-inline-end: 44px; font-size: 28px; }
+  html.show .tb-look .tb-sheet-in > .tb-lookx { inset-block-start: 16px; inset-inline-end: 16px; background: rgb(255 255 255 / 0.1); }
+  html.show .tb-look .tb-sheet-in:has(.tb-lookphoto) > .tb-lookadd { grid-row: -2; align-self: end; margin-inline: 0; padding: 14px 0 20px; }
+  html.show .mn-dlg { width: min(480px, 100vw - 64px); }
+  html.show .mn-dlg:has(.mn-dlg-ph) { width: min(860px, 100vw - 64px); }
+  html.show .mn-dlg-in:has(.mn-dlg-ph) { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); grid-template-rows: 1fr auto; }
+  html.show .mn-dlg-in > .mn-dlg-ph { grid-row: 1 / -1; height: 100%; min-height: 420px; max-height: 80vh; aspect-ratio: auto; }
+  html.show .mn-dlg-in:has(.mn-dlg-ph) .mn-dlg-tx { align-content: start; padding: 30px 30px 8px; }
+  html.show .mn-dlg-in:has(.mn-dlg-ph) .mn-dlg-x { width: auto; margin: 16px 30px 28px; }
+
+  /* ---- the staff door and My HR */
+  html.show .app.staff:has(.sh-grid) { width: min(1180px, 100% - 96px); padding-block-start: clamp(28px, 12vh, 140px); }
+  html.show .staff .sh-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; }
+  html.show .staff .sh-tile { min-height: 200px; padding: 20px; align-content: end; }
+  html.show .staff .sh-tile:hover { background: rgb(var(--gold-rgb) / 0.12); }
+  html.show .staff .sh-tile small { font-size: 14px; line-height: 1.4; }
+  html.show main.me { max-inline-size: 1120px; grid-template-columns: minmax(0, 360px) minmax(0, 1fr); align-items: start; padding-block-start: 32px; }
+  html.show main.me > :is(.me-head, .ow-empty, .ow-msg) { grid-column: 1 / -1; }
+  html.show .me input[type="date"] { color-scheme: dark; }
+
+  /* ---- the waiter's handheld: cards in a grid, eight tables across, the bar in the middle, a table beside the floor */
+  html.show .dv { --w-side: max(24px, (100% - 1280px) / 2); }
+  html.show .dv > .dv-top { padding-inline: var(--w-side); }
+  html.show .dv > .dv-body, html.show .dv > .dv-msgs { max-width: none; padding-inline: var(--w-side); }
+  html.show .dv .dv-list { grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 12px; }
+  html.show .dv .dv-row { height: 100%; align-content: start; gap: 10px; padding: 16px; background: var(--surface); }
+  html.show .dv .dv-row:hover:not(:disabled) { border-color: rgb(var(--gold-rgb) / 0.6); }
+  html.show .dv .dv-row.late { border-inline-start-color: var(--bad); }
+  html.show .dv .dv-rowhead { padding-block-end: 12px; border-block-end: 1px solid var(--w-rule); }
+  html.show .dv .dv-filters { margin-block: 8px 18px; gap: 8px; }
+  html.show .dv .dv-filters button { flex: none; padding-inline: 22px; }
+  html.show .dv .dv-tiles { grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 10px; }
+  html.show .dv .dv-tile { min-height: 104px; padding: 12px; }
+  html.show .dv .dv-tile .tl-mark { position: static; grid-row: 2; justify-self: start; align-self: start; font-size: 12px; }
+  html.show .dv .dv-more { max-width: 620px; margin-inline: auto; }
+  html.show .dv > .dv-tabs { inset-inline: 0; inset-block-end: 16px; width: 560px; margin-inline: auto; padding: 0 8px; border: 1px solid var(--w-edge); border-radius: 22px; }
+  html.show .dv > .dv-toast { width: 560px; margin-inline: auto; inset-inline: 0; inset-block-end: 100px; }
+  html.show .dv > .dv-sheet { inset-inline-start: auto; width: 460px; border-inline-start: 1px solid var(--w-edge); }
+  html.show .dv:has(> .dv-sheet) > .dv-top { padding-inline: 24px; }
+  html.show .dv:has(> .dv-sheet) > .dv-body { padding-inline: 24px 484px; }
+  html.show .dv:has(> .dv-sheet) > .dv-tabs, html.show .dv:has(> .dv-sheet) > .dv-toast { inset-inline-end: 460px; }
+  html.show .dv:has(> .dv-sheet) .dv-tiles { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); }
+
+  /* ---- the till: a tile keeps its bill to two lines, and the two pickers in Take order stand apart */
+  html.show .tl-orderpick .tl-tiles + .tl-sub { margin-block-start: 22px; }
+  html.show .tl:not(.dv) .tl-floor .tl-tiles { grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)); }
+  html.show .tl:not(.dv) .tl-floor .tl-ttotal { text-wrap: balance; }
+}
+
+/* a small laptop: the table's name keeps clear of the languages, and the first page fits without scrolling */
+@media (min-width: 1000px) and (max-width: 1199px) {
+  html.show .tb > .tb-head .tb-crest { display: none; }
+}
+@media (min-width: 1000px) and (max-height: 800px) {
+  html.show main.app.hub:not(:has(.door-fb)) { padding: 76px 0 60px; }
+}
+
+/* a desktop screen: the same pages, a size larger */
+@media (min-width: 1700px) {
+  html.show { --w-page: 1290px; --w-card: 500px; --w-row: 112px; }
+}

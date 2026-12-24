@@ -106,7 +106,7 @@ p.tb-card { cursor: default; }
   .tb-pop { display: inline-block; animation: tb-pop var(--t-med) var(--ease); }
   @keyframes tb-pop { 40% { transform: scale(1.12); color: var(--gold2); } }
   .tb-round.fresh { animation: tb-fresh 2.4s var(--ease); }
-  @keyframes tb-fresh { 0%, 30% { background: color-mix(in srgb, var(--ok) 12%, transparent); } 100% { background: transparent; } }
+  @keyframes tb-fresh { 0%, 30% { background: color-mix(in srgb, var(--ok) 12%, transparent); box-shadow: 0 0 0 10px color-mix(in srgb, var(--ok) 12%, transparent); } 100% { background: transparent; box-shadow: 0 0 0 10px transparent; } }
   .tb-step button { transition: transform var(--t-fast) var(--ease); }
   .tb-step button:active { transform: scale(0.92); }
 }

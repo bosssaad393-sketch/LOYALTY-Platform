@@ -11,6 +11,8 @@ import WallLoop from "@/components/WallLoop";
 import ShowGuard from "@/components/ShowGuard";
 import { showcase } from "@/lib/demo";
 import "@/components/motion.css";
+import "./wide.css";
+import "./phone.css";
 import { brandColors, brandFinish, brandFont, brandName, brandStyle, brandVenue, usesOrbynLook } from "@/lib/brand";
 
 // The client's name, colours and venue come from environment variables (src/lib/brand.ts, .env.example).

@@ -8,6 +8,7 @@ import { bahrainTime, filsMoney } from "@/lib/format";
 import { minutesBetween } from "@/lib/table/rules";
 import { tx } from "@/lib/uiArabic";
 import { LangToggle, UiLangProvider, useT, type T, type UiLang } from "@/lib/uiLang";
+import PhoneBar from "@/components/PhoneBar";
 import OrderSheet from "./OrderSheet";
 import BillTools from "./BillTools";
 import PaySheet from "./PaySheet";
@@ -92,7 +93,7 @@ function Sure({ label, again, className, disabled, onSure }: { label: string; ag
 
 /** "1 h 20" or "45 min", as the old POS showed how long each table has been sitting. */
 function openText(t: T, m: number): string {
-  return m < 60 ? t("{n} min", { n: m }) : t("{h} h {m}", { h: Math.floor(m / 60), m: String(m % 60).padStart(2, "0") });
+  return m < 60 ? t("{n} min", { n: m }).replace(" ", "\u00a0") : t("{h} h {m}", { h: Math.floor(m / 60), m: String(m % 60).padStart(2, "0") });
 }
 
 /** The state of a tile in words, so it never rests on colour alone. */
@@ -565,6 +566,17 @@ function TillScreen({ venue, role, locked: startLocked = false }: { venue: strin
         </div>
       )}
 
+      <PhoneBar items={[
+        { label: t("Orders"), icon: "list", on: board === "cards", badge: data?.orders.length, onPress: () => setBoard("cards") },
+        { label: t("Tables"), icon: "grid", on: board === "tables", badge: data?.calls.length, onPress: () => setBoard("tables") },
+        { label: t("Take order"), icon: "plus", main: true, off: !data, onPress: () => setTaking(selected) },
+        { label: t("Scan card"), icon: "scan", onPress: () => setScan(true) },
+      ]}>
+        {bookingsOn && <button type="button" onClick={() => setDiary(null)}>{t("Reservations")}{requests > 0 && <b>{requests}</b>}</button>}
+        {data?.till?.features.shifts && <a href="/staff/shift">{data.till.shift ? t("Shift Z{n}", { n: data.till.shift.zNo }) : t("Open shift")}</a>}
+        <LangToggle className="" staff />
+        <button type="button" onClick={() => { setLocked(true); setData(null); void lockTables(); }}>{t("Lock")}</button>
+      </PhoneBar>
       {scan && <ScanSheet role={role} onClose={closeScan} />}
       {diary !== undefined && data && <Reservations tables={data.tables} forTable={diary} onClose={closeDiary} onChanged={() => void load()} onLocked={() => { setDiary(undefined); setLocked(true); setData(null); }} />}
       {taking !== undefined && data && (

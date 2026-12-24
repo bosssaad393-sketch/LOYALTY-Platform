@@ -19,8 +19,13 @@ export type T = ((en: string, vars?: Record<string, string | number>) => string)
 const fill = (s: string, vars?: Record<string, string | number>) =>
   vars ? s.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m)) : s;
 
+/** After a 1: "1 item", not "1 items"; in Arabic the words "one item" without the figure. */
+const ONE: Record<string, string> = { items: "item", ingredients: "ingredient", guests: "guest", people: "person", days: "day", bills: "bill", shifts: "shift", dishes: "dish", supplies: "supply", records: "record", rounds: "round", options: "option", bookings: "booking" };
+const ONE_AR: Record<string, string> = { "أصناف": "صنف واحد", "أطباق": "طبق واحد", "طلبات": "طلب واحد", "فواتير": "فاتورة واحدة", "ضيوف": "ضيف واحد", "ورديات": "وردية واحدة", "مكونات": "مكوّن واحد", "سجلات": "سجل واحد", "خيارات": "خيار واحد", "أيام": "يوم واحد", "مستلزمات": "مادة واحدة" };
+const single = (s: string, vars?: Record<string, string | number>) => (String(vars?.n) === "1" ? s.replace(/\{n\} ([^\s"·.,،()]+)(?=$|[\s·.,،()])/g, (m, w: string) => (ONE[w] ? `{n} ${ONE[w]}` : ONE_AR[w] ?? m)) : s);
+
 export function makeT(lang: UiLang): T {
-  const t = ((en: string, vars?: Record<string, string | number>) => fill(lang === "ar" ? AR[en] ?? en : en, vars)) as T;
+  const t = ((en: string, vars?: Record<string, string | number>) => fill(single(lang === "ar" ? AR[en] ?? en : en, vars), vars)) as T;
   t.lang = lang;
   t.dir = lang === "ar" ? "rtl" : "ltr";
   t.locale = lang === "ar" ? "ar-BH" : "en-GB";

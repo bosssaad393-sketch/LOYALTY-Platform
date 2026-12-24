@@ -47,7 +47,7 @@ const SOLD_OUT = new Set(["Karkade Rose", "French Coffee"]);
 
 const OPTION_GROUPS: Row[] = [
   { id: BREADS, name_en: "Choose your bread", name_ar: "اختر الخبز", multi: false, min_pick: 1, max_pick: 1, options: [{ en: "Tanoor bread", ar: "خبز تنور" }, { en: "Saj bread", ar: "خبز صاج" }, { en: "Brown bread", ar: "خبز أسمر" }] },
-  { id: ADDONS, name_en: "Add to it", name_ar: "إضافات", multi: true, min_pick: 0, max_pick: 4, options: [{ en: "Halloumi", ar: "حلوم", fils: 600, max: 2 }, { en: "Extra egg", ar: "بيضة إضافية", fils: 300, max: 2 }, { en: "Cheddar", ar: "شيدر", fils: 400 }, { en: "No onion", ar: "بدون بصل", no: true }] },
+  { id: ADDONS, name_en: "Add to it", name_ar: "إضافات", multi: true, min_pick: 0, max_pick: 4, options: [{ en: "Halloumi", ar: "حلوم", fils: 600, max: 2 }, { en: "Extra egg", ar: "بيضة إضافية", fils: 300, max: 2 }, { en: "Cheddar", ar: "شيدر", fils: 400 }, { en: "onion", ar: "بصل", no: true }] },
   { id: SIDES, name_en: "Choose your side", name_ar: "اختر الطبق الجانبي", multi: false, min_pick: 1, max_pick: 1, options: [{ en: "White rice", ar: "أرز أبيض" }, { en: "Muhammer rice", ar: "أرز محمر", fils: 500 }, { en: "French fries", ar: "بطاطس مقلية" }] },
   { id: SAUCES, name_en: "Sauces", name_ar: "الصلصات", multi: true, min_pick: 0, max_pick: 3, options: [{ en: "Garlic", ar: "ثوم", fils: 200 }, { en: "Tahini", ar: "طحينة", fils: 200 }, { en: "Hot sauce", ar: "صلصة حارة" }] },
   { id: SUGAR, name_en: "Sugar", name_ar: "السكر", multi: false, min_pick: 1, max_pick: 1, options: [{ en: "Normal", ar: "عادي" }, { en: "Less sugar", ar: "سكر قليل" }, { en: "No sugar", ar: "بدون سكر" }] },

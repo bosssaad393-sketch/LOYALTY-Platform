@@ -1,6 +1,6 @@
 // Hands every request to the running system until the closing time. After that nothing is handed on, and index.html (the closing page) shows.
 export const config = { matcher: '/(.*)', runtime: 'nodejs' };
-const CLOSES = Date.parse('2026-12-24T23:30:00+03:00');
+const CLOSES = Date.parse('2026-12-25T00:30:00+03:00');
 const SYSTEM = 'https://sb-2z028j6iwoc7.vercel.run';
 
 export default function middleware(request) {

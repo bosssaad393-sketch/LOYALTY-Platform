@@ -47,7 +47,7 @@ export default function HrCost({ call }: { call: Call }) {
             {cost === 0 && <p className="ow-empty">{t("No wages entered yet. Add the monthly wage on each employee's file.")}</p>}
             <table className="rp-table">
               <thead><tr><th>{t("Date")}</th><th>{t("Bills")}</th><th>{t("Sales")}</th><th>{t("Staff cost")}</th><th>{t("Of sales")}</th><th aria-hidden="true" /></tr></thead>
-              <tbody>{rows.map((r) => <tr key={r.day}><th>{dateText(r.day, t)}</th><td>{r.bills}</td><td dir="ltr">{money(r.sales)}</td><td dir="ltr">{money(r.cost)}</td><td dir="ltr">{pct(r.cost, r.sales)}</td><td className="hr-bar"><i aria-hidden="true"><em style={{ inlineSize: `${r.sales > 0 ? Math.min(100, (r.cost / r.sales / worst) * 100) : 0}%` }} /></i></td></tr>)}</tbody>
+              <tbody>{rows.map((r) => <tr key={r.day}><th>{dateText(r.day, t)}</th><td data-l={t("Bills")}>{r.bills}</td><td data-l={t("Sales")} dir="ltr">{money(r.sales)}</td><td data-l={t("Staff cost")} dir="ltr">{money(r.cost)}</td><td data-l={t("Of sales")} dir="ltr">{pct(r.cost, r.sales)}</td><td className="hr-bar"><i aria-hidden="true"><em style={{ inlineSize: `${r.sales > 0 ? Math.min(100, (r.cost / r.sales / worst) * 100) : 0}%` }} /></i></td></tr>)}</tbody>
             </table>
           </section>
         </>

@@ -43,6 +43,7 @@ main{flex:1;display:flex;flex-direction:column;background:var(--felt);position:r
 .tile span{font-size:13px;color:var(--mute);line-height:1.3}
 .tile:hover{border-color:rgba(20,241,233,.5)}
 .tile:active{background:var(--g3)}
+@media (max-width:999px){.tile{border-inline-start:3px solid var(--au)}.tile:last-child:nth-child(odd){grid-column:1/-1;aspect-ratio:auto;height:132px}}
 /* cards */
 .card{--w:62px;width:var(--w);height:calc(var(--w)*1.4);border-radius:calc(var(--w)*.1);background:var(--iv);color:var(--ink);position:relative;box-shadow:0 1px 2px rgba(0,0,0,.4),0 6px 14px rgba(0,0,0,.35);flex:none;font-family:system-ui,sans-serif;overflow:hidden;transition:transform .18s var(--ease),box-shadow .18s}
 .card.r{color:var(--red)}
@@ -165,3 +166,47 @@ main{flex:1;display:flex;flex-direction:column;background:var(--felt);position:r
 .bigcode{font:800 56px/1 var(--ff);letter-spacing:.3em;padding-inline-start:.3em;color:var(--au);margin:6px 0 10px;text-shadow:0 0 24px rgba(20,241,233,.35)}
 .res.mine{color:var(--au)}
 .xo button:disabled{cursor:default}
+
+
+/* on a laptop: every game in one look, the board on one side and the score on the other */
+@media(min-width:1000px){
+:root{--page:min(1180px,100% - 96px);--edge:1px solid rgba(20,241,233,.3)}
+.bar{padding-inline:max(48px,(100% - 1180px)/2)}
+.brand{font-size:18px}
+.lobby{width:var(--page);margin:auto;padding:24px 0}
+.hero{height:clamp(200px,34vh,340px);border-radius:16px;background-position:center 72%}
+.hero .ht{inset:auto 28px 24px}
+.tiles{grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}
+.tile{aspect-ratio:auto;height:clamp(220px,34vh,320px);padding:20px;border:var(--edge);border-inline-start:3px solid var(--au);border-radius:16px}
+.tile .art{inset:20px 20px auto auto;width:180px;height:120px}
+[dir=rtl] .tile .art{inset:20px auto auto 20px}
+.tile .art :is(.dom,.card){zoom:1.5}
+.tile b{font-size:23px}
+.tile span{font-size:14.5px}
+.opts{width:480px;margin:auto;padding:28px 30px;border:var(--edge);border-inline-start:3px solid var(--au);border-radius:16px;background:rgba(255,255,255,.045)}
+.joinbox .row{padding:0}
+.waitbox{margin:auto;padding:36px 60px;border:var(--edge);border-inline-start:3px solid var(--au);border-radius:16px;background:rgba(255,255,255,.045)}
+main:has(>.xo){display:grid;grid-template-columns:min(560px,100vh - 150px,50vw) min(340px,32vw);grid-template-rows:1fr auto auto auto 1fr;justify-content:center;column-gap:72px}
+main>.xo{grid-row:1/-1;align-self:center;width:100%;margin:0;gap:12px}
+main:has(>.xo)>:is(.score,.res,.row){grid-column:2;padding-inline:0}
+main:has(>.xo)>.score{grid-row:2;gap:10px;padding-block:0}
+main:has(>.xo)>.score>div{max-width:none;padding:16px 6px}
+main:has(>.xo)>.res{grid-row:3;margin:26px 0;font-size:26px;text-align:start}
+main:has(>.xo)>.row{grid-row:4;justify-content:flex-start}
+.info,.table4,.bj{width:var(--page);margin-inline:auto}
+.info{padding:14px 0;font-size:16px}
+.info b{font-size:26px}
+.card{--w:88px}
+.table4{grid-template-columns:150px minmax(0,1fr) 150px;padding:14px 0}
+.av{width:56px;height:56px;font-size:20px}
+.seat{font-size:15px}
+.seat .say{font-size:14px}
+.trick{width:300px;height:260px}
+.trick .card{--w:80px}
+.dom{--s:30px}
+.domhand .dom{--s:40px}
+.bjcards .card{--w:92px;margin-inline-start:-34px}
+.bj{padding:18px 0 28px}
+.sheet-wrap{place-items:center}
+.sheet{padding:28px 30px;border:var(--edge);border-inline-start:3px solid var(--au);border-radius:16px}
+}

@@ -1,5 +1,6 @@
 "use client";
 
+import PhoneBar from "@/components/PhoneBar";
 import TablesLock from "../TablesLock";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { bahrainDay, bahrainTime } from "@/lib/format";
@@ -65,6 +66,7 @@ function StockScreen({ venue, isManager, locked: startLocked = false }: { venue:
 
   if (locked) return <TablesLock venue={venue} onOpen={() => { setLocked(false); void load(); }} />;
   const low = data ? data.items.filter((s) => isLow(s) || isOut(s)) : [];
+  const toBuy = data ? shoppingList(data.items).reduce((n, g) => n + g.lines.length, 0) : 0;
   return (
     <div className="tl sh" dir={t.dir} lang={t.lang}>
       <header className="tl-top">
@@ -79,14 +81,20 @@ function StockScreen({ venue, isManager, locked: startLocked = false }: { venue:
         <p className="tl-banner">{t("Stock needs the update on the database first (migration 0051).")}</p>
       ) : (
         <main className="sh-body">
+          <PhoneBar items={[
+            { label: t("Overview"), icon: "home", on: tab === "overview", onPress: () => setTab("overview") },
+            { label: t("On hand"), icon: "box", on: tab === "stock", onPress: () => setTab("stock") },
+            { label: t("To buy"), icon: "cart", on: tab === "buy", badge: toBuy, onPress: () => setTab("buy") },
+            { label: t("Recipes"), icon: "book", on: tab === "recipes", onPress: () => setTab("recipes") },
+          ]}><LangToggle className="" staff /></PhoneBar>
           <section className="sh-main">
             <div className="tl-filters" role="group" aria-label={t("Stock")}>
               <button type="button" className={tab === "overview" ? "on" : ""} aria-pressed={tab === "overview"} onClick={() => setTab("overview")}>{t("Overview")}</button>
               <button type="button" className={tab === "stock" ? "on" : ""} aria-pressed={tab === "stock"} onClick={() => setTab("stock")}>{t("On hand")} <b>{data.items.filter((s) => s.active).length}</b></button>
-              <button type="button" className={tab === "buy" ? "on" : ""} aria-pressed={tab === "buy"} onClick={() => setTab("buy")}>{t("To buy")} <b>{shoppingList(data.items).reduce((n, g) => n + g.lines.length, 0)}</b></button>
+              <button type="button" className={tab === "buy" ? "on" : ""} aria-pressed={tab === "buy"} onClick={() => setTab("buy")}>{t("To buy")} <b>{toBuy}</b></button>
               <button type="button" className={tab === "recipes" ? "on" : ""} aria-pressed={tab === "recipes"} onClick={() => setTab("recipes")}>{t("Recipes")} <b>{new Set(data.recipes.map((r) => r.itemId)).size}</b></button>
             </div>
-            {!isManager && (
+            {!isManager && (tab === "stock" || tab === "recipes") && (
               <label className="tl-whyfield sk-pin">
                 <span>{t("Manager's PIN (for counts, items and recipes)")}</span>
                 <input value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 8))} inputMode="numeric" type="password" autoComplete="off" />

@@ -35,6 +35,7 @@ import HrRecords from "./HrRecords";
 import Sales from "./Sales";
 import StockOverview from "./StockOverview";
 import Games from "./Games";
+import PhoneBar, { type BarItem } from "@/components/PhoneBar";
 import VenueMark from "@/components/VenueMark";
 import type { Call, Me, Tab } from "./types";
 import { LangToggle, UiLangProvider, useT, type UiLang } from "@/lib/uiLang";
@@ -84,6 +85,9 @@ const HR_TABS: { id: Tab; label: string }[] = [
   { id: "hr-training", label: tx("Training") },
   { id: "hr-activity", label: tx("Till activity") },
 ];
+
+/** The four sections on a phone's bottom bar (PhoneBar); the rest are under More. */
+const BAR: Partial<Record<Tab, BarItem["icon"]>> = { overview: "home", sales: "chart", orders: "list", service: "food", "hr-today": "home", "hr-people": "people", "hr-rota": "calendar", "hr-attendance": "clock" };
 
 /** The sections this person sees: owner-only ones for the owner, points-only ones not at stamp venues, visit-only ones at visit venues. */
 export function visibleTabs(isOwner: boolean, stampVenue: boolean, visitVenue = false) {
@@ -176,6 +180,8 @@ function OwnerScreen({ initialMe, initialTab = "overview", brand, sample = null,
     out();
   }
 
+  const go = (id: Tab) => { if (id === "hr") { window.location.assign("/hr"); return; } setCompose(0); setTab(id); };
+
   if (!me) return <OwnerSignIn onSignIn={signIn} brand={brand} note={sample ? t("Sample data. Owner PIN {pin}", { pin: sample.ownerPin }) : undefined} />;
 
   const venue = me.venue;
@@ -197,8 +203,9 @@ function OwnerScreen({ initialMe, initialTab = "overview", brand, sample = null,
           {canSee && (
             <nav className="ow-nav" aria-label={t("Owner sections")}>
               {tabs.map((x) => (
-                <button key={x.id} type="button" className="ow-navbtn" aria-current={current === x.id ? "page" : undefined} onClick={() => { if (x.id === "hr") { window.location.href = "/hr"; return; } setCompose(0); setTab(x.id); }}>{t(x.label)}</button>
+                <button key={x.id} type="button" className="ow-navbtn" aria-current={current === x.id ? "page" : undefined} onClick={() => go(x.id)}>{t(x.label)}</button>
               ))}
+              {hr && isOwner && <a className="ow-navbtn" href="/owner">{t("Owner dashboard")}</a>}
             </nav>
           )}
           <p className="ow-who">{t("Signed in as {name}", { name: me.name })}{brand.poweredBy && <><br />{brand.poweredBy}</>}</p>
@@ -251,6 +258,12 @@ function OwnerScreen({ initialMe, initialTab = "overview", brand, sample = null,
           <p className="ow-end">{t("Signed in as {name}", { name: me.name })}{brand.poweredBy ? ` · ${brand.poweredBy}` : ""}</p>
         </main>
       </div>
+      {canSee && (
+        <PhoneBar moreOn={!BAR[current]} items={tabs.flatMap((x) => { const icon = BAR[x.id]; return icon ? [{ label: x.id === "service" ? t("Menu") : t(x.label), icon, on: current === x.id, onPress: () => go(x.id) }] : []; })}>
+          {tabs.filter((x) => !BAR[x.id]).map((x) => <button key={x.id} type="button" className={current === x.id ? "on" : ""} aria-current={current === x.id ? "page" : undefined} onClick={() => go(x.id)}>{t(x.label)}</button>)}
+          {hr && isOwner && <a href="/owner">{t("Owner dashboard")}</a>}
+        </PhoneBar>
+      )}
     </div>
   );
 }

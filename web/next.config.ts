@@ -66,7 +66,10 @@ const nextConfig: NextConfig = {
     return [{ source: "/games", destination: "/games/index.html" }, { source: "/games/", destination: "/games/index.html" }];
   },
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    // The kitchen prints a ticket through a hidden frame of its own, which the rules above forbid. Allowed in the showcase only, and only for these pages.
+    const own = securityHeaders.map((h) => (h.key === "X-Frame-Options" ? { ...h, value: "SAMEORIGIN" } : h.key === "Content-Security-Policy" ? { ...h, value: csp.replace("frame-src ", "frame-src 'self' ").replace("frame-ancestors 'none'", "frame-ancestors 'self'") } : h));
+    const prints = process.env.ORBYN_DEMO === "1" ? ["/staff/kitchen", "/staff/ticket/:path*", "/staff/notice/:path*"] : [];
+    return [{ source: "/:path*", headers: securityHeaders }, ...prints.map((source) => ({ source, headers: own }))];
   },
 };
 

@@ -13,6 +13,7 @@ const METHOD: Record<string, string> = { cash: tx("Cash"), card: tx("Card"), ben
 export const ROLE: Record<string, string> = { owner: tx("Owner"), manager: tx("Manager"), staff: tx("Staff"), developer: tx("Developer"), guest: tx("Guest QR") };
 const money = (fils: number) => `BHD ${bhd(fils / 1000)}`;
 const key = (ms: number) => new Date(ms + 3 * 3_600_000).toISOString().slice(0, 10);
+const dayShort = (day: string, t: T) => new Date(`${day}T12:00:00Z`).toLocaleDateString(t.locale, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 const dayName = (day: string, t: T) => new Date(`${day}T12:00:00Z`).toLocaleDateString(t.locale, { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 const clock = (iso: string, t: T) => new Date(iso).toLocaleTimeString(t.locale, { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Asia/Bahrain" });
 
@@ -55,7 +56,7 @@ export default function Reports({ call }: { call: Call }) {
       {v && (
         <>
           <section className="oo-card rp-card oo-calm rp-over">
-            <div className="oo-card-head"><span className="oo-table">{t("Overview")}</span><span className="oo-state" dir="ltr">{v.from === v.to ? v.from : `${v.from} → ${v.to}`}</span></div>
+            <div className="oo-card-head"><span className="oo-table">{t("Overview")}</span><span className="oo-state">{[...new Set([v.from, v.to])].map((d) => dayShort(d, t)).join(" – ")}</span></div>
             <Summary x={v.range.totals} />
           </section>
           {v.range.totals.bills === 0 && kind !== "inventory" && kind !== "closing" && <p className="ow-empty">{t("No paid bills in these days.")}</p>}
@@ -94,7 +95,7 @@ function Table({ head, rows }: { head: string[]; rows: (string | number)[][] }) 
     <section className="oo-card rp-card oo-calm rp-wide">
       <table className="rp-table">
         <thead><tr>{head.map((h) => <th key={h}>{h}</th>)}</tr></thead>
-        <tbody>{rows.map((r, i) => <tr key={i}>{r.map((c, j) => (j === 0 ? <th key={j}>{c}</th> : <td key={j} dir="ltr">{c}</td>))}</tr>)}</tbody>
+        <tbody>{rows.map((r, i) => <tr key={i}>{r.map((c, j) => (j === 0 ? <th key={j}>{c}</th> : <td key={j} dir="ltr" data-l={head[j]}>{c}</td>))}</tr>)}</tbody>
       </table>
     </section>
   );
@@ -159,11 +160,11 @@ function GroupCard({ g }: { g: Group }) {
               {g.staff.map((p) => (
                 <tr key={p.id ?? "guest"}>
                   <th>{p.id ? p.name : t("Guest QR")}</th>
-                  <td>{t(ROLE[p.role] ?? p.role)}</td>
-                  <td>{p.ordersTaken}</td>
-                  <td dir="ltr">{p.takenFils ? money(p.takenFils) : "—"}</td>
-                  <td>{p.roundsServed || "—"}</td>
-                  <td dir="ltr">{p.billsClosed ? `${p.billsClosed} · ${money(p.closedFils)}` : "—"}</td>
+                  <td data-l={t("Position")}>{t(ROLE[p.role] ?? p.role)}</td>
+                  <td data-l={t("Orders")}>{p.ordersTaken}</td>
+                  <td data-l={t("Sales entered")} dir="ltr">{p.takenFils ? money(p.takenFils) : "—"}</td>
+                  <td data-l={t("Served")}>{p.roundsServed || "—"}</td>
+                  <td data-l={t("Bills closed")} dir="ltr">{p.billsClosed ? `${p.billsClosed} · ${money(p.closedFils)}` : "—"}</td>
                 </tr>
               ))}
             </tbody>

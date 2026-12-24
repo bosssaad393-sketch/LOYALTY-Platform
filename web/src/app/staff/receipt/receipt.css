@@ -41,6 +41,7 @@ body:has(.rc)::before, body:has(.rc)::after { display: none !important; }
 .rc-rate .rc-send:disabled { opacity: .4; }
 
 /* Like INVO's tax invoice: VAT per line, a VAT summary, "Paid Order". */
+.rc-lines .m { padding-inline-start: 10px; }
 .rc-lines .lv { display: block; font-size: 10px; }
 .rc-vat { width: 100%; border-collapse: collapse; margin: 6px 0; font-size: 11px; font-variant-numeric: tabular-nums; }
 .rc-vat caption { font-weight: 700; padding: 2px 0; }

@@ -38,7 +38,7 @@ export default function HrRota({ call }: { call: Call }) {
       {!(people.data && res.data) && !error && <Loading />}
       {people.data && res.data && (
         <section className="oo-card rp-card oo-calm rp-wide">
-          <div className="oo-card-head"><span className="oo-table" dir="ltr">{days[0]} → {days[6]}</span><span className="oo-state">{t("{a} no-shows · {b} late", { a: count("no_show"), b: count("late") })}</span></div>
+          <div className="oo-card-head"><span className="oo-table" dir="ltr">{[days[0], days[6]].map((d) => new Date(`${d}T12:00:00Z`).toLocaleDateString(t.locale, { day: "numeric", month: "short", timeZone: "UTC" })).join(" – ")}</span><span className="oo-state">{t(count("no_show") === 1 ? "{a} no-show · {b} late" : "{a} no-shows · {b} late", { a: count("no_show"), b: count("late") })}</span></div>
           {rows.length === 0 && <p className="ow-empty">{t("No employee files yet. Add the first one.")}</p>}
           <div className="hr-rota-wrap">
             <table className="rp-table hr-rota">

@@ -24,7 +24,8 @@ export default async function TermsPage({ params }: PageProps<"/join/[venue]/ter
   // the built-in clauses come in Arabic for a guest reading in Arabic.
   const locale = await getLocale();
   const ar = locale === "ar";
-  const clauses = custom ? parseTerms(custom) : defaultClauses(n, venue.card_mode === "visits", ar);
+  // Orbyn's own venue: "ask Orbyn or Orbyn" says it once, and the clause about who provides the system falls away.
+  const clauses = custom ? parseTerms(custom) : defaultClauses(n, venue.card_mode === "visits", ar).slice(0, n === "Orbyn" ? 5 : undefined).map(([title, text]) => [title, text.replace(/Orbyn (or|أو من) Orbyn/, "Orbyn")]);
 
   return (
     <main className="app" lang={locale} dir={directionOf(locale)}>

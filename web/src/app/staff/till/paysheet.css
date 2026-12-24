@@ -6,20 +6,20 @@
 .ps-scrim { padding: 0; align-items: stretch; justify-content: center; }
 .ps { display: flex; flex-direction: column; width: min(1180px, 100%); height: 100vh; height: 100dvh; background: var(--bg); color: var(--text); border-inline: 1px solid var(--line); }
 .ps .tl-sheethead { padding-block-start: max(12px, env(safe-area-inset-top)); }
-.ps-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: grid; gap: 16px; padding: 16px; grid-template-columns: 1fr; grid-template-areas: "shift" "methods" "mid" "pad"; align-content: start; }
+.ps-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: grid; gap: 16px; padding: 16px; grid-template-columns: minmax(0, 1fr); grid-template-areas: "shift" "methods" "mid" "pad"; align-content: start; }
 .ps-shift { grid-area: shift; display: grid; gap: 10px; padding: 12px; border: 1px solid var(--bad); border-radius: var(--r-sm); }
 .ps-shift p { margin: 0; }
 .ps-methods { grid-area: methods; display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
 .ps-method { min-height: 56px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--r-sm); background: transparent; color: var(--text); font: inherit; font-size: var(--fs-md); font-weight: 600; cursor: pointer; }
 .ps-method.on { border-color: var(--text); background: var(--surface2); box-shadow: inset 0 0 0 1px var(--text); }
-.ps-mid { grid-area: mid; display: grid; gap: 12px; align-content: start; min-width: 0; }
+.ps-mid { grid-area: mid; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-content: start; min-width: 0; }
 .ps-due { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 4px 12px; margin: 0; }
 .ps-due dt { color: var(--muted); }
 .ps-due dd { margin: 0; text-align: end; font-variant-numeric: tabular-nums; }
 .ps-big { font: 600 34px/1.1 var(--sans); }
-.ps-field { display: grid; gap: 6px; }
+.ps-field { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
 .ps-field > span { color: var(--muted); font-size: var(--fs-base); }
-.ps-field input { min-height: 56px; padding: 0 14px; border: 1px solid var(--line); border-radius: var(--r-sm); background: transparent; color: var(--text); font: 600 26px/1 var(--sans); font-variant-numeric: tabular-nums; }
+.ps-field input { width: 100%; min-width: 0; box-sizing: border-box; min-height: 56px; padding: 0 14px; border: 1px solid var(--line); border-radius: var(--r-sm); background: transparent; color: var(--text); font: 600 26px/1 var(--sans); font-variant-numeric: tabular-nums; }
 .ps-field.small input { min-height: 48px; font-size: 20px; }
 .ps-field.on input { border-color: var(--text); }
 .ps-change { margin: 0; font-size: var(--fs-md); }

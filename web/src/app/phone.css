@@ -1,0 +1,175 @@
+/* The showcase on a phone (up to 700px): the till, kitchen, owner, HR and supplies screens get one slim line at the top
+   and one bar at the bottom (PhoneBar.tsx), in the look of the waiter's handheld. The few rules before the phone part
+   hold at every width; the guest pages on a laptop are in wide.css. */
+.ph-bar { display: none; }
+
+/* An open table is a sheet over the floor up to 900px: nothing may show through it. */
+@media (max-width: 899.98px) {
+  html.show .tl:not(.dv) .tl-panel { z-index: 21; background: rgb(var(--shade-rgb)); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+/* A guest calling, on the till at any width: who, what and how long on one side, Done on the other. */
+html.show .tl:not(.dv) .tl-calls .tl-callmsg { flex: 0 1 300px; width: auto; background: var(--surface); color: var(--text); border: 1px solid rgb(var(--gold-rgb) / 0.3); border-inline-start: 3px solid var(--gold); border-radius: var(--r-tight); }
+html.show .tl:not(.dv) .tl-calls .tl-callmsg.late { box-shadow: none; border-inline-start-color: var(--bad); }
+html.show .tl:not(.dv) .tl-calls .tl-calldone { background: var(--gold2); color: var(--on-gold); }
+html.show .tl:not(.dv) :is(.tl-cards, .tl-calls) .tl-callmsg { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px 12px 10px 16px; }
+html.show .tl:not(.dv) .tl-callopen { grid-template-columns: auto minmax(0, 1fr); justify-items: start; gap: 0 14px; padding: 0; text-align: start; }
+html.show .tl:not(.dv) .tl-callopen b { grid-row: 1 / span 2; align-self: center; font: 700 26px/1 var(--sans); }
+html.show .tl:not(.dv) .tl-callopen span { align-self: end; color: inherit; font-size: 15px; line-height: 1.25; }
+html.show .tl:not(.dv) .tl-callopen small { font-size: 13px; }
+html.show .tl:not(.dv) .tl-calldone { min-height: 44px; padding: 0 18px; border-radius: 999px; }
+html.show .tl-top .tl-more { align-self: stretch; display: grid; }
+html.show .tl-top .tl-more > summary { display: grid; place-content: center; }
+/* calls keep their own row: the first order starts a new one */
+html.show .tl:not(.dv) .oo-live > .tl-callmsg + :not(.tl-callmsg) { grid-column-start: 1; }
+
+/* Owner and HR: whole rows of tiles, an amount on one line, and Lock beside the language at the foot of the side menu. */
+html.show .rp-tiles { grid-template-columns: repeat(auto-fit, minmax(132px, 1fr)); }
+html.show .rp-tiles b { font-size: 19px; line-height: 1.25; white-space: nowrap; }
+@media (min-width: 900px) {
+  html.show .ow-side { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "brand brand" "nav nav" "who who" "lock lang"; column-gap: 8px; }
+  html.show .ow-side > .ow-chip { justify-self: stretch; justify-content: center; margin-block-start: 16px; }
+  html.show .ow-side > .ow-chip:not(.ow-lock) { grid-area: lang; }
+  html.show [dir="rtl"] .ow-navbtn { padding: 0 20px 0 0; text-align: right; }
+  html.show [dir="rtl"] .ow-navbtn[aria-current="page"]::after { left: auto; right: 0; }
+}
+
+/* Arabic guest pages: the Latin name starts on the right like the rest, and the card's drawing is mirrored so the guest's name stays clear of it. */
+html.show [lang="ar"] .hub-name:not(.ar) { text-align: right; }
+html.show[style*="--venue-card"] [dir="rtl"] .jp { isolation: isolate; background: var(--bg); }
+html.show[style*="--venue-card"] [dir="rtl"] .jp .jp-mark { left: auto; right: 20px; }
+html.show[style*="--venue-card"] [dir="rtl"] .jp::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--venue-card) center / cover no-repeat; transform: scaleX(-1); }
+
+@media (max-width: 700px) {
+  html.show { --ph-bar: calc(66px + env(safe-area-inset-bottom)); }
+
+  /* ---- the bar and what More opens */
+  html.show .ph-bar { position: fixed; inset-inline: 0; inset-block-end: 0; z-index: 10; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); padding: 0 4px env(safe-area-inset-bottom); background: rgb(var(--shade-rgb)); border-block-start: 1px solid rgb(255 255 255 / 0.12); }
+  .ph-bar button { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 66px; padding: 6px 2px; border: 0; background: none; color: var(--muted); font: 600 12.5px/1.2 var(--sans); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .ph-bar svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+  .ph-bar span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ph-bar button.on { color: #fff; }
+  .ph-bar button.on::before { content: ""; position: absolute; inset-block-start: -1px; inset-inline: 22%; height: 2px; background: var(--gold); }
+  .ph-bar button.main { color: var(--text); }
+  .ph-bar button.main svg { width: 44px; height: 30px; padding: 3px 10px; border-radius: 999px; background: var(--gold2); stroke: var(--on-gold); stroke-width: 2.4; }
+  .ph-bar button:disabled { opacity: 0.45; }
+  .ph-bar b { position: absolute; inset-block-start: 6px; inset-inline-start: calc(50% + 6px); min-width: 20px; padding: 1px 5px; border-radius: 999px; background: #fff; color: #04191d; font-size: 12px; font-weight: 700; line-height: 1.4; text-align: center; font-variant-numeric: tabular-nums; }
+  .ph-bar button:focus-visible { outline: 2px solid var(--gold); outline-offset: -4px; border-radius: var(--r-sm); }
+
+  .ph-sheet { width: 100%; max-width: none; max-height: 85dvh; margin: auto 0 0; padding: 0 16px max(16px, env(safe-area-inset-bottom)); border: 0; border-block-start: 1px solid rgb(var(--gold-rgb) / 0.3); border-radius: var(--r-lg) var(--r-lg) 0 0; background: rgb(var(--shade-rgb)); color: var(--text); overflow-y: auto; }
+  .ph-sheethead { position: sticky; inset-block-start: 0; display: flex; align-items: center; justify-content: space-between; margin-inline: -16px; padding: 12px 16px 8px; background: rgb(var(--shade-rgb)); }
+  .ph-sheethead h2 { margin: 0; font: 600 20px/1.2 var(--sans); }
+  .ph-sheethead button { min-height: 44px; padding: 0; border: 0; background: none; color: var(--muted); font: 600 15px/1 var(--sans); cursor: pointer; }
+  .ph-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .ph-list :is(button, a) { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 52px; padding: 8px 14px; border: 1px solid rgb(255 255 255 / 0.12); border-inline-start: 3px solid rgb(255 255 255 / 0.22); border-radius: var(--r-sm); background: rgb(255 255 255 / 0.05); color: var(--text); font: 600 15px/1.25 var(--sans); text-align: start; text-decoration: none; cursor: pointer; }
+  .ph-list .on { border-inline-start-color: var(--gold); background: rgb(var(--gold-rgb) / 0.12); }
+  .ph-list b { min-width: 22px; padding: 1px 6px; border-radius: 999px; background: #fff; color: #04191d; font-size: 13px; text-align: center; }
+
+  /* ---- one slim line at the top */
+  html.show .tl:not(.dv) .tl-top { position: sticky; inset-block-start: 0; z-index: 5; flex-wrap: nowrap; min-height: 56px; padding: max(8px, env(safe-area-inset-top)) 16px 8px; background: rgb(var(--shade-rgb) / 0.9); }
+  html.show .tl:not(.dv) { padding-block-end: var(--ph-bar); }
+
+  /* ---- till */
+  html.show .tl-top .tl-tools { width: auto; min-width: 0; }
+  html.show .tl-top .tl-tools > :not(.tl-wait) { display: none; }
+  html.show .tl-top .tl-tools .tl-wait { min-height: 34px; padding: 0 12px; font-size: 13px; white-space: nowrap; }
+  html.show .tl:not(.dv) .tl-queue { display: none; } /* the Orders screen lists them */
+  html.show .tl:not(.dv) .tl-floor { padding: 0 16px 20px; }
+  html.show .tl:not(.dv) .tl-filters { position: static; flex-wrap: nowrap; gap: 6px; margin-inline: -16px; padding: 12px 16px 0; overflow-x: auto; scrollbar-width: none; }
+  html.show .tl:not(.dv) .tl-filters::-webkit-scrollbar { display: none; }
+  html.show .tl:not(.dv) .tl-filters button { flex: 1 0 auto; min-height: 42px; padding: 0 14px; font-size: 14px; white-space: nowrap; }
+  html.show .tl:not(.dv) .fp-gap { display: none; }
+  html.show .tl:not(.dv) .tl-group { margin-block-start: 16px; }
+  html.show .tl:not(.dv) .tl-floor .tl-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  html.show .tl:not(.dv) .tl-tile { min-height: 84px; padding: 10px; }
+  html.show .tl:not(.dv) .tl-mark { position: static; grid-row: 2; justify-self: start; align-self: start; margin-block: 4px 2px; }
+  html.show .tl:not(.dv) .tl-tstate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  html.show .tl:not(.dv) .tl-ttotal { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; line-height: 1.3; }
+  /* a guest calling: who, what, how long and Done on one line */
+  html.show .tl:not(.dv) .tl-calls { padding: 12px 16px 0; }
+  html.show .tl:not(.dv) .tl-calls .tl-callmsg { flex: 1 0 100%; }
+  html.show body:has(.tl-panel, .tl-scrim, .ph-sheet[open]) { overflow: hidden; }
+  html.show .tl-order { background: rgb(var(--shade-rgb)); }
+  html.show .tl-order .tl-sheethead { flex-wrap: nowrap; padding-block: max(8px, env(safe-area-inset-top)) 8px; }
+  html.show .tl-order .tl-sheethead h2 { font-size: 19px; line-height: 1.2; }
+  html.show .tl-order .tl-tools { flex: none; flex-wrap: nowrap; width: auto; }
+  html.show .tl-order .tl-tools .tl-btn { flex: none; min-height: 40px; padding: 0 14px; font-size: 14px; }
+  html.show .tl:not(.dv) .tl-awaypick .tl-tile { min-height: 64px; }
+  html.show .ot-bar, html.show .ot-pad { flex-wrap: nowrap; }
+  html.show .ot-pad { flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+  html.show .ot-pad button { flex: none; width: 40px; }
+  html.show .ot-bar .tl-chip { flex: none; }
+  html.show .tl-sendbar { flex-wrap: wrap; }
+  html.show .tl-sendsum { width: 100%; grid-auto-flow: column; justify-content: space-between; align-items: baseline; }
+  html.show .tl-sendbar .tl-btn { flex: 1; min-height: 52px; }
+  html.show .xs-add { flex-direction: column; justify-content: center; gap: 1px; line-height: 1.2; }
+  html.show .xs-add b { font-size: 14px; }
+
+  /* ---- kitchen */
+  html.show .kd { padding: 0 12px calc(var(--ph-bar) + 16px); }
+  html.show .kd-head { position: sticky; inset-block-start: 0; z-index: 5; flex-wrap: nowrap; min-height: 56px; margin-inline: -12px; padding: max(8px, env(safe-area-inset-top)) 16px 8px; background: rgb(var(--shade-rgb) / 0.9); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
+  html.show .kd-tools, html.show .kd-venue { display: none; }
+  html.show .kd-title { font-size: 22px; }
+  html.show .kd-count { font-size: 14px; }
+  html.show .kd-count b { font-size: 19px; }
+  html.show .kd-grid { margin-block-start: 12px; }
+  html.show .kd:not(.kd-ph-done) .kd-done:not(.kd-held), html.show .kd-ph-done :is(.kd-grid, .kd-calm, .kd-held) { display: none; }
+  html.show .kd-done { margin-block-start: 14px; padding: 0; border: 0; }
+  html.show .kd-done ul { display: grid; }
+  html.show .kd-done li { justify-content: space-between; min-height: 56px; background: rgb(var(--shade-rgb) / 0.6); }
+
+  /* ---- the tables board */
+  html.show .bd-alerts:not(.on) { display: none; }
+  html.show .bd-tabs { gap: 6px; }
+  html.show .bd-tabs button { flex: 1 0 auto; padding: 0 11px; font-size: 13.5px; }
+
+  /* ---- supplies */
+  html.show .sh .tl-filters { display: none; }
+  html.show .sh .sh-nav { display: none; }
+  html.show .sh-body { gap: 16px; padding: 16px; }
+  html.show .sh .tl-banner { margin: 0 0 12px; }
+  html.show .sh .sk-tools .tl-btn { flex: 1; min-height: 44px; padding-inline: 12px; font-size: 15px; }
+  html.show .sh .sk-chips { flex-wrap: nowrap; margin-inline: -16px; padding-inline: 16px; overflow-x: auto; scrollbar-width: none; }
+  html.show .sh .sk-chips::-webkit-scrollbar { display: none; }
+  html.show .sh .sk-chips button { flex: none; }
+
+  /* ---- owner and HR */
+  html.show .ow-side { position: sticky; inset-block-start: 0; z-index: 5; min-height: 56px; padding: max(8px, env(safe-area-inset-top)) 16px 8px; background: rgb(var(--shade-rgb) / 0.9); }
+  html.show .ow-mark { font-size: 9px; }
+  html.show .ow-side > .ow-nav { display: none; }
+  html.show .ow-side button.ow-chip { min-height: 38px; padding: 0 14px; font-size: 13px; }
+  html.show .ow-main { padding-block-end: calc(var(--ph-bar) + 20px); }
+  html.show .ow-head { margin-block-end: 16px; padding-block: 16px 14px; }
+  html.show .ow-title { margin-block: 2px 4px; font-size: 25px; }
+  html.show .ow-sub { font-size: 14px; }
+  html.show .ow-actions.ow-above { flex-wrap: nowrap; }
+  html.show .ow-above .ow-btn { flex: 1; padding: 8px 12px; font-size: 13px; line-height: 1.25; text-align: center; white-space: normal; }
+  html.show :is(.rp-tiles, .sd-kpi) b { font-size: 18px; letter-spacing: -0.01em; }
+  html.show :is(.rp-chips, .sd-chips) { flex-wrap: nowrap; margin-inline: -20px; padding-inline: 20px; overflow-x: auto; scrollbar-width: none; }
+  html.show :is(.rp-chip, .sd-chip) { flex: none; }
+  html.show .rp-filters > .rp-chips { flex: 0 0 calc(100% + 40px); }
+  html.show .rp-filters > .sd-custom { flex: 1 0 100%; }
+  html.show .sd-custom .ow-in { width: 100%; min-width: 0; }
+  html.show .rp-dayname { font-size: 17px; }
+  html.show .rp-daysum b { white-space: nowrap; }
+  html.show .hr-rota :is(tbody th, thead th:first-child) { position: sticky; inset-inline-start: 0; z-index: 1; min-width: 118px; background: #10252a; }
+  html.show .ow-main .ow-btn { letter-spacing: 0; text-transform: none; font-size: 14px; }
+
+  /* Tables: each figure under its own name, two to a row. A record: who and when on one side, what on the other. */
+  html.show .rp-table:not(.hr-rota) tr { gap: 8px 14px; padding: 12px 0; }
+  html.show .rp-table:not(.hr-rota, .hr-recs) tbody th { grid-column: 1 / -1; }
+  html.show .rp-table td[data-l]::before { content: attr(data-l); display: block; color: var(--muted); font-size: 12.5px; font-weight: 500; }
+  html.show .rp-table td.hr-bar { grid-column: 1 / -1; inline-size: auto; }
+  html.show .rp-table.hr-recs tr { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 14px; }
+  html.show .hr-recs tbody th { grid-column: 1; grid-row: 1 / span 2; }
+  html.show .hr-recs td { grid-column: 2; text-align: end; }
+  html.show .hr-recs td:nth-child(n + 4) { grid-column: 1 / -1; text-align: start; }
+  html.show .hr-recs td:nth-child(3) { white-space: nowrap; }
+  html.show .hr-recs td:nth-child(4) { color: var(--muted); }
+  html.show .hr-recs td:nth-child(5) { padding-block-start: 8px; }
+  html.show .hr-recs td:empty { display: none; }
+}
+
+/* The smallest phones: the clock and the kitchen's wait need the whole line. */
+@media (max-width: 374px) {
+  html.show .tl:not(.dv) .tl-top .tl-venue { display: none; }
+}

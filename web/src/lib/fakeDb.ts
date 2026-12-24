@@ -298,7 +298,7 @@ function seedStore(): Record<string, Row[]> {
   // Sample table-game plays so the owner's Games screen shows something in the demo: invented numbers, not real guests.
   game_events: (() => {
     const out: Row[] = [];
-    const games = ["xo", "dom", "bal", "bj", "xo", "dom", "xo", "bj"];
+    const games = ["xo", "dom", "bal", "bal", "xo", "dom", "xo", "dom"];
     for (let i = 0; i < 40; i++) {
       const hoursAgo = 2 + ((i * 7) % 150);
       const kind = i % 4 === 3 ? "open" : "play";

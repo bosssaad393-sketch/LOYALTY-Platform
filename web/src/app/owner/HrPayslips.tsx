@@ -34,11 +34,11 @@ export default function HrPayslips({ call, venue }: { call: Call; venue: string 
       {!(people.data && res.data) && !error && <Loading />}
       {people.data && res.data && !one && (
         <section className="oo-card rp-card oo-calm rp-wide">
-          <div className="oo-card-head"><span className="oo-table" dir="ltr">{month}</span><span className="oo-state" dir="ltr">{money(total)}</span></div>
+          <div className="oo-card-head"><span className="oo-table">{new Date(`${month}-15T12:00:00Z`).toLocaleDateString(t.locale, { month: "long", year: "numeric", timeZone: "UTC" })}</span><span className="oo-state" dir="ltr">{money(total)}</span></div>
           {rows.length === 0 && <p className="ow-empty">{t("No wages entered yet. Add the monthly wage on each employee's file.")}</p>}
           <table className="rp-table">
             <thead><tr><th>{t("Employee")}</th><th>{t("Wage and allowances")}</th><th>{t("Added")}</th><th>{t("Taken off")}</th><th>{t("Net pay")}</th><th>{t("Paid so far")}</th><th aria-hidden="true" /></tr></thead>
-            <tbody>{rows.map(({ e, p }) => <tr key={e.id}><th>{e.name} · #{e.empNo}</th><td dir="ltr">{money(p.basicFils + p.allowanceFils)}</td><td dir="ltr">{money(p.overtimeFils + p.bonusFils)}</td><td dir="ltr">{money(p.advanceFils + p.deductionFils + p.daysOffFils)}</td><td dir="ltr"><b>{money(p.netFils)}</b></td><td dir="ltr">{money(p.paidFils)}</td><td><button type="button" className="ow-btn ow-ghost" onClick={() => setOpen(e.id)}>{t("Open")}</button></td></tr>)}</tbody>
+            <tbody>{rows.map(({ e, p }) => <tr key={e.id}><th>{e.name} · #{e.empNo}</th><td data-l={t("Wage and allowances")} dir="ltr">{money(p.basicFils + p.allowanceFils)}</td><td data-l={t("Added")} dir="ltr">{money(p.overtimeFils + p.bonusFils)}</td><td data-l={t("Taken off")} dir="ltr">{money(p.advanceFils + p.deductionFils + p.daysOffFils)}</td><td data-l={t("Net pay")} dir="ltr"><b>{money(p.netFils)}</b></td><td data-l={t("Paid so far")} dir="ltr">{money(p.paidFils)}</td><td><button type="button" className="ow-btn ow-ghost" onClick={() => setOpen(e.id)}>{t("Open")}</button></td></tr>)}</tbody>
           </table>
         </section>
       )}

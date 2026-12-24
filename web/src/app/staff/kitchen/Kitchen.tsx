@@ -7,6 +7,7 @@ import "../console.css";
 import { LangToggle, UiLangProvider, useT, type T, type UiLang } from "@/lib/uiLang";
 import type { LineOption } from "@/lib/table/rules";
 import { cleanStation, clockText, freshRounds, kitchenView, minutesSince, waitTone, type KitchenOrder, type KitchenTicket } from "@/lib/table/kitchen";
+import PhoneBar from "@/components/PhoneBar";
 import TablesLock, { lockTables } from "../TablesLock";
 import { chime } from "../chime";
 
@@ -68,11 +69,14 @@ function KitchenScreen({ venue, startLocked }: { venue: string; startLocked: boo
     try { return JSON.parse(localStorage.getItem(STATION_KEY) ?? "[]"); } catch { return []; }
   });
   const [picking, setPicking] = useState(false);
+  // On a phone the rounds just done are a screen of their own, not the end of a long page.
+  const [part, setPart] = useState<"make" | "done">("make");
   // Kitchen printer (2026-12-13): print each new round for this station on the printer this tablet prints to.
   // On by default (Saad, 2026-12-21: "keep this automatically open"): only a screen someone switched off stays off.
   const [autoPrint, setAutoPrint] = useState<boolean>(() => {
     if (typeof window === "undefined") return true;
-    try { return localStorage.getItem(PRINT_KEY) !== "0"; } catch { return true; }
+    // Off in the showcase: a visitor's own phone must not open its print box by itself.
+    try { return (localStorage.getItem(PRINT_KEY) ?? (document.documentElement.classList.contains("show") ? "0" : "1")) !== "0"; } catch { return true; }
   });
   const [sound, setSound] = useState(false);
   const audio = useRef<AudioContext | null>(null);
@@ -176,6 +180,8 @@ function KitchenScreen({ venue, startLocked }: { venue: string; startLocked: boo
   const fire = (tk: KitchenTicket) => send({ action: "fire", orderId: tk.id }, tk.id);
   const mark = (tk: KitchenTicket, lineIds: string[], done: boolean) => lineIds.length && send({ action: "mark", orderId: tk.id, lineIds, done }, tk.id);
 
+  const togglePrint = () => { const on = !autoPrint; setAutoPrint(on); try { localStorage.setItem(PRINT_KEY, on ? "1" : "0"); } catch { /* this visit only */ } };
+
   if (locked) return <TablesLock venue={venue} onOpen={() => { setLocked(false); void load(); }} />;
   if (!data) return <main className="kd" dir={t.dir} lang={t.lang}><p className="kd-empty" role="status">{offline ? t("No connection. Trying again…") : t("Loading…")}</p></main>;
 
@@ -183,21 +189,32 @@ function KitchenScreen({ venue, startLocked }: { venue: string; startLocked: boo
   const left = view.active.reduce((n, x) => n + x.left, 0);
   const catName = new Map(data.sections.map((s) => [s.id, s]));
 
+  const showDone = part === "done" && view.done.length > 0;
+
   return (
-    <main className="kd" dir={t.dir} lang={t.lang}>
+    <main className={`kd${showDone ? " kd-ph-done" : ""}`} dir={t.dir} lang={t.lang}>
+      <PhoneBar items={[
+        { label: t("To make"), icon: "list", on: !showDone && !picking, badge: view.active.length, onPress: () => { setPart("make"); setPicking(false); } },
+        { label: t("Just done"), icon: "check", on: showDone && !picking, off: view.done.length === 0, onPress: () => { setPart("done"); setPicking(false); } },
+        { label: t("Station"), icon: "tune", on: picking, onPress: () => { setPicking((p) => !p); window.scrollTo({ top: 0 }); } },
+      ]}>
+        <button type="button" aria-pressed={autoPrint} onClick={togglePrint}>{autoPrint ? t("Printing new rounds") : t("Print new rounds")}</button>
+        <LangToggle className="" staff />
+        <button type="button" onClick={() => { setLocked(true); setData(null); void lockTables(); }}>{t("Lock")}</button>
+      </PhoneBar>
       <header className="kd-head">
         <div className="kd-titles">
           <p className="kd-venue">{venue}</p>
           <h1 className="kd-title">{t("Kitchen")}</h1>
         </div>
         <p className="kd-count" role="status">
-          <b>{view.active.length}</b> {t("rounds")} <span aria-hidden="true">·</span> <b>{left}</b> {t("dishes to make")}
+          <b>{view.active.length}</b> {t(view.active.length === 1 ? "round" : "rounds")} <span aria-hidden="true">·</span> <b>{left}</b> {t(left === 1 ? "dish to make" : "dishes to make")}
         </p>
         <div className="kd-tools">
           <button type="button" className={`kd-btn kd-station${station.length ? " on" : ""}`} aria-expanded={picking} onClick={() => setPicking((p) => !p)}>
             <span className="kd-small">{t("Station")}</span> {stationName}
           </button>
-          <button type="button" className={`kd-btn${autoPrint ? " on" : ""}`} aria-pressed={autoPrint} onClick={() => { const on = !autoPrint; setAutoPrint(on); try { localStorage.setItem(PRINT_KEY, on ? "1" : "0"); } catch { /* this visit only */ } }}>
+          <button type="button" className={`kd-btn${autoPrint ? " on" : ""}`} aria-pressed={autoPrint} onClick={togglePrint}>
             {autoPrint ? t("Printing new rounds") : t("Print new rounds")}
           </button>
           <span className={`kd-btn kd-sound${sound ? " on" : ""}`} role="status">{sound ? t("Sound on") : t("Touch once for sound")}</span>

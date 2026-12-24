@@ -284,7 +284,7 @@ function DeviceScreen({ venue, staffName, role, locked: startLocked = false }: {
     return (
       <button key={x.id} type="button" className={`tl-tile dv-tile ${x.state}${held ? " held" : ""}`} onClick={() => setOpen(x.id)}>
         <span className="tl-tname">{name(x.label)}</span>
-        {x.calls.length > 0 && <span className="tl-mark">{t(CALL[x.calls[0]] ?? tx("Call"))}</span>}
+        {x.calls.length > 0 && <span className="tl-mark">{t(MARK[x.calls[0]] ?? tx("Call"))}</span>}
         <span className="tl-tstate">{held ? t("Reserved") : x.state === "new" ? t("{n} new", { n: x.newRounds }) : x.name ? x.name : x.state === "open" ? t("Bill open") : t("Free")}</span>
         <span className="tl-ttotal">{held ? bahrainTime(held.at) : x.totalFils !== null ? money(x.totalFils) : " "}</span>
       </button>

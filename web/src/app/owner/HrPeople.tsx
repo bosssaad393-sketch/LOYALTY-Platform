@@ -26,6 +26,8 @@ const CAN: Record<string, string> = { owner: tx("Everything: owner dashboard, HR
 
 export const money = (fils: number) => `BHD ${bhd(fils / 1000)}`;
 export const todayKey = () => new Date(Date.now() + 3 * 3_600_000).toISOString().slice(0, 10);
+/** "2 Jan – 8 Jan 2027": the year once when both days share it. */
+export const rangeText = (from: string, to: string, t: T) => `${from.slice(0, 4) === to.slice(0, 4) ? new Date(`${from}T12:00:00Z`).toLocaleDateString(t.locale, { day: "numeric", month: "short", timeZone: "UTC" }) : dateText(from, t)} – ${dateText(to, t)}`;
 export const dateText = (day: string, t: T) => new Date(`${day}T12:00:00Z`).toLocaleDateString(t.locale, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 type View = { employees: Employee[]; logins: { id: string; name: string; role: string; active: boolean }[]; records: HrRecord[] };
 
@@ -174,11 +176,11 @@ export function RecordList({ call, records, names, onChanged }: { call: Call; re
   return (
     <>
       <Msg note={note} />
-      <table className="rp-table">
+      <table className="rp-table hr-recs">
         <tbody>
           {records.map((r) => (
             <tr key={r.id}>
-              <th>{names ? <>{names.get(r.employeeId) ?? "?"}<br /></> : null}<span className={names ? "rp-who" : undefined}>{dateText(r.day, t)}{r.dayTo && r.dayTo !== r.day ? ` → ${dateText(r.dayTo, t)}` : ""}</span></th>
+              <th>{names ? <>{names.get(r.employeeId) ?? "?"}<br /></> : null}<span className={names ? "rp-who" : undefined}>{r.dayTo && r.dayTo !== r.day ? rangeText(r.day, r.dayTo, t) : dateText(r.day, t)}</span></th>
               <td>{r.sub ? t(SUB[r.sub] ?? r.sub) : ""}{r.status !== "approved" ? ` · ${t(LEAVE_STATE[r.status] ?? r.status)}` : ""}</td>
               <td dir="ltr">{r.kind === "attendance" ? (r.timeIn ? `${r.timeIn} – ${r.timeOut ?? "…"}${hoursOf(r) ? ` · ${hoursOf(r)} h` : ""}` : "") : r.amountFils != null ? money(r.amountFils) : r.score != null ? `${r.score} / 5` : ""}</td>
               <td>{[[r.title, r.detail].filter(Boolean).join(": "), r.source === "fingerprint" ? t("Fingerprint") : ""].filter(Boolean).join(" · ")}</td>

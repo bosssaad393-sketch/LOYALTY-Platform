@@ -232,6 +232,8 @@ export const AR: Record<string, string> = {
   "Preparing": "قيد التحضير",
   "Whole menu": "القائمة كاملة",
   "rounds": "طلبات",
+  "round": "طلب",
+  "dish to make": "طبق للتحضير",
   "dishes to make": "أطباق للتحضير",
   "Station": "القسم",
   "Sound on": "الصوت يعمل",
@@ -2396,4 +2398,6 @@ export const AR: Record<string, string> = {
   "Join, collect visits, use gifts": "انضم واجمع الزيارات واستخدم الهدايا",
   "The request lands on the till": "الطلب يصل إلى الكاشير",
   "Book a table": "احجز طاولة",
+  "To make": "للتحضير",
+  "All screens": "كل الشاشات",
 };

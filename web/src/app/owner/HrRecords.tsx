@@ -61,7 +61,7 @@ export default function HrRecords({ call, kind }: { call: Call; kind: Kind }) {
           {tillRows.length === 0 && <p className="ow-empty">{t("Link each employee to their till login on their file to see their work here.")}</p>}
           {tillRows.length > 0 && <table className="rp-table">
             <thead><tr><th>{t("Employee")}</th><th>{t("Orders taken")}</th><th>{t("Value")}</th><th>{t("Rounds served")}</th><th>{t("Minutes to serve")}</th><th>{t("Calls answered")}</th><th>{t("Minutes to answer")}</th><th>{t("Bills closed")}</th></tr></thead>
-            <tbody>{tillRows.map(({ e, r }) => <tr key={e.id}><th>{e.name} · #{e.empNo}</th><td>{r.ordersTaken}</td><td dir="ltr">{money(r.takenFils)}</td><td>{r.roundsServed}</td><td>{r.avgServeMinutes ?? "—"}</td><td>{r.callsHandled}</td><td>{r.avgCallMinutes ?? "—"}</td><td>{r.billsClosed}</td></tr>)}</tbody>
+            <tbody>{tillRows.map(({ e, r }) => <tr key={e.id}><th>{e.name} · #{e.empNo}</th><td data-l={t("Orders taken")}>{r.ordersTaken}</td><td data-l={t("Value")} dir="ltr">{money(r.takenFils)}</td><td data-l={t("Rounds served")}>{r.roundsServed}</td><td data-l={t("Minutes to serve")}>{r.avgServeMinutes ?? "—"}</td><td data-l={t("Calls answered")}>{r.callsHandled}</td><td data-l={t("Minutes to answer")}>{r.avgCallMinutes ?? "—"}</td><td data-l={t("Bills closed")}>{r.billsClosed}</td></tr>)}</tbody>
           </table>}
         </section>
       )}
