@@ -23,9 +23,9 @@ export function longDate(t: T = EN): string {
   return new Date().toLocaleDateString(t.locale, { weekday: "long", day: "numeric", month: "long", timeZone: "Asia/Bahrain" });
 }
 
-/** "15 Oct, 21:02" in Bahrain time. */
+/** "15 Oct, 21:02" in Bahrain time, held together inside an Arabic line. */
 export function stamp(iso: string): string {
-  return `${bahrainDay(iso)}, ${bahrainTime(iso)}`;
+  return `\u2066${bahrainDay(iso)}, ${bahrainTime(iso)}\u2069`;
 }
 
 export function shortDate(iso: string, t: T = EN): string {

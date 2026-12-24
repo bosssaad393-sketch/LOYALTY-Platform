@@ -25,6 +25,20 @@ html.show .tl:not(.dv) .oo-live > .tl-callmsg + :not(.tl-callmsg) { grid-column-
 /* Owner and HR: whole rows of tiles, an amount on one line, and Lock beside the language at the foot of the side menu. */
 html.show .rp-tiles { grid-template-columns: repeat(auto-fit, minmax(132px, 1fr)); }
 html.show .rp-tiles b { font-size: 19px; line-height: 1.25; white-space: nowrap; }
+html.show .hub-tx small { white-space: normal; text-wrap: balance; } /* the whole sentence, on two lines where it must */
+html.show .rp-groups > li:only-child { grid-column: 1 / -1; } /* one shift that day: the whole width */
+html.show .rp-sec .oo-dishes li:has(> b:first-child) { grid-template-columns: minmax(44px, auto) 1fr auto; } /* best sellers: the dish beside its count */
+/* Arabic: names, dates and money that keep their left-to-right order still sit on the reading side of their box. */
+html.show [dir="rtl"] :is(.ow-item-main > *, dd:is([dir="ltr"], [dir="auto"]), td[dir="ltr"]) { text-align: right; }
+html.show [dir="rtl"] .pf-name { unicode-bidi: plaintext; }
+/* Supplies: the shelf in one row, today in the next, all one height. */
+html.show .tl .sk-tiles li > * { block-size: 100%; align-content: start; }
+html.show .tl[dir="rtl"] .sk-tiles :is(b, em) { text-align: right; }
+@media (min-width: 701px) {
+  html.show .tl .sk-tiles { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+  html.show .tl .sk-tiles li { grid-column: span 3; }
+  html.show .tl .sk-tiles li:nth-child(n + 5) { grid-column: span 4; }
+}
 @media (min-width: 900px) {
   html.show .ow-side { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "brand brand" "nav nav" "who who" "lock lang"; column-gap: 8px; }
   html.show .ow-side > .ow-chip { justify-self: stretch; justify-content: center; margin-block-start: 16px; }
@@ -128,6 +142,7 @@ html.show[style*="--venue-card"] [dir="rtl"] .jp::before { content: ""; position
   html.show .sh-body { gap: 16px; padding: 16px; }
   html.show .sh .tl-banner { margin: 0 0 12px; }
   html.show .sh .sk-tools .tl-btn { flex: 1; min-height: 44px; padding-inline: 12px; font-size: 15px; }
+  html.show .tl .sk-tiles li:last-child:nth-child(odd) { grid-column: 1 / -1; }
   html.show .sh .sk-chips { flex-wrap: nowrap; margin-inline: -16px; padding-inline: 16px; overflow-x: auto; scrollbar-width: none; }
   html.show .sh .sk-chips::-webkit-scrollbar { display: none; }
   html.show .sh .sk-chips button { flex: none; }

@@ -93,7 +93,7 @@ function ShiftScreen({ venue, isManager }: { venue: string; isManager: boolean }
               {data.past.map((s) => (
                 <li key={s.id}>
                   <button type="button" className={`tl-btn${(view ?? data.open) === s.id ? " on" : ""}`} onClick={() => { const v = s.id === data.open ? null : s.id; setView(v); void load(v); }}>
-                    Z{s.zNo} · {bahrainDay(s.openedAt)} {bahrainTime(s.openedAt)}{s.closedAt ? "" : ` · ${t("open")}`}
+                    Z{s.zNo} · <bdi>{bahrainDay(s.openedAt)} {bahrainTime(s.openedAt)}</bdi>{s.closedAt ? "" : ` · ${t("open")}`}
                   </button>
                 </li>
               ))}
@@ -122,7 +122,7 @@ function ReportView({ report }: { report: Report }) {
   return (
     <section className="sh-report" aria-label={closed ? t("Z report") : t("X report")}>
       <h2>{closed ? t("Z report {n}", { n: report.shift.zNo }) : t("Shift Z{n} (open) · X report", { n: report.shift.zNo })}</h2>
-      <p className="tl-sub">{t("Opened {time}", { time: `${bahrainDay(report.shift.openedAt)} ${bahrainTime(report.shift.openedAt)}` })}{closed ? ` · ${t("Closed {time}", { time: `${bahrainDay(report.shift.closedAt!)} ${bahrainTime(report.shift.closedAt!)}` })}` : ""}</p>
+      <p className="tl-sub">{t("Opened {time}", { time: `\u2066${bahrainDay(report.shift.openedAt)} ${bahrainTime(report.shift.openedAt)}\u2069` })}{closed ? ` · ${t("Closed {time}", { time: `\u2066${bahrainDay(report.shift.closedAt!)} ${bahrainTime(report.shift.closedAt!)}\u2069` })}` : ""}</p>
       <dl className="sh-grid">
         <dt>{t("Bills closed")}</dt><dd>{x.bills}</dd>
         <dt>{t("Sales")}</dt><dd>{money(x.salesFils)}</dd>

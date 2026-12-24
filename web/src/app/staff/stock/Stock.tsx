@@ -111,7 +111,7 @@ function StockScreen({ venue, isManager, locked: startLocked = false }: { venue:
                   const s = data.items.find((x) => x.id === m.stockId);
                   return (
                     <li key={m.id} className="sh-bill">
-                      <span>{bahrainDay(m.at)} {bahrainTime(m.at)} · {t(KIND[m.kind])} · {s?.name ?? "?"}{m.note ? ` · ${m.note}` : ""}</span>
+                      <span><bdi>{bahrainDay(m.at)} {bahrainTime(m.at)}</bdi> · {t(KIND[m.kind])} · {s?.name ?? "?"}{m.note ? ` · ${m.note}` : ""}</span>
                       <b className={m.delta < 0 ? "sk-neg" : "sk-pos"} dir="ltr">{m.delta > 0 ? "+" : ""}{qtyText(m.delta, s?.unit ?? "")}</b>
                     </li>
                   );
@@ -270,7 +270,7 @@ function Overview({ data, go }: { data: Data; go: (t: "stock" | "buy" | "recipes
 }
 
 function Tile({ label, value, note }: { label: string; value: string; note?: string }) {
-  return <><small>{label}</small><b dir="ltr">{value}</b>{note && <em dir="ltr">{note}</em>}</>;
+  return <><small>{label}</small><b dir="ltr">{value}</b>{note && <em dir="auto">{note}</em>}</>;
 }
 
 /** What to buy, per supplier, with the cost when every line has one. Copy puts it on the clipboard for a message. */
