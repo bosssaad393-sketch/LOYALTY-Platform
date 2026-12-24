@@ -6,73 +6,46 @@ window.dataLayer=window.dataLayer||[];
 function track(name,extra){var e={event:name,page:location.pathname};if(extra)for(var k in extra)e[k]=extra[k];window.dataLayer.push(e)}
 d.addEventListener("click",function(e){var a=e.target.closest("[data-track]");if(a)track(a.getAttribute("data-track"))});
 
-// opening: a horizon line, the logo, then a circle opens onto the real page and the logo lands in the header. Once per visit, skippable, never under reduced motion
-(function(){if(!html.classList.contains("intro-on"))return;var box=d.querySelector(".intro"),lg=box.querySelector(".lg"),c=box.querySelector("canvas"),x=c.getContext("2d"),im=d.querySelector(".hero .bg img"),to=d.querySelector(".hdr .logo svg"),W,H,X,Y,R,k,t=0,last=0,t0=0,out=false,ready=false,over=false,K=html.classList;
- function clean(){K.remove("intro-on","intro-out","intro-logo");box.remove()}
- function reveal(){if(out)return;out=true;try{sessionStorage.setItem("bx-intro","1")}catch(e){}K.add("intro-out");window.dispatchEvent(new Event("bx-open"));setTimeout(clean,1900)}
- function end(){if(over)return;over=true;K.add("intro-logo");box.classList.add("end");reveal()}
- // where the foot of the tower stands on this screen
- function size(){k=Math.min(window.devicePixelRatio||1,innerWidth>1700?1.25:2);W=innerWidth;H=innerHeight;c.width=W*k;c.height=H*k;var b=im.parentNode.parentNode.parentNode.getBoundingClientRect(),tall=matchMedia("(max-width: 760px)").matches,a=tall?980/1640:3760/1640,w=Math.max(b.width,b.height*a),h=w/a;
-  X=(b.width-w)*(tall?.5:.575)+w*(tall?.36:.575);if(html.dir==="rtl")X=b.width-X;X+=b.left;Y=b.top+(tall?0:b.height-h)+h*(tall?.446:.985);R=Math.hypot(Math.max(X,W-X),Math.max(Y,H-Y))+30}
- function E(v){v=v<0?0:v>1?1:v;return v<.5?2*v*v:1-Math.pow(-2*v+2,2)/2}
- function draw(){var a=1-Math.pow(1-Math.min(t/1.1,1),3),o=t0?E((t-t0)/1.75):0,r=R*o,g;x.setTransform(k,0,0,k,0,0);x.globalCompositeOperation="source-over";x.fillStyle="#060E1E";x.fillRect(0,0,W,H);
-  x.save();x.translate(W/2,Y);x.scale(1,.42);g=x.createRadialGradient(0,0,0,0,0,W*.62);g.addColorStop(0,"rgba(58,104,176,"+.3*a+")");g.addColorStop(.45,"rgba(40,78,140,"+.12*a+")");g.addColorStop(1,"rgba(20,44,90,0)");x.fillStyle=g;x.fillRect(-W,-H*3,W*2,H*6);x.restore();
-  var L=W*.56*a;g=x.createLinearGradient(W/2-L,0,W/2+L,0);g.addColorStop(0,"rgba(190,212,245,0)");g.addColorStop(.5,"rgba(226,236,252,"+.85*(1-o)+")");g.addColorStop(1,"rgba(190,212,245,0)");x.fillStyle=g;x.fillRect(W/2-L,Math.round(Y)-.5,L*2,1);
-  if(r>0){x.globalCompositeOperation="destination-out";x.fillStyle="#000";x.beginPath();x.arc(X,Y,r,0,6.2832);x.fill();x.globalCompositeOperation="source-over";
-   var f=1-Math.max(0,(o-.55)/.4);if(f>0){g=x.createLinearGradient(X-r,Y-r,X+r,Y);g.addColorStop(0,"rgba(222,233,250,"+.95*f+")");g.addColorStop(.55,"rgba(150,182,232,"+.55*f+")");g.addColorStop(1,"rgba(222,233,250,"+.2*f+")");x.strokeStyle=g;x.lineWidth=1.4;x.beginPath();x.arc(X,Y,r,0,6.2832);x.stroke();x.globalAlpha=.32;x.lineWidth=1;x.beginPath();x.arc(X,Y,r*1.045+5,0,6.2832);x.stroke();x.globalAlpha=1}}}
- function land(){var b=to.getBoundingClientRect(),a=lg.getBoundingClientRect(),z="translate("+(b.left-W/2)+"px,"+(b.top-a.top-a.height/2)+"px) scale("+b.width/a.width+")";function done(){K.add("intro-logo");lg.style.visibility="hidden"}
-  if(!lg.animate){done();return}var m=lg.animate([{transform:"translate(-50%,-50%) scale(1)"},{transform:z}],{duration:1250,easing:"cubic-bezier(.66,0,.16,1)",fill:"forwards"});m.onfinish=done}
- function loop(n){if(over)return;if(!last)last=n;t+=Math.min(n-last,70)/1000;last=n;if(!t0&&((t>2.05&&ready)||t>5)){t0=t;size();land()}draw();if(t0&&t-t0>.72)reveal();if(t0&&t-t0>1.8){over=true;c.remove();return}requestAnimationFrame(loop)}
- if(!x||(navigator.connection&&navigator.connection.saveData)){end();return}
- box.querySelector(".skipi").addEventListener("click",end);d.addEventListener("keydown",function(e){if(e.key==="Escape")end()});window.addEventListener("resize",function(){if(!over)size()});
- (im.decode?im.decode():Promise.resolve()).then(function(){ready=true},function(){ready=true});setTimeout(function(){if(!out)end()},9000);
- size();draw();box.classList.add("go");requestAnimationFrame(loop)})();
-
 // header line and shadow once the page has moved
-(function(){var h=d.querySelector(".hdr"),on=null;function f(){var v=window.scrollY>40;if(v!==on){on=v;h.classList.toggle("sc",v)}d.documentElement.classList.toggle('far',scrollY>260)}window.addEventListener("scroll",f,{passive:true});f()})();
+(function(){var h=d.querySelector(".hdr"),on=null,ly=0;function f(){var y=window.scrollY,v=y>40,c=d.documentElement.classList;if(v!==on){on=v;h.classList.toggle("sc",v)}c.toggle("far",y>260);if(Math.abs(y-ly)>6){c.toggle("dn",y>ly&&y+innerHeight<d.documentElement.scrollHeight-120);ly=y}}window.addEventListener("scroll",f,{passive:true});f()})();
 
 // opening screen: headlines take turns, clouds move behind the tower and light travels over its glass
 (function(){var h=d.querySelector(".hero");if(!h||matchMedia("(prefers-reduced-motion: reduce)").matches)return;
  var q=[].slice.call(h.querySelectorAll(".q")),n=0,held=false,seen=true,hold=h.querySelector(".hold");
  function live(){return !held&&seen&&!d.hidden&&!html.classList.contains("intro-on")}
  setInterval(function(){if(!live())return;q.forEach(function(x){x.classList.remove("off")});q[n].classList.add("off");q[n].classList.remove("on");n=(n+1)%q.length;q[n].classList.add("on")},4600);
- hold.addEventListener("click",function(){held=!held;h.classList.toggle("held",held);hold.setAttribute("aria-pressed",held);hold.setAttribute("aria-label",held?hold.dataset.play:hold.dataset.pause);if(!held)kick();film()});
- if("IntersectionObserver" in window)new IntersectionObserver(function(es){seen=es[0].isIntersecting;if(seen)kick();film()}).observe(h);
+ hold.addEventListener("click",function(){held=!held;h.classList.toggle("held",held);hold.setAttribute("aria-pressed",held);hold.setAttribute("aria-label",held?hold.dataset.play:hold.dataset.pause);if(!held)kick()});
+ if("IntersectionObserver" in window)new IntersectionObserver(function(es){seen=es[0].isIntersecting;if(seen)kick()}).observe(h);
  d.addEventListener("visibilitychange",kick);
- // the turning X-ray: the still picture stays until the film really plays
- var xr=h.querySelector(".xray"),vd=xr&&xr.querySelector("video");
- function film(){if(!vd||!vd.src)return;if(held||!seen||d.hidden)vd.pause();else{var p=vd.play();if(p&&p.catch)p.catch(function(){})}}
- function start(){if(!vd||vd.src||(navigator.connection&&navigator.connection.saveData))return;vd.addEventListener("playing",function(){xr.classList.add("on")},{once:true});vd.src=matchMedia("(max-width: 760px)").matches?vd.dataset.small:vd.dataset.src;film()}
- if(html.classList.contains("intro-on"))window.addEventListener("bx-open",start,{once:true});else if(d.readyState==="complete")start();else window.addEventListener("load",start);d.addEventListener("visibilitychange",film);
  var c=h.querySelector("canvas"),tall=matchMedia("(max-width: 760px)").matches,g=null,raf=0,draw=null,T=0,last=0,cnt=0,sum=0,low=false;
  function kick(){if(draw&&!raf){last=0;raf=requestAnimationFrame(loop)}}
  // a slow machine gets a smaller layer, then a still one
  function pace(ms){if(ms>400)return;cnt++;sum+=ms;if(cnt<40)return;var m=sum/cnt;cnt=sum=0;if(m<48)return;if(low){draw=null;return}low=true;c.width>>=1;c.height>>=1;g.viewport(0,0,c.width,c.height)}
  function loop(t){raf=0;if(!last)last=t;var dt=Math.min(t-last,60);if(live()){if(dt>=15){pace(t-last);last=t;T+=dt/1000;if(!draw)return;draw(T)}raf=requestAnimationFrame(loop)}else if(html.classList.contains("intro-on")){last=t;raf=requestAnimationFrame(loop)}}
  if(navigator.connection&&navigator.connection.saveData)return;
- c.width=tall?588:1720;c.height=tall?984:750;
+ c.width=tall?776:1716;c.height=tall?874:888;
  g=c.getContext("webgl",{premultipliedAlpha:true,antialias:false,powerPreference:"low-power"});if(!g)return;
  var fs="precision highp float;varying vec2 v;uniform sampler2D C,M;uniform float t,a;"+
  "float cl(vec2 p,float s,float o,float dir){vec2 w=p+vec2(.011*sin(p.y*8.+t*.35+o),.009*cos(p.x*6.-t*.29+o));vec2 q=vec2(w.x*.5/s*dir-t*.02/s*dir+o,w.y/s);return texture2D(C,q).r*step(0.,q.y)*step(q.y,1.);}"+
  "void main(){vec2 p=vec2(v.x*a,v.y);vec4 k=texture2D(M,v);float m=k.r;"+
  "float far=cl(p*1.02+vec2(0.,.06),.8,.43,1.),near=cl(p,1.02,.08,1.);"+
  "float e=.5+.5*sin(t*.13+p.x*2.);float d=smoothstep(.02,.62,near)*.86+smoothstep(.05,.8,far)*(.34+.22*e);"+
- "float hy=v.y/HZ;d=min(d,.92)*.56*(1.-.6*smoothstep(.66,.84,v.x))*(1.-smoothstep(.62,.93,hy))*smoothstep(-.05,.3,hy);"+
- "vec3 cc=mix(vec3(.36,.46,.66),vec3(.93,.70,.60),smoothstep(.3,.85,hy));"+
+ "float hy=v.y/HZ;d=min(d,.92)*.48*(1.-smoothstep(.56,.86,hy))*smoothstep(-.08,.2,hy);"+
+ "vec3 cc=mix(vec3(.985,.99,1.),vec3(1.,.95,.91),smoothstep(.25,.75,hy));"+
  "float A=d*(1.-m);vec3 col=cc*A;"+
  "float gl=smoothstep(.25,.85,k.g);float refl=cl(vec2(p.x*2.2+.3,p.y*.9),1.,.55,-1.);"+
  "float sh=smoothstep(.1,.6,cl(p*.8+vec2(.16,0.),1.,.08,1.));"+
  "float s=fract(t/9.);float y=mix(-.15,1.25,s);float b=(hy+(v.x*a-TX*a)*.55-y);float gn=exp(-b*b*70.)+.35*exp(-b*b*9.);"+
- "float bl=.12*sh*m;A+=bl;col+=m*gl*(vec3(1.,.86,.70)*gn*.20+vec3(.6,.74,1.)*refl*.14);"+
+ "m*=smoothstep(TX-.42,TX-.26,v.x)*(1.-smoothstep(.9,1.,hy));float bl=.1*sh*m;A+=bl;col+=m*gl*(vec3(1.,.95,.86)*gn*.26+vec3(.9,.95,1.)*refl*.16);"+
  "float z=fract(sin(dot(gl_FragCoord.xy,vec2(12.99,78.23)))*43758.5)-.5;gl_FragColor=vec4(max(col+z/255.*A,0.),A);}";
  function sh(k,x){var o=g.createShader(k);g.shaderSource(o,x);g.compileShader(o);return o}
- fs=fs.replace(/HZ/g,tall?".45":".985").replace(/TX/g,tall?".36":".575");var P=g.createProgram();g.attachShader(P,sh(g.VERTEX_SHADER,"attribute vec2 p;varying vec2 v;void main(){v=vec2(p.x*.5+.5,.5-p.y*.5);gl_Position=vec4(p,0.,1.);}"));g.attachShader(P,sh(g.FRAGMENT_SHADER,fs));g.linkProgram(P);if(!g.getProgramParameter(P,g.LINK_STATUS))return;g.useProgram(P);
+ fs=fs.replace(/HZ/g,tall?".917":".905").replace(/TX/g,tall?".782":".784");var P=g.createProgram();g.attachShader(P,sh(g.VERTEX_SHADER,"attribute vec2 p;varying vec2 v;void main(){v=vec2(p.x*.5+.5,.5-p.y*.5);gl_Position=vec4(p,0.,1.);}"));g.attachShader(P,sh(g.FRAGMENT_SHADER,fs));g.linkProgram(P);if(!g.getProgramParameter(P,g.LINK_STATUS))return;g.useProgram(P);
  g.bindBuffer(g.ARRAY_BUFFER,g.createBuffer());g.bufferData(g.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),g.STATIC_DRAW);g.enableVertexAttribArray(0);g.bindAttribLocation(P,0,"p");g.vertexAttribPointer(g.getAttribLocation(P,"p"),2,g.FLOAT,false,0,0);
  g.uniform1i(g.getUniformLocation(P,"C"),0);g.uniform1i(g.getUniformLocation(P,"M"),1);g.uniform1f(g.getUniformLocation(P,"a"),c.width/c.height);var ut=g.getUniformLocation(P,"t");
  function load(u,i,rep){return new Promise(function(ok,no){var m=new Image();m.onload=function(){g.activeTexture(g.TEXTURE0+i);g.bindTexture(g.TEXTURE_2D,g.createTexture());g.texImage2D(g.TEXTURE_2D,0,g.RGB,g.RGB,g.UNSIGNED_BYTE,m);
   g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_S,rep?g.REPEAT:g.CLAMP_TO_EDGE);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_T,g.CLAMP_TO_EDGE);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,g.LINEAR);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MAG_FILTER,g.LINEAR);ok()};m.onerror=no;m.src=u})}
  c.addEventListener("webglcontextlost",function(){draw=null;c.classList.remove("on")});
- Promise.all([load("/media/cirrus.webp?v=a7153ff1",0,true),load(tall?"/media/dusk-mask-tall.webp?v=9d42a7e8":"/media/dusk-mask.webp?v=54315c9b",1,false)]).then(function(){draw=function(x){g.uniform1f(ut,x);g.drawArrays(g.TRIANGLES,0,3)};draw(0);c.classList.add("on");kick()}).catch(function(){})})();
+ Promise.all([load("/media/cirrus.webp?v=a7153ff1",0,true),load(tall?"/media/day-mask-tall.webp?v=8e590b42":"/media/day-mask.webp?v=c80ab8ca",1,false)]).then(function(){draw=function(x){g.uniform1f(ut,x);g.drawArrays(g.TRIANGLES,0,3)};draw(0);c.classList.add("on");kick()}).catch(function(){})})();
 
 // photos settle and the journey line draws, once. Nothing is hidden while it waits.
 (function(){var els=d.querySelectorAll(".st");if(!("IntersectionObserver" in window)){els.forEach(function(x){x.classList.add("in")});return}
@@ -100,10 +73,17 @@ if(bm){var tabs=[].slice.call(bm.querySelectorAll("[role=tab]"));
 
 // treatments list in the menu
 (function(){var h=d.querySelector(".has");if(!h)return;var b=h.querySelector("button");function set(o){h.classList.toggle("open",o);b.setAttribute("aria-expanded",o)}
- b.addEventListener("click",function(){set(!h.classList.contains("open"))});h.addEventListener("keydown",function(e){if(e.key==="Escape"){set(false);b.focus()}});h.addEventListener("focusout",function(e){if(!h.contains(e.relatedTarget))set(false)});d.addEventListener("click",function(e){if(!h.contains(e.target))set(false)})})();
+ b.addEventListener("click",function(){h.classList.remove("shut");set(!h.classList.contains("open"))});d.addEventListener("keydown",function(e){if(e.key!=="Escape")return;h.classList.add("shut");if(h.classList.contains("open")){set(false);b.focus()}});h.addEventListener("mouseleave",function(){h.classList.remove("shut")});h.addEventListener("focusout",function(e){if(!h.contains(e.relatedTarget))set(false)});d.addEventListener("click",function(e){if(!h.contains(e.target))set(false)})})();
 
-// reviews, one at a time
-(function(){var l=[].slice.call(d.querySelectorAll(".rl li")),i=0;d.querySelectorAll("[data-rev]").forEach(function(b){b.addEventListener("click",function(){l[i].classList.remove("on");i=(i+ +b.dataset.rev+l.length)%l.length;l[i].classList.add("on")})})})();
+// a look round the clinic: its own photographs, one after another
+(function(){var t=d.querySelector(".tour"),b=d.querySelector("[data-tour]");if(!t||!b)return;if(!t.showModal){b.hidden=true;return}
+ var l=[].slice.call(t.querySelectorAll("li")),n=0,id=0,cap=t.querySelector(".tn"),still=matchMedia("(prefers-reduced-motion: reduce)").matches;
+ function to(i){l[n].classList.remove("on");n=(i+l.length)%l.length;l[n].classList.add("on");cap.textContent=l[n].dataset.c+"  ·  "+(n+1)+" / "+l.length}
+ function run(){clearInterval(id);if(!still)id=setInterval(function(){to(n+1)},4200)}
+ b.addEventListener("click",function(){to(0);t.showModal();run();track("tour_open")});
+ t.addEventListener("click",function(e){var x=e.target.closest("[data-t]");if(e.target===t||x&&x.dataset.t==="0")t.close();else if(x){to(n+ +x.dataset.t);run()}});
+ t.addEventListener("keydown",function(e){var s=html.dir==="rtl"?-1:1;if(e.key==="ArrowRight"){to(n+s);run()}if(e.key==="ArrowLeft"){to(n-s);run()}});
+ t.addEventListener("close",function(){clearInterval(id);b.focus()})})();
 
 // assistant: matches a question to answers written for this site. No AI service, nothing is stored or sent.
 (function(){var box=d.getElementById("ask");if(!box)return;var D=JSON.parse(d.getElementById("askd").textContent),log=box.querySelector(".al"),inp=box.querySelector("input"),fab=d.querySelector(".askb"),last=null;
