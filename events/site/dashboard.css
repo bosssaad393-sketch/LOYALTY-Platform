@@ -1,0 +1,3 @@
+/* The dashboard only. glass.css is shared with the Sunmi and stays as it is. */
+.band .eyebrow { letter-spacing: .02em; color: var(--gold2); }
+@media (max-width: 480px) { .form .pair { grid-template-columns: 1fr; } }

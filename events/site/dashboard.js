@@ -47,6 +47,7 @@ function chart(cols) {
 const minutesSince = (at) => Math.max(0, Math.floor((Date.parse(r.now) - Date.parse(at)) / 60_000));
 const span = (min) => (min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${min % 60}`);
 const wait = () => (r.waitSeconds == null ? "–" : r.waitSeconds < 60 ? `${r.waitSeconds} s` : `${Math.round(r.waitSeconds / 60)} min`);
+const hoursChart = () => chart(r.hours.map((x) => ({ label: String(x.hour).padStart(2, "0"), title: `${x.hour}:00: BHD ${bhd(x.fils)}, ${plural(x.orders, "order", "orders")}`, fils: Number(x.fils) })));
 const sold = (title) => panel(title, r.sauces.length ? h("ol", { class: "list" }, r.sauces.map((x, i) => h("li", {}, h("span", { class: "rank" }, String(i + 1)), h("span", { class: "what" }, x.optName ? `${x.name}, ${x.optName}` : x.name, h("small", { class: "num" }, `BHD ${bhd(x.fils)}`)), h("span", { class: "n num" }, `× ${x.qty}`)))) : h("p", { class: "dim" }, "Nothing sold yet. The first sale will show up here."));
 
 // ---- the pages ---------------------------------------------------------------------------------------------------------
@@ -54,16 +55,16 @@ const sold = (title) => panel(title, r.sauces.length ? h("ol", { class: "list" }
 function overview() {
   const making = r.open.filter((o) => o.status === "making"), ready = r.open.length - making.length, longest = making.length ? minutesSince(making[0].at) : null;
   const hour = (new Date(r.now).getUTCHours() + 3) % 24, days = Array.from({ length: 14 }, (_, i) => new Date(Date.parse(r.today) - (13 - i) * 86_400_000).toISOString().slice(0, 10));
-  const of = Object.fromEntries(r.daily.map((d) => [d.day, d]));
+  const of = Object.fromEntries(r.daily.map((d) => [d.day, d])), daysWithSales = days.filter((d) => Number(of[d]?.fils ?? 0) > 0).length; // one day alone makes one lonely bar: the hours of today say more
   return [
-    head(hour < 5 || hour >= 17 ? "Good evening" : hour < 12 ? "Good morning" : "Good afternoon", "Overview", `${date(r.today, { weekday: "long", day: "numeric", month: "long" })}. This is how Hawa Al Manama is doing, live.`),
+    head(PLACE, "Overview", `${hour < 5 || hour >= 17 ? "Good evening" : hour < 12 ? "Good morning" : "Good afternoon"}. It is ${date(r.today, { weekday: "long", day: "numeric", month: "long" })}, and this is how the evening is going, live.`),
     h("section", { class: "strip" }, h("header", {}, h("h2", {}, "Right now"), h("small", {}, "Refreshes by itself every 10 seconds")),
       h("dl", { class: "figs" }, fig("Being made", String(making.length)), fig("Ready to collect", String(ready)), fig("Longest wait", longest == null ? "–" : span(longest), null, longest >= LATE ? "late" : null))),
     h("section", { class: "strip" }, h("dl", { class: "figs four" },
       fig("Sales today", `BHD ${bhd(r.sales)}`, Number(r.cancelled) ? `${plural(r.cancelled, "cancelled order", "cancelled orders")}, BHD ${bhd(r.cancelledFils)}, not counted` : "All paid orders: cash, card and BenefitPay", "big"),
       fig("Orders today", String(r.orders)), fig("Items sold", String(r.items)), fig("Average wait", wait(), "Paid to ready"))),
     h("div", { class: "cols" },
-      panel("Sales per day, last 14 days, BHD", chart(days.map((d) => ({ label: date(d, { weekday: "narrow" }), title: `${dayName(d)}: BHD ${bhd(of[d]?.fils)}, ${plural(of[d]?.orders ?? 0, "order", "orders")}`, fils: Number(of[d]?.fils ?? 0), on: d === r.today })))),
+      daysWithSales > 1 ? panel("Sales per day, last 14 days, BHD", chart(days.map((d) => ({ label: date(d, { weekday: "narrow" }), title: `${dayName(d)}: BHD ${bhd(of[d]?.fils)}, ${plural(of[d]?.orders ?? 0, "order", "orders")}`, fils: Number(of[d]?.fils ?? 0), on: d === r.today })))) : panel("Sales by hour today, BHD", hoursChart()),
       sold("Best sellers today")),
   ];
 }
@@ -84,11 +85,11 @@ function orders() {
     day === "today" ? [h("div", { class: "sechead" }, h("h2", {}, "Open orders"), h("p", {}, "Refreshes by itself every 10 seconds")), r.open.length ? h("ul", { class: "live" }, r.open.map(card)) : h("p", { class: "note" }, "Nothing is waiting at the moment.")] : null,
     h("section", { class: "strip" }, h("dl", { class: "figs four" }, fig("Sales", `BHD ${bhd(r.sales)}`, Number(r.cancelled) ? `${plural(r.cancelled, "cancelled order", "cancelled orders")}, BHD ${bhd(r.cancelledFils)}, not counted` : null, "big"), fig("Orders", String(r.orders)), fig("Items sold", String(r.items)), fig("Average wait", wait(), "Paid to ready"))),
     h("div", { class: "cols" },
-      panel("Sales by hour, BHD", chart(r.hours.map((x) => ({ label: String(x.hour).padStart(2, "0"), title: `${x.hour}:00: BHD ${bhd(x.fils)}, ${plural(x.orders, "order", "orders")}`, fils: Number(x.fils) })))),
+      panel("Sales by hour, BHD", hoursChart()),
       panel("How they paid", h("ul", { class: "list" }, Object.entries(METHODS).map(([k, [en]]) => h("li", {}, h("span", { class: "what" }, en, h("small", {}, plural(r.methods[k]?.orders ?? 0, "order", "orders"))), h("span", { class: "n num" }, bhd(r.methods[k]?.fils))))))),
     h("div", { class: "cols" }, sold("What sold"), panel("Who sold", r.sellers.length ? h("ul", { class: "list" }, r.sellers.map((x) => h("li", {}, h("span", { class: "what" }, x.name || "No name", h("small", {}, plural(x.orders, "order", "orders"))), h("span", { class: "n num" }, bhd(x.fils))))) : h("p", { class: "dim" }, "Nothing sold yet. The first sale will show up here."))),
     panel(r.list.length < 40 ? "All orders" : "The latest 40 orders", h("p", { class: "dim" }, "Giving money back? Cancel the order on the Sunmi, so it prints the credit note the tax rules require. Cancelling here prints nothing."), r.list.length ? h("ul", { class: "list" }, r.list.map((o) => h("li", { class: o.status === "cancelled" ? "void" : null, "data-id": o.id },
-      h("span", { class: "what num" }, `${o.number}: ${o.lines.map((l) => `${l.qty} × ${l.optName ?? l.name}`).join(", ")}`, h("small", {}, `${day === "all" ? `${dayName(o.day)}, ` : ""}${clock(o.at)}, ${METHODS[o.method][0]}, ${STATUS[o.status]}${o.note ? ` (${o.note})` : ""}${o.seller ? `, ${o.seller}` : ""}`)),
+      h("span", { class: "what num" }, `${o.number}: ${o.lines.map((l) => `${l.qty} × ${lineName(l)}`).join(", ")}`, h("small", {}, `${day === "all" ? `${dayName(o.day)}, ` : ""}${clock(o.at)}, ${METHODS[o.method][0]}, ${STATUS[o.status]}${o.note ? ` (${o.note})` : ""}${o.seller ? `, ${o.seller}` : ""}`)),
       h("span", { class: "side2" }, h("span", { class: "n num" }, bhd(o.total)), o.status === "cancelled" ? null : [" ", sure("Cancel", "Sure?", async () => { try { await ask("cancel", { id: o.id }); } catch (e) { alert(why(e)); } load(); })])))) : h("p", { class: "dim" }, "No orders on this day yet.")),
   ];
 }
@@ -145,7 +146,7 @@ function draw() {
   // A new order moves the list: the row in the middle of the screen stays where it is, so nobody cancels the one beside it.
   const at = (e) => e?.closest("[data-id]"), row = at(document.elementFromPoint(innerWidth / 2, innerHeight / 2)), top = row?.getBoundingClientRect().top, had = document.activeElement?.closest("#app button");
   app.replaceChildren(h("div", { class: "shell" },
-    h("aside", { class: "side" }, h("img", { class: "mark", src: "/wordmark.png", alt: "Al Roshinah" }), h("nav", {}, nav), h("p", { class: "who" }, r.settings.event, h("br"), "Powered by orbyn.co"), h("button", { type: "button", class: "lock", onclick: out }, "Lock")),
+    h("aside", { class: "side" }, h("img", { class: "mark", src: "/wordmark.png", alt: "Al Roshinah" }), h("nav", {}, nav), h("p", { class: "who" }, "Roshinah Events", h("br"), "Hawa Al Manama", h("br"), "Powered by orbyn.co"), h("button", { type: "button", class: "lock", onclick: out }, "Lock")),
     h("main", { class: "page", "data-view": view }, note ? h("p", { class: "note bad", role: "alert" }, note) : null,
       // Figures of another day are never shown under this page's title.
       r.asked !== which() || (view === "settings" && !r.fresh) ? h("p", { class: "note" }, "Loading") : view === "orders" ? orders() : view === "settings" ? [head(PLACE, "Settings", "Prices, the bill, who can sell, and the Sunmis."), settings()] : overview())));
