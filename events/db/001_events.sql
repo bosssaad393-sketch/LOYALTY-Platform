@@ -234,6 +234,11 @@ as $$
   from events.orders o where o.token = p_order and o.created_at > now() - interval '2 days'
 $$;
 
+/* The customer types the number on the receipt and gets the link to that order's page: today's orders only. Anybody may
+   look up any number; the page behind it says how the order is going and what was ordered, never who ordered it. */
+create or replace function public.ev_find(p_number text) returns text language sql stable security definer set search_path = events, pg_temp
+as $$ select token from events.orders where day = events.day_of(now()) and letter || n = p_number and status <> 'dropped' order by created_at desc limit 1 $$;
+
 create or replace function public.ev_alert(p_order text, p_endpoint text) returns boolean language plpgsql security definer set search_path = events, pg_temp
 as $$
 declare k uuid;

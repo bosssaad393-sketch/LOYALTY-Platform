@@ -75,5 +75,20 @@ async function before() { // orders already on their way from this phone
   mine = all.filter((o) => ["new", "making", "ready"].includes(o.status));
   if (menu) draw();
 }
+
+/* The same QR code for a customer who paid at the stall: the number on the receipt opens that order's page. */
+const typed = h("input", { id: "number", type: "text", maxlength: "8", autocomplete: "off", autocapitalize: "characters", enterkeyhint: "go", dir: "ltr", placeholder: "12" });
+const go = h("button", { type: "submit" }, both("تابع", "Follow")), missed = h("p", { class: "miss", role: "alert" });
+app.before(h("form", { class: "find", onsubmit: async (e) => {
+  e.preventDefault();
+  if (!typed.value.trim() || go.disabled) return typed.focus();
+  go.disabled = true; missed.replaceChildren();
+  try {
+    const { o } = await call("find", { number: typed.value });
+    if (o) { keep(kept = { last: [...kept.last.filter((x) => x !== o), o].slice(-3) }); location.href = `/o/${o}`; return; }
+    missed.replaceChildren(...both("لم نجد هذا الرقم بعد. تأكد منه أو جرّب بعد قليل.", "We can't find that number yet. Check it, or try again in a moment."));
+  } catch { missed.replaceChildren(...both("لا يوجد اتصال. جرّب مرة أخرى.", "No connection. Try again.")); }
+  go.disabled = false;
+} }, h("label", { for: "number" }, both("طلبت؟ اكتب رقم طلبك", "Already ordered? Type your number")), typed, go, missed));
 draw(); load(); before();
-addEventListener("pageshow", (e) => { if (e.persisted) { busy = false; cart = {}; tried = null; load(); before(); } });
+addEventListener("pageshow", (e) => { if (e.persisted) { busy = go.disabled = false; cart = {}; tried = null; load(); before(); } });

@@ -117,6 +117,11 @@ export function api({ rpc, fetch: send = fetch }) {
       const o = typeof b.o === "string" && /^[\w-]{16}$/.test(b.o) ? await rpc("ev_track", { p_order: b.o }) : null;
       return { order: o };
     },
+    async find(b) {
+      // Typed by hand: Arabic digits, small letters, a space or a # are all fine.
+      const n = text(b.number, 20).replace(/[٠-٩۰-۹]/g, (c) => c.charCodeAt(0) & 15).replace(/[\s#-]/g, "").toUpperCase().replace(/^([A-Z]*)0+(?=\d)/, "$1");
+      return { o: /^[A-Z]{0,2}\d{1,5}$/.test(n) ? await rpc("ev_find", { p_number: n }) : null };
+    },
     async alertkey() { return { key: (await pushKeys()).publicKey }; },
     async alert(b) {
       if (typeof b.o !== "string" || !pushHostOk(b.endpoint)) throw new Refuse(400, "endpoint");

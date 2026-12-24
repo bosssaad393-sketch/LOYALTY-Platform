@@ -7,9 +7,9 @@ restaurant product: its own app (`co.orbyn.events`), its own site, its own datab
   builds the site; running it again changes nothing.
 - `core.js` the server (one router); `api/[name].js` runs it on Vercel, with a free Neon database from Vercel's own
   Storage page (it sets `DATABASE_URL`). Put the database in Frankfurt, beside the server (`fra1`).
-- `site/` the pages, plain files: `/` (what the QR code opens: menu and order), `/o/<order>` (the customer's order),
+- `site/` the pages, plain files: `/` (what the QR code opens: menu, order, or type a number to follow an order), `/o/<order>` (the customer's order),
   `/sell` (Sunmi), `/dashboard`, `/app` (links for the staff), `/setup#<one-time code>`.
-- `tools/sign.mjs` the printed sign with the one QR code; `tools/scene.mjs` its souq drawing (also the page's header).
+- `tools/sign.mjs <1|2|3> <out.html>` the printed sign with the one QR code, three designs; `tools/scene.mjs` its souq drawing (also the page's header).
 - `app/` the Android app: the selling page plus the Sunmi's printer. `SITE=https://... bash app/build.sh`.
 - `dev.mjs` everything on this PC with an empty database in memory: `node dev.mjs`.
 - Tests: `node --test "test/*.test.mjs"` (needs `@electric-sql/pglite` and `jsqr`, or their paths in `PGLITE` and `JSQR`).

@@ -85,6 +85,16 @@ test("the guest's page: number, how many are before, and nothing about anyone el
   assert.equal((await call("track", { o: "' or 1=1 --xxxxx" })).body.order, null);
 });
 
+test("the number on the receipt opens that order, however it is typed, and only today", async () => {
+  const o = order(8); await sync(a, o);
+  for (const number of ["8", " ٨ ", "#8", "۸", "08"]) assert.equal((await call("find", { number })).body.o, o.token, number);
+  for (const number of ["9999", "", "8 or 1=1", "ABC8", "%"]) assert.equal((await call("find", { number })).body.o, null, number);
+  assert.equal((await call("find", { number: 8 })).status, 400);
+  await db.query("update events.orders set day = day - 1 where id = $1", [o.id]);
+  assert.equal((await call("find", { number: "8" })).body.o, null, "yesterday's number 8 is not today's");
+  await db.query("delete from events.orders where id = $1", [o.id]);
+});
+
 test("undo works, an old status never beats a newer one, and cancelled stays cancelled", async () => {
   const o = order(7); await sync(a, o); await wait(30);
   const ready = later(o, "ready", 10), back = later(o, "making", 20), stale = later(o, "done", 5);
