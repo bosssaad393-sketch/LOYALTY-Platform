@@ -9,11 +9,48 @@ d.addEventListener("click",function(e){var a=e.target.closest("[data-track]");if
 // header line and shadow once the page has moved
 (function(){var h=d.querySelector(".hdr"),on=null,ly=0;function f(){var y=window.scrollY,v=y>40,c=d.documentElement.classList;if(v!==on){on=v;h.classList.toggle("sc",v)}c.toggle("far",y>260);if(Math.abs(y-ly)>6){c.toggle("dn",y>ly&&y+innerHeight<d.documentElement.scrollHeight-120);ly=y}}window.addEventListener("scroll",f,{passive:true});f()})();
 
+// opening film: he runs, his knee gives way, the fall becomes the emblem, the emblem lands on the clinic's sign and opens onto the page
+(function(){if(!html.classList.contains("intro-on"))return;
+ var K=html.classList,box=d.querySelector(".intro"),v=box.querySelector("video"),c=box.querySelector("canvas"),tone=d.querySelector("meta[name=theme-color]"),tall=v.getAttribute("data-f")==="tall",over=false,at=0,mark=Date.now();v.setAttribute("data-ok","");
+ // the emblem at the end of the film: middle and radius, as parts of the picture; ax and ay are the film's object-position
+ var E=tall?{w:886,h:1920,x:.2503,y:.4597,r:.1544,ay:.62}:{w:1920,h:1080,x:.3816,y:.4995,r:.073,ay:.75};
+ function show(){over=true;clearInterval(watch);d.removeEventListener("keydown",key);try{sessionStorage.setItem("bx-intro","1")}catch(e){}if(tone&&tone.dataset.c)tone.content=tone.dataset.c;K.add("intro-out");window.dispatchEvent(new Event("bx-open"))}
+ function clean(){K.remove("intro-on","intro-out");v.pause();v.textContent="";v.load();box.remove()}
+ function fade(){if(over)return;show();box.classList.add("end");if(!at){v.textContent="";v.load()}setTimeout(clean,1300)}
+ function open(){if(over)return;
+  if(v.videoWidth){E.w=v.videoWidth;E.h=v.videoHeight}
+  var W=box.clientWidth,H=box.clientHeight,q=Math.min(window.devicePixelRatio||1,W<700?2:1.5),x=c.getContext("2d"),o=d.createElement("canvas"),s=Math.max(W/E.w,H/E.h),X=(W-E.w*s)*.5+E.x*E.w*s,Y=(H-E.h*s)*E.ay+E.y*E.h*s,R=E.r*E.w*s,far=Math.hypot(Math.max(X,W-X),Math.max(Y,H-Y)),big=Math.log(far/(R*.5)*1.04),t1=0,T=1050;
+  // the last picture, kept once
+  try{o.width=v.videoWidth;o.height=v.videoHeight;o.getContext("2d").drawImage(v,0,0)}catch(e){return fade()}
+  c.width=Math.round(W*q);c.height=Math.round(H*q);c.style.width=W+"px";c.style.height=H+"px";
+  var lower=new Path2D("M0 54.52C13.38 54.52 25.64 49.71 35.13 41.74L16.1 22.72C11.55 25.95 5.99 27.84 0 27.84C-15.37 27.84-27.88 15.35-27.88 0.01C-27.88-5.98-25.98-11.52-22.75-16.07L-41.79-35.08C-49.78-25.6-54.6-13.36-54.6 0.01C-54.6 30.12-30.15 54.52 0 54.52Z"),upper=new Path2D("M-16.09-22.72C-11.55-25.94-5.99-27.84 0-27.84C15.38-27.84 27.88-15.35 27.88-0C27.88 5.98 25.98 11.52 22.75 16.07L41.79 35.08C49.78 25.6 54.6 13.36 54.6-0C54.6-30.12 30.15-54.52-0-54.52C-13.39-54.52-25.64-49.71-35.14-41.74L-16.1-22.73Z");
+  function hue(a,b,m){return "rgb("+a.map(function(n,i){return Math.round(n+(b[i]-n)*m)}).join(",")+")"}
+  function draw(p){var e=p*p*(3-2*p),z=Math.exp(big*e),m=Math.min(1,p*2.2),r=R*z,g=Math.min(1,p/.4),a=r*(.279+.233*(g=g*g*(3-2*g))),k=a*(.03+.97*g);
+   x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,c.width,c.height);x.setTransform(q*z,0,0,q*z,q*(X-X*z),q*(Y-Y*z));x.drawImage(o,(W-E.w*s)*.5,(H-E.h*s)*E.ay,E.w*s,E.h*s);
+   if(p>0){x.setTransform(q,0,0,q,0,0);var l=x.createRadialGradient(X,Y,0,X,Y,r*1.1);l.addColorStop(.78,"#0E0B1B");l.addColorStop(.922,"#26263E");l.addColorStop(1,"rgba(38,38,62,0)");x.fillStyle=l;x.beginPath();x.arc(X,Y,r*1.1,0,7);x.fill();x.setTransform(q*r/54.6,0,0,q*r/54.6,q*X,q*Y);x.rotate(-.9*e);x.fillStyle=hue([52,77,201],[0,58,112],m);x.fill(lower);x.fillStyle=hue([153,186,251],[103,133,184],m);x.fill(upper);
+    // the white square in the middle turns into the window onto the page
+    x.setTransform(q,0,0,q,q*X,q*Y);x.rotate(-.9*e);x.beginPath();x.moveTo(k-a,-a);x.arcTo(a,-a,a,a,k);x.arcTo(a,a,-a,a,k);x.arcTo(-a,a,-a,-a,k);x.arcTo(-a,-a,a,-a,k);x.closePath();
+    x.fillStyle="#000";x.globalCompositeOperation="destination-out";x.fill();x.globalCompositeOperation="source-over";
+    if(p<.24){x.fillStyle="rgba(224,230,246,"+(1-p/.24)*(1-p/.24)*(1+2*p/.24)+")";x.fill()}}}
+  draw(0);box.classList.add("open");show();
+  requestAnimationFrame(function f(t){if(!t1)t1=t;var p=Math.min(1,(t-t1)/T);draw(p);if(p<1)requestAnimationFrame(f);else{c.style.display="none";setTimeout(clean,900)}})}
+ function key(e){if(e.key==="Escape")fade()}
+ v.addEventListener("ended",open);v.addEventListener("error",fade);
+ d.addEventListener("keydown",key);
+ // nobody waits for a film that does not come (the script in the page gives up first), and nobody watches one that keeps stopping: 0.9 s of standing still in all
+ var lost=0,last=mark,watch=setInterval(function(){var n=Date.now(),step=Math.min(n-last,400);last=n;
+  if(v.ended)return open();if(v.networkState===3||v.hasAttribute("data-no"))return fade();if(d.hidden){mark=n;return}
+  if(v.currentTime>at){at=v.currentTime;return}
+  if(at){lost+=step;if(lost>900)return fade()}else if(n-mark>4000)return fade();
+  if(v.paused&&v.readyState>3){var p=v.play();if(p&&p.catch)p.catch(function(e){if(e&&e.name==="NotAllowedError")v.setAttribute("data-no","")})}},150);
+ if(v.ended)open()})();
+
 // opening screen: headlines take turns, clouds move behind the tower and light travels over its glass
 (function(){var h=d.querySelector(".hero");if(!h||matchMedia("(prefers-reduced-motion: reduce)").matches)return;
  var q=[].slice.call(h.querySelectorAll(".q")),n=0,held=false,seen=true,hold=h.querySelector(".hold");
  function live(){return !held&&seen&&!d.hidden&&!html.classList.contains("intro-on")}
- setInterval(function(){if(!live())return;q.forEach(function(x){x.classList.remove("off")});q[n].classList.add("off");q[n].classList.remove("on");n=(n+1)%q.length;q[n].classList.add("on")},4600);
+ function turn(){if(!live())return;q.forEach(function(x){x.classList.remove("off")});q[n].classList.add("off");q[n].classList.remove("on");n=(n+1)%q.length;q[n].classList.add("on")}
+ var timer=setInterval(turn,4600);window.addEventListener("bx-open",function(){clearInterval(timer);timer=setInterval(turn,5600)},{once:true});
  hold.addEventListener("click",function(){held=!held;h.classList.toggle("held",held);hold.setAttribute("aria-pressed",held);hold.setAttribute("aria-label",held?hold.dataset.play:hold.dataset.pause);if(!held)kick()});
  if("IntersectionObserver" in window)new IntersectionObserver(function(es){seen=es[0].isIntersecting;if(seen)kick()}).observe(h);
  d.addEventListener("visibilitychange",kick);
