@@ -20,7 +20,7 @@ function save() {
   try { if (window.OrbynEvents?.keep?.(all)) ok = true; } catch { /* an app without it */ }
   return ok;
 }
-s.settings ??= START; // the menu the app comes with, until the dashboard's own arrives
+if (!s.ref) s.settings = START; // not online yet: the menu and the bill this version comes with, until the dashboard's own arrive
 let tab = "orders", cart = {}, shown = null, online = true, printed = "", signedOut = !s.token, who = false; // who: the PIN page is open for the next person
 
 // A Sunmi whose battery ran flat starts with a wrong date, and Android may correct it in the middle of the evening. So the

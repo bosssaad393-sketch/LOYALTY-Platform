@@ -97,18 +97,20 @@ end $$;
 
 -- ---- signing in ----------------------------------------------------------------------------------------------------
 
-drop function if exists public.ev_session(text, text, text), public.ev_setup(text, text, text, text), public.ev_pin(text, text, text); -- the first version, with one PIN for every Sunmi
+drop function if exists public.ev_session(text, text, text), public.ev_setup(text, text, text, text), public.ev_pin(text, text, text), public.ev_try(text, text); -- the first version, with one PIN for every Sunmi
 
 /* One sign-in attempt: counted BEFORE the PIN is looked at. 5 in 15 minutes for one address. For everybody together 40: in
    15 minutes for the dashboard, in a day for the Sunmi, whose PINs may be only 4 numbers long.
-   Each PIN has its own count: somebody who knows the Sunmi PIN must not get more guesses at the dashboard PIN. */
-create or replace function public.ev_try(p_ip text, p_role text) returns jsonb language plpgsql security definer set search_path = events, pg_temp
+   Each PIN has its own count: somebody who knows the Sunmi PIN must not get more guesses at the dashboard PIN. So has a
+   Sunmi that is signed in (p_was) and only changes the person: a stranger's wrong tries must not stop that. */
+create or replace function public.ev_try(p_ip text, p_role text, p_was text default null) returns jsonb language plpgsql security definer set search_path = events, pg_temp
 as $$
 declare s events.settings; mine int; everyone int;
 begin
   perform pg_advisory_xact_lock(815002);
   delete from events.tries where at < now() - interval '1 day';
-  select count(*) filter (where ip = p_ip and at > now() - interval '15 minutes'), count(*) filter (where p_role = 'staff' or at > now() - interval '15 minutes') into mine, everyone from events.tries where role = p_role;
+  if p_role = 'staff' and exists (select 1 from events.devices where token_hash = p_was and role = 'staff' and not removed) then p_role := 'change'; end if;
+  select count(*) filter (where ip = p_ip and at > now() - interval '15 minutes'), count(*) filter (where p_role in ('staff', 'change') or at > now() - interval '15 minutes') into mine, everyone from events.tries where role = p_role;
   if mine >= 5 or everyone >= 40 then return jsonb_build_object('blocked', true); end if;
   insert into events.tries (ip, role) values (p_ip, p_role);
   select * into s from events.settings where id = 1;
@@ -119,12 +121,16 @@ end $$;
    p_was = the Sunmi's sign-in until now: when it still counts, only the person changes and it stays the same Sunmi ('same'). */
 create or replace function public.ev_session(p_role text, p_token text, p_ip text, p_name text, p_was text) returns jsonb language plpgsql security definer set search_path = events, pg_temp
 as $$
-declare l text := ''; d events.devices; nxt int;
+declare l text := ''; d events.devices; nxt int; t text;
 begin
-  delete from events.tries where ip = p_ip and role = p_role;
   if p_role = 'staff' then
     update events.devices set name = p_name, last_seen_at = now() where token_hash = p_was and role = 'staff' and not removed returning * into d;
   end if;
+  -- Only this try is taken back. The wrong ones before it stop counting for this address, but not for the day: whoever knows
+  -- one PIN could otherwise guess the others for ever.
+  t := case when d.id is null then p_role else 'change' end;
+  delete from events.tries where ctid = (select ctid from events.tries where ip = p_ip and role = t order by at desc limit 1);
+  update events.tries set at = at - interval '15 minutes' where ip = p_ip and role = t and at > now() - interval '15 minutes';
   if p_role = 'staff' and d.id is null then
     perform pg_advisory_xact_lock(815001);
     -- Q is kept for the orders customers make on their own phones. A letter used in the last 20 hours is not given again:
@@ -344,7 +350,7 @@ begin
   if p_pin is null then delete from events.people where name = p_name;
   else insert into events.people (name, pin) values (p_name, p_pin) on conflict (name) do update set pin = excluded.pin; end if;
   update events.devices set removed = true where role = 'staff' and name = p_name;
-  delete from events.tries where role = 'staff'; -- a stranger's wrong PINs close the sign-in for everybody: this is how the owner opens it again
+  delete from events.tries where role in ('staff', 'change'); -- a stranger's wrong PINs close the sign-in for everybody: this is how the owner opens it again
   return (select coalesce(jsonb_agg(name order by name), '[]') from events.people);
 end $$;
 

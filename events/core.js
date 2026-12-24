@@ -88,7 +88,7 @@ export function api({ rpc, fetch: send = fetch }) {
       if (b.role !== "owner" && b.role !== "staff") throw new Refuse(400, "role");
       const owner = b.role === "owner";
       if (!isPin(b.pin, owner ? 6 : 4)) throw new Refuse(401, "wrong_pin");
-      const t = await rpc("ev_try", { p_ip: ctx.ip, p_role: b.role });
+      const t = await rpc("ev_try", { p_ip: ctx.ip, p_role: b.role, p_was: ctx.token });
       if (t.blocked) throw new Refuse(429, "wait");
       if (owner ? !t.owner : !t.people.length) throw new Refuse(409, "not_set_up");
       const name = owner ? ((await pinIs(b.pin, t.owner)) ? "" : null) : await whose(b.pin, t.people);

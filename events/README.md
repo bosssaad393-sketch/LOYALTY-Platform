@@ -18,7 +18,7 @@ A sale is kept on the Sunmi first and sent after; the same order sent twice stay
 
 Everybody who sells has a PIN of their own (4 numbers or more); the dashboard's settings say who. The name at the top of the
 Sunmi changes the seller, the Sunmi keeps its letter and its numbers, and every sale carries the seller's name.
-Forty wrong PINs in a day close the sign-in for everybody; saving any seller's PIN on the dashboard opens it again.
+Forty wrong PINs in a day close new sign-ins (a signed-in Sunmi can still change the person); saving any seller's PIN on the dashboard opens them again.
 A Sunmi that sells before its first sign-in numbers its orders A1, A2; the server never gives out the letter A.
 
 `site/receipt.js` draws the customer's bill as one picture (384 dots wide): Arabic, English and the logo print the same on

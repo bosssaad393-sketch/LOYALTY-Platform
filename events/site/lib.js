@@ -59,7 +59,7 @@ export function signIn(role, title, done, token = "") {
   // On a laptop, Enter would press the number that was clicked last once more.
   return h("form", { class: "sign", onkeydown: (e) => { if (e.key === "Enter" && e.target !== go) { e.preventDefault(); go.click(); } }, onsubmit: async (e) => {
     e.preventDefault(); go.disabled = true; note.textContent = "";
-    try { done(await call("login", { role, pin: input.value.trim() }, token)); } catch (x) { note.textContent = why(x) + (role === "staff" && x.message === "wait" ? " Or save your PIN again on the dashboard: that opens it at once." : ""); input.value = ""; }
+    try { done(await call("login", { role, pin: input.value.trim() }, token)); } catch (x) { note.textContent = why(x) + (role === "staff" && x.message === "wait" ? " Or ask the owner to save your PIN again on the dashboard." : ""); input.value = ""; }
     go.disabled = false;
   } }, h("img", { class: "mark", src: "/wordmark.png", alt: "Al Roshinah" }), h("h1", {}, title), input, note,
     h("div", { class: "keys" }, [..."123456789"].map(digit), key("Clear", () => { input.value = ""; }, "word"), digit("0"), h("button", { type: "button", "aria-label": "Delete the last number", onclick: () => { input.value = input.value.slice(0, -1); } }, "⌫"), go),

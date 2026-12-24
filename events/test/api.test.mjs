@@ -275,6 +275,25 @@ test("four numbers are easy to guess, so forty wrong tries in a day are the most
   assert.equal(await guess(41, "4411"), 200);
 });
 
+test("whoever knows one seller's PIN cannot go on guessing the others", async () => {
+  await db.query("delete from events.tries");
+  const ask = async (pin) => (await call("login", { role: "staff", pin }, "", "4.4.4.4")).status;
+  let wrong = 0; while (wrong < 60 && await ask("0000") === 401) if (++wrong % 4 === 0 && await ask("4411") !== 200) break; // four guesses, then the PIN she knows
+  assert.equal(wrong, 40); await db.query("delete from events.tries");
+});
+
+test("a stranger's wrong PINs do not stop a Sunmi that is signed in from changing the person", async () => {
+  const s = (await call("login", { role: "staff", pin: "4411" }, "", "5.5.5.1")).body.token;
+  for (let i = 0; i < 40; i++) await call("login", { role: "staff", pin: "0000" }, "", `3.3.4.${i}`);
+  assert.equal((await call("login", { role: "staff", pin: "7788" }, "", "5.5.5.1")).status, 429, "a new sign-in waits");
+  const r = await call("login", { role: "staff", pin: "7788" }, s, "5.5.5.1");
+  assert.deepEqual([r.status, r.body.name, r.body.same], [200, "Ali", true]);
+  for (let i = 0; i < 5; i++) await call("login", { role: "staff", pin: "0000" }, s, "5.5.5.1");
+  assert.equal((await call("login", { role: "staff", pin: "4411" }, s, "5.5.5.1")).status, 429, "but five wrong ones on the Sunmi itself wait too");
+  assert.equal((await call("login", { role: "staff", pin: "4411" }, "made-up", "5.5.5.2")).status, 429, "a made-up sign-in is a stranger");
+  await db.query("delete from events.tries");
+});
+
 test("knowing a seller's PIN gives no extra guesses at the dashboard PIN", async () => {
   await db.query("delete from events.tries");
   const seen = [];
