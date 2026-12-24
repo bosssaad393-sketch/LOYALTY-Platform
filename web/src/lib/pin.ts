@@ -1,6 +1,7 @@
 import "server-only";
 import { randomInt } from "node:crypto";
 import { mac, pinLookup } from "./pinHash";
+import { showcase } from "./demo";
 import { db } from "./supabase";
 import { loadStaffByPin, type Staff } from "./staffAuth";
 
@@ -71,7 +72,8 @@ export async function signInWithPin(pin: string, caller: string, venueSlug: stri
   if ((mine.data ?? []).length >= PER_CALLER || (all.data ?? []).length >= OVERALL) return { ok: false, reason: "locked" };
 
   if (!staff) {
-    await db().from("pin_attempts").insert({ who, at: new Date(now).toISOString() });
+    // The Orbyn showcase prints its PINs on its start page, and its front door hides who is calling: a lock-out would only pause every viewer.
+    if (!showcase()) await db().from("pin_attempts").insert({ who, at: new Date(now).toISOString() });
     // The try that pauses sign-in for everyone is written to the log once, so the owner sees that someone was guessing.
     if (venueId && (all.data ?? []).length + 1 === OVERALL) {
       await db().from("audit_log").insert({ venue_id: venueId, actor: "system", action: "pin_locked", detail: { wrong_tries: OVERALL, minutes: WINDOW_MS / 60_000 } });

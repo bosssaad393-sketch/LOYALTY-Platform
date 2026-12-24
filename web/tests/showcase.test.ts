@@ -94,4 +94,10 @@ describe("the showcase", () => {
     expect([dish, store.menu_items.length]).toEqual([was, dishes]);
     expect(show.withoutContacts({ full_name: "Maryam", phone: "+97336123456", email: "m@example.com" })).toEqual({ full_name: "Maryam", phone: expect.stringMatching(/^\+9733000\d{4}$/), email: null });
   });
+
+  it("does not pause PIN sign-in for every viewer when one of them types wrong PINs", async () => {
+    const { signInWithPin } = await import("@/lib/pin");
+    for (let i = 0; i < 6; i++) expect(await signInWithPin("000001", "1.1.1.1", "orbyn")).toEqual({ ok: false, reason: "wrong" });
+    expect((await signInWithPin("482615", "1.1.1.1", "orbyn")).ok).toBe(true);
+  });
 });
