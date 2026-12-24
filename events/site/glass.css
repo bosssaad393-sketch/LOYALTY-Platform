@@ -97,9 +97,9 @@ input, textarea, select { width: 100%; min-height: 48px; padding: 10px 12px; bor
   .side .mark { width: 136px; } .side nav { flex-direction: column; grid-gap: 4px; margin-top: 32px; } .side nav button { padding: 0 0 0 20px; text-align: start; font-size: 16px; } .side nav [aria-current]::after { right: auto; top: 10px; bottom: 10px; width: 2px; height: auto; }
   .side .who { display: block; grid-area: who; padding-bottom: 14px; font-size: 14px; line-height: 1.6; color: var(--dim); } .side .lock { justify-self: start; }
   .page { padding: 0 40px 72px; grid-gap: 18px; } .band { margin: 0 -40px 20px; padding: 48px 40px 36px; } .band h1 { font-size: 36px; }
-  .figs .big { grid-column: auto; } .figs.four { grid-template-columns: 2fr 1fr 1fr 1fr; } .figs.four div { display: flex; flex-direction: column; justify-content: center; padding-top: 22px; padding-bottom: 22px; } .figs.four .big ~ div { border-top: 0; border-inline-start: 1px solid var(--frame); }
   .cols { grid-template-columns: 7fr 5fr; } .panel { padding: 24px 28px; } .chart { height: 210px; }
 }
+@media (min-width: 1080px) { .figs .big { grid-column: auto; } .figs.four { grid-template-columns: 2fr 1fr 1fr 1fr; } .figs.four div { display: flex; flex-direction: column; justify-content: center; padding-top: 22px; padding-bottom: 22px; } .figs.four .big ~ div { border-top: 0; border-inline-start: 1px solid var(--frame); } }
 @supports not ((inset: 0) or (appearance: none)) { .view > * + * { margin-top: 10px; } .queue span + span, .top > * + *, .head > * + *, .body > * + *, .sec > * + * { margin-left: 8px; } } /* a very old device knows no gap between boxes in a line; in a grid it does, by its first name, grid-gap */
 @media (max-height: 610px) { .done .main { min-height: 50px; } .row.paid { padding-top: 8px; padding-bottom: 8px; } }
 @media (prefers-reduced-motion: no-preference) { button { transition: background-color .12s; } }

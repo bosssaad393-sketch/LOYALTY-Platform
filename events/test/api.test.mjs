@@ -183,6 +183,18 @@ test("orders taken with no internet arrive later, with their own time and ready 
   assert.deepEqual([row.created_at.toISOString(), row.status], [at, "done"]);
 });
 
+test("the average wait counts paid to ready, never to collected", async () => {
+  const { db: _, ...d } = await database(), h = api({ rpc: d.rpc }), ask = async (n, b, t = "") => (await h(new Request(`http://x/api/${n}`, { method: "POST", headers: { "x-events-token": t }, body: JSON.stringify(b) }))).json();
+  await _.query("insert into events.people values ('Mona', $1)", [await hashPin("4411")]);
+  await _.query("update events.settings set owner_pin = $1", [await hashPin("123456")]);
+  const t = (await ask("login", { role: "staff", pin: "4411" })).token, boss = (await ask("login", { role: "owner", pin: "123456" })).token, ago = (min) => new Date(Date.now() - min * 60_000).toISOString();
+  const mean = async () => (await ask("report", {}, boss)).waitSeconds, o = order(1, { at: ago(30), statusAt: ago(30) }), offline = order(2, { at: ago(30), status: "done", statusAt: ago(5) });
+  await ask("sync", { orders: [offline] }, t);
+  assert.equal(await mean(), null, "sent only once it was collected: nobody knows when it was ready");
+  for (const [status, min] of [["making", 30], ["ready", 24], ["done", 5]]) await ask("sync", { orders: [{ ...o, status, statusAt: ago(min) }] }, t);
+  assert.equal(Math.round(await mean() / 60), 6);
+});
+
 test("the dashboard adds up, and cancelled orders are not sales", async () => {
   const r = (await call("report", { day: DAY }, owner)).body;
   // 1, 2, 5, 6 (two), 8 = 6 tacos; 7 is cancelled
@@ -214,6 +226,7 @@ test("the owner changes the price; the old sales keep theirs", async () => {
   assert.equal((await call("save", { was: s, ...s, items: [{ ...s.items[0], price: 4000 }] }, a)).status, 401);
   assert.equal((await call("save", { was: s, ...s, items: [{ ...s.items[0], price: 4000 }] }, owner)).body.settings.items[0].price, 4000);
   assert.equal((await sync(a)).settings.items[0].price, 4000);
+  assert.equal((await call("save", { was: s, ...s, items: [{ ...s.items[0], price: 4000 }] }, owner)).body.settings.items[0].price, 4000, "Save tapped twice, or its answer was lost: still saved");
   // A form that was opened before that change must not put the old price back.
   assert.equal((await call("save", { was: s, ...s, footer: "Thank you" }, owner)).body.error, "changed");
   assert.equal((await sync(a)).settings.items[0].price, 4000);

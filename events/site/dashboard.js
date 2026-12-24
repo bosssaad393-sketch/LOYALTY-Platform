@@ -3,7 +3,7 @@
 import { $, bhd, call, clock, h, lineName, METHODS, Refused, signIn, sure, why } from "./lib.js";
 
 const KEY = "orbyn-events-dashboard", app = $("#app");
-let token = localStorage.getItem(KEY) ?? "", view = "overview", day = "today", r = null, note = "";
+let token = localStorage.getItem(KEY) ?? "", view = "overview", day = "today", r = null, note = "", sunmis = null;
 const PAGES = { overview: "Overview", orders: "Orders", settings: "Settings" }, LATE = 15; // minutes, as on the Sunmi
 const date = (d, how) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-GB", { ...how, timeZone: "UTC" });
 const dayName = (d) => date(d, { weekday: "short", day: "numeric", month: "short" });
@@ -16,13 +16,15 @@ const plural = (n, one, more) => `${n} ${Number(n) === 1 ? one : more}`;
 
 async function load() {
   if (!token) return out();
-  const asked = which();
-  try { const x = await ask("report", { day: asked }); if (asked !== which()) return; r = { ...x, asked }; note = ""; } catch (e) { if (e instanceof Refused && e.message === "signed_out") return out(); note = "No connection. These figures may be old."; }
-  draw();
+  const asked = which(), mine = token; // an answer that comes after Lock, or for another day, is not shown any more
+  try { const x = await ask("report", { day: asked }); if (mine !== token || asked !== which()) return; r = { ...x, asked, fresh: true }; note = ""; }
+  catch (e) { if (mine !== token) return; if (e instanceof Refused && e.message === "signed_out") return out(); note = "No connection. These figures may be old."; }
+  if (!$("[data-armed]")) draw();
 }
 function out() {
   token = ""; localStorage.removeItem(KEY); r = null; view = "overview"; day = "today";
   app.replaceChildren(signIn("owner", "Dashboard", (x) => { token = x.token; localStorage.setItem(KEY, token); load(); }));
+  $("#pin").focus();
 }
 
 // ---- the pieces --------------------------------------------------------------------------------------------------------
@@ -66,7 +68,7 @@ function overview() {
 }
 
 function orders() {
-  const pick = h("select", { "aria-label": "Day", onchange: (e) => { day = e.target.value; load(); } }, h("option", { value: "today", selected: day === "today" }, `Today, ${dayName(r.today)}`), r.days.filter((d) => d !== r.today).map((d) => h("option", { value: d, selected: day === d }, dayName(d))), h("option", { value: "all", selected: day === "all" }, "The whole event"));
+  const pick = h("select", { "aria-label": "Day", onchange: (e) => { day = e.target.value; draw(); load(); } }, h("option", { value: "today", selected: day === "today" }, `Today, ${dayName(r.today)}`), r.days.filter((d) => d !== r.today).map((d) => h("option", { value: d, selected: day === d }, dayName(d))), h("option", { value: "all", selected: day === "all" }, "The whole event"));
   const card = (o) => {
     const min = minutesSince(o.at), making = o.status === "making";
     return h("li", { class: making ? (min >= LATE ? "late" : null) : "calm" },
@@ -84,18 +86,18 @@ function orders() {
       panel("Sales by hour, BHD", chart(r.hours.map((x) => ({ label: String(x.hour).padStart(2, "0"), title: `${x.hour}:00: BHD ${bhd(x.fils)}, ${plural(x.orders, "order", "orders")}`, fils: Number(x.fils) })))),
       panel("How they paid", h("ul", { class: "list" }, Object.entries(METHODS).map(([k, [en]]) => h("li", {}, h("span", { class: "what" }, en, h("small", {}, plural(r.methods[k]?.orders ?? 0, "order", "orders"))), h("span", { class: "n num" }, bhd(r.methods[k]?.fils))))))),
     h("div", { class: "cols" }, sold("What sold"), panel("Who sold", r.sellers.length ? h("ul", { class: "list" }, r.sellers.map((x) => h("li", {}, h("span", { class: "what" }, x.name || "No name", h("small", {}, plural(x.orders, "order", "orders"))), h("span", { class: "n num" }, bhd(x.fils))))) : h("p", { class: "dim" }, "Nothing sold yet."))),
-    panel(r.list.length < 40 ? "All orders" : "The latest 40 orders", h("p", { class: "dim" }, "Money back? Cancel the order on the Sunmi: it prints the credit note the tax law asks for. Cancelling here prints nothing."), r.list.length ? h("ul", { class: "list" }, r.list.map((o) => h("li", { class: o.status === "cancelled" ? "void" : null },
+    panel(r.list.length < 40 ? "All orders" : "The latest 40 orders", h("p", { class: "dim" }, "Money back? Cancel the order on the Sunmi: it prints the credit note the tax law asks for. Cancelling here prints nothing."), r.list.length ? h("ul", { class: "list" }, r.list.map((o) => h("li", { class: o.status === "cancelled" ? "void" : null, "data-id": o.id },
       h("span", { class: "what num" }, `${o.number}: ${o.lines.map((l) => `${l.qty} × ${l.optName ?? l.name}`).join(", ")}`, h("small", {}, `${day === "all" ? `${dayName(o.day)}, ` : ""}${clock(o.at)}, ${METHODS[o.method][0]}, ${STATUS[o.status]}${o.note ? ` (${o.note})` : ""}${o.seller ? `, ${o.seller}` : ""}`)),
       h("span", { class: "side2" }, h("span", { class: "n num" }, bhd(o.total)), o.status === "cancelled" ? null : [" ", sure("Cancel", "Sure?", async () => { try { await ask("cancel", { id: o.id }); } catch (e) { alert(why(e)); } load(); })])))) : h("p", { class: "dim" }, "No orders on this day.")),
   ];
 }
 
 async function download() {
-  let all;
-  try { all = (await ask("report", { day: which(), all: true })).list; } catch (e) { alert(why(e)); return; }
+  const asked = which(); let all;
+  try { all = (await ask("report", { day: asked, all: true })).list; } catch (e) { alert(why(e)); return; }
   const cell = (v) => `"${String(v).replace(/^[=+\-@]/, "'$&").replace(/"/g, '""')}"`;
   const rows = [["Number", "Day", "Time", "Order", "Total BHD", "Paid by", "Status", "Sold by", "Credit note"], ...all.reverse().map((o) => [o.number, o.day, clock(o.at), o.lines.map((l) => `${l.qty} x ${lineName(l)}`).join("; "), bhd(o.total), METHODS[o.method][0], STATUS[o.status], o.seller, o.note ?? ""])];
-  const a = h("a", { download: `orbyn-events-${which() ?? "all"}.csv`, href: URL.createObjectURL(new Blob(["\ufeff" + rows.map((x) => x.map(cell).join(",")).join("\r\n")], { type: "text/csv" })) });
+  const a = h("a", { download: `orbyn-events-${asked ?? "all"}.csv`, href: URL.createObjectURL(new Blob(["\ufeff" + rows.map((x) => x.map(cell).join(",")).join("\r\n")], { type: "text/csv" })) });
   document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
 
@@ -108,9 +110,10 @@ function settings() {
     e.preventDefault();
     try { await ask("pin", { pin: v("pin") }); $("#pin").value = ""; tell("New dashboard PIN saved. Other phones must sign in again."); } catch (x) { tell(why(x), true); }
   } }, h("label", { for: "pin" }, "New PIN, 6 to 10 numbers"), h("div", { class: "pair" }, h("input", { id: "pin", type: "password", inputmode: "numeric", pattern: "[0-9]{6,10}", maxlength: "10", required: true, autocomplete: "new-password" }), h("button", {}, "Change")));
-  const person = async (name, pin) => { try { sellers.replaceChildren(...rows((await ask("person", { name, pin })).people)); tell(pin ? `Saved. ${name} signs in on the Sunmi with that PIN.` : `${name} cannot sign in any more.`); return true; } catch (x) { tell(why(x), true); return false; } };
+  const person = async (name, pin) => { try { sellers.replaceChildren(...rows((await ask("person", { name, pin })).people)); tell(pin ? `Saved. ${name} signs in on the Sunmi with that PIN.` : `${name} cannot sign in any more.`); load(); return true; } catch (x) { tell(why(x), true); return false; } };
   const rows = (names) => names.map((n) => h("li", {}, h("span", { class: "what" }, n), sure("Remove", "Sure?", () => person(n, null)))), sellers = h("ul", { class: "list" }, rows(r.people));
-  const sunmis = h("ul", { class: "list" }, r.devices.map((d) => h("li", {}, h("span", { class: "what" }, d.letter ? `Sunmi ${d.letter}` : "First Sunmi", h("small", {}, `${d.name ? `${d.name}, last` : "Last"} seen ${clock(d.seen)}`)), sure("Sign out", "Sure?", async (b) => { try { await ask("remove", { id: d.id }); b.closest("li").remove(); } catch (x) { tell(why(x), true); } }))));
+  const on = (at) => dayName(new Date(Date.parse(at) + 3 * 3600_000).toISOString().slice(0, 10));
+  sunmis = () => (!r.devices.length ? h("p", { class: "dim", id: "sunmis" }, "None yet.") : h("ul", { class: "list", id: "sunmis" }, r.devices.map((d) => h("li", {}, h("span", { class: "what" }, d.letter ? `Sunmi ${d.letter}` : "First Sunmi", h("small", {}, `${d.name ? `${d.name}, last` : "Last"} seen ${on(d.seen)}, ${clock(d.seen)}`)), sure("Sign out", "Sure?", async (b) => { try { await ask("remove", { id: d.id }); b.closest("li").remove(); } catch (x) { tell(why(x), true); } })))));
   return [said, panel("Price and bill", h("form", { class: "form", onsubmit: async (e) => {
       e.preventDefault();
       const items = s.items.map((i) => ({ ...i, en: v(`en-${i.id}`), ar: v(`ar-${i.id}`), price: Math.round(Number(v(`price-${i.id}`).replace(",", ".")) * 1000) }));
@@ -126,24 +129,32 @@ function settings() {
       h("div", { class: "pair" }, f("person", "Name", "", { maxlength: "40", required: true }), f("person-pin", "PIN, 4 to 10 numbers", "", { inputmode: "numeric", pattern: "[0-9]{4,10}", maxlength: "10", required: true })),
       h("p", { class: "dim" }, "A new person, or a new PIN for a name that is already there."), h("button", {}, "Save"))),
     panel("Dashboard PIN", h("div", { class: "form" }, pinForm)),
-    panel("Sunmis signed in", r.devices.length ? sunmis : h("p", { class: "dim" }, "None yet."))];
+    panel("Sunmis signed in", sunmis())];
 }
 
 // ---- the screen --------------------------------------------------------------------------------------------------------
 
 function draw() {
   if (!r) { app.replaceChildren(h("div", { class: "sign" }, h("p", { class: "by" }, note || "Loading"))); return; }
-  // The settings are left as they are once open: somebody may be typing in them.
-  if (view === "settings" && $(".page")?.dataset.view === view) return;
+  // The settings are left as they are once open: somebody may be typing in them. Only the list of Sunmis goes on.
+  if (view === "settings" && $("#event")) { $("#sunmis").replaceWith(sunmis()); return; }
   const y = $(".page")?.dataset.view === view ? scrollY : 0;
-  const nav = Object.entries(PAGES).map(([id, label]) => h("button", { type: "button", "aria-current": view === id ? "page" : null, onclick: () => { view = id; draw(); load(); } }, label));
+  // Settings always open with what is saved now, never with an older answer.
+  const nav = Object.entries(PAGES).map(([id, label]) => h("button", { type: "button", "aria-current": view === id ? "page" : null, onclick: () => { view = id; if (id === "settings") { r.fresh = false; $(".page").remove(); } draw(); load(); } }, label));
+  // A new order moves the list: the row in the middle of the screen stays where it is, so nobody cancels the one beside it.
+  const at = (e) => e?.closest("[data-id]"), row = at(document.elementFromPoint(innerWidth / 2, innerHeight / 2)), top = row?.getBoundingClientRect().top, had = document.activeElement?.closest("#app button");
   app.replaceChildren(h("div", { class: "shell" },
     h("aside", { class: "side" }, h("img", { class: "mark", src: "/wordmark.png", alt: "Al Roshinah" }), h("nav", {}, nav), h("p", { class: "who" }, r.settings.event, h("br"), "Powered by orbyn.co"), h("button", { type: "button", class: "lock", onclick: out }, "Lock")),
     h("main", { class: "page", "data-view": view }, note ? h("p", { class: "note bad", role: "alert" }, note) : null,
       // Figures of another day are never shown under this page's title.
-      view !== "settings" && r.asked !== which() ? h("p", { class: "note" }, "Loading") : view === "orders" ? orders() : view === "settings" ? [head("The stall", "Settings", "Price, bill, who can sell, and the Sunmis."), settings()] : overview())));
+      r.asked !== which() || (view === "settings" && !r.fresh) ? h("p", { class: "note" }, "Loading") : view === "orders" ? orders() : view === "settings" ? [head("The stall", "Settings", "Price, bill, who can sell, and the Sunmis."), settings()] : overview())));
   scrollTo(0, y);
+  const same = row && $(`[data-id="${row.dataset.id}"]`);
+  if (same) scrollBy(0, same.getBoundingClientRect().top - top);
+  if (had) [...app.querySelectorAll("button")].find((b) => b.textContent === had.textContent && at(b)?.dataset.id === at(had)?.dataset.id)?.focus({ preventScroll: true });
 }
+if (token) draw();
 load();
-setInterval(() => { if (token && !document.hidden && !$("[data-armed]") && document.activeElement?.tagName !== "SELECT") load(); }, 10_000);
+let held = 0; // the day list keeps the focus after it is closed: it holds the figures back twice at most
+setInterval(() => { if (!token || document.hidden || $("[data-armed]") || (document.activeElement?.tagName === "SELECT" && held++ < 2)) return; held = 0; load(); }, 10_000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden && token) load(); });

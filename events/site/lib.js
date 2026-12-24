@@ -46,7 +46,7 @@ export async function call(name, body = {}, token = "") {
 export const SAYS = {
   wrong_pin: "That PIN is not right.", wait: "Too many wrong tries. Wait 15 minutes.", not_set_up: "The PINs are not set yet. Open the set-up link first.",
   used: "This link was used already, or it is not complete.", same_pin: "That PIN is taken. Choose another one.", pin: "The dashboard PIN is 6 to 10 numbers.", staff_pin: "A PIN is 4 to 10 numbers.", person: "Write the person's name.", people: "20 people is the most. Remove somebody first.",
-  price: "Check the price.", changed: "Not saved: somebody changed this on another phone. Close this part, open it again and check.", name: "Every item needs an English name.", event: "Give the event a name.", vat_number: "A VAT number is numbers only, 9 to 15 of them.",
+  price: "Check the price.", changed: "Not saved: somebody changed this on another phone. Tap Settings again and check.", name: "Every item needs an English name.", event: "Give the event a name.", vat_number: "A VAT number is numbers only, 9 to 15 of them.",
 };
 export const why = (e) => (e instanceof Refused ? SAYS[e.message] ?? "That did not work. Try again." : "No connection. Try again.");
 
@@ -56,7 +56,8 @@ export function signIn(role, title, done, token = "") {
   const note = h("p", { class: "bad", role: "alert" }), go = h("button", { class: "main" }, "Enter");
   const key = (label, run, cls) => h("button", { type: "button", class: cls, onclick: () => { run(); note.textContent = ""; } }, label);
   const digit = (d) => key(d, () => { if (input.value.length < 10) input.value += d; });
-  return h("form", { class: "sign", onsubmit: async (e) => {
+  // On a laptop, Enter would press the number that was clicked last once more.
+  return h("form", { class: "sign", onkeydown: (e) => { if (e.key === "Enter" && e.target !== go) { e.preventDefault(); go.click(); } }, onsubmit: async (e) => {
     e.preventDefault(); go.disabled = true; note.textContent = "";
     try { done(await call("login", { role, pin: input.value.trim() }, token)); } catch (x) { note.textContent = why(x); input.value = ""; }
     go.disabled = false;

@@ -173,21 +173,21 @@ begin
         insert into events.orders (id, token, device_id, seller, day, letter, n, lines, qty, total_fils, method, status, status_at, created_at, ready_at)
         values ((o->>'id')::uuid, o->>'token', d.id, sold_by, (o->>'day')::date, o->>'letter', (o->>'n')::int, o->'lines',
           (select sum((l->>'qty')::int) from jsonb_array_elements(o->'lines') l), (o->>'total')::int, o->>'method', st, at_, made,
-          case when st in ('ready', 'done') then at_ end);
+          case when st = 'ready' then at_ end); -- sent only once it was collected: when it was ready is not known, so the average wait leaves it out
         if st = 'ready' then ready := ready || (o->>'id')::uuid; end if;
       elsif old.status in ('new', 'dropped') then
         -- An order from a customer's phone: paid at this Sunmi, or taken off the list. Paid always wins, and its wait starts now.
         if st = 'dropped' then
           update events.orders set status = st, status_at = at_, ip = null where id = old.id;
         elsif st <> 'new' then
-          update events.orders set status = st, status_at = at_, method = o->>'method', created_at = made, device_id = d.id, seller = sold_by, ip = null, ready_at = case when st in ('ready', 'done') then at_ end where id = old.id;
+          update events.orders set status = st, status_at = at_, method = o->>'method', created_at = made, device_id = d.id, seller = sold_by, ip = null, ready_at = case when st = 'ready' then at_ end where id = old.id;
           if st = 'ready' then ready := ready || old.id; end if;
         end if;
       elsif old.letter = 'Q' and old.device_id is distinct from d.id and st not in ('new', 'dropped') and made <> old.created_at then
         -- Paid here as well, while another Sunmi had already taken the money: that Sunmi must be told, not thanked.
         raise exception 'paid_twice';
       elsif st not in ('new', 'dropped') and old.status <> 'cancelled' and old.status <> st and (st = 'cancelled' or at_ >= old.status_at) then
-        update events.orders set status = st, status_at = greatest(at_, old.status_at), ready_at = case when st = 'making' then null when st = 'cancelled' then ready_at else coalesce(ready_at, at_) end where id = old.id;
+        update events.orders set status = st, status_at = greatest(at_, old.status_at), ready_at = case when st = 'making' then null else coalesce(ready_at, case when st = 'ready' then at_ end) end where id = old.id;
         if st = 'ready' then ready := ready || old.id; end if;
       end if;
       if st = 'cancelled' and o->>'note' ~ '^CN-[A-Z]{0,2}[0-9]{1,6}$' then update events.orders set note = coalesce(note, o->>'note') where id = (o->>'id')::uuid and status = 'cancelled'; end if;
@@ -317,12 +317,13 @@ begin
   return found;
 end $$;
 
-/* p_was = the settings the form was filled from. Null back = somebody else changed them since; nothing is saved. */
+/* p_was = the settings the form was filled from. Null back = somebody else changed them since; nothing is saved. The same save sent twice is fine. */
 create or replace function public.ev_save(p_token text, p_was jsonb, p jsonb) returns jsonb language plpgsql security definer set search_path = events, pg_temp
 as $$
 begin
   perform events.device(p_token, 'owner');
-  update events.settings set event_name = p->>'event', items = p->'items', vat_number = nullif(p->>'vatNumber', ''), receipt_header = nullif(p->>'header', ''), receipt_footer = nullif(p->>'footer', ''), phone_orders = (p->>'phone')::boolean where id = 1 and events.public_settings() = p_was;
+  update events.settings set event_name = p->>'event', items = p->'items', vat_number = nullif(p->>'vatNumber', ''), receipt_header = nullif(p->>'header', ''), receipt_footer = nullif(p->>'footer', ''), phone_orders = (p->>'phone')::boolean where id = 1 and (events.public_settings() = p_was
+    or (event_name, items, coalesce(vat_number, ''), coalesce(receipt_header, ''), coalesce(receipt_footer, ''), phone_orders) = (p->>'event', p->'items', p->>'vatNumber', p->>'header', p->>'footer', (p->>'phone')::boolean));
   if not found then return null; end if;
   return events.public_settings();
 end $$;
