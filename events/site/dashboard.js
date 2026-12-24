@@ -1,9 +1,10 @@
-// The stall's sales, live, in the look of Al Roshinah's own dashboard, with three pages: Overview, Orders, Settings.
+// Hawa Al Manama's sales, live, in the look of Al Roshinah's own dashboard, with three pages: Overview, Orders, Settings.
 // Every figure comes from the paid orders themselves; cancelled ones are shown apart.
 import { $, bhd, call, clock, h, lineName, METHODS, Refused, signIn, sure, why } from "./lib.js";
 
 const KEY = "orbyn-events-dashboard", app = $("#app");
 let token = localStorage.getItem(KEY) ?? "", view = "overview", day = "today", r = null, note = "", sunmis = null;
+const PLACE = "Roshinah Events: Hawa Al Manama";
 const PAGES = { overview: "Overview", orders: "Orders", settings: "Settings" }, LATE = 15; // minutes, as on the Sunmi
 const date = (d, how) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-GB", { ...how, timeZone: "UTC" });
 const dayName = (d) => date(d, { weekday: "short", day: "numeric", month: "short" });
@@ -35,7 +36,7 @@ const head = (small, title, text) => h("header", { class: "band" }, h("p", { cla
 /** Columns of BHD. cols: [{ label, title, fils, on }] */
 function chart(cols) {
   const most = Math.max(0, ...cols.map((c) => c.fils));
-  if (!most) return h("p", { class: "dim" }, "Nothing sold yet.");
+  if (!most) return h("p", { class: "dim" }, "Nothing sold yet. The first sale will show up here.");
   const unit = 10 ** Math.floor(Math.log10(most)), top = [1, 1.2, 1.6, 2, 2.4, 3, 4, 5, 6, 8, 10].map((x) => x * unit).find((x) => x >= most); // each has a clean half
   const label = (f) => (top >= 10_000 ? String(Math.round(f / 1000)) : (f / 1000).toFixed(top >= 1000 ? 1 : 3));
   const line = (part) => { const g = h("div", { class: "g" }, h("span", { class: "num" }, part ? label(top * part) : "0")); g.style.bottom = `${part * 100}%`; return g; };
@@ -46,7 +47,7 @@ function chart(cols) {
 const minutesSince = (at) => Math.max(0, Math.floor((Date.parse(r.now) - Date.parse(at)) / 60_000));
 const span = (min) => (min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${min % 60}`);
 const wait = () => (r.waitSeconds == null ? "–" : r.waitSeconds < 60 ? `${r.waitSeconds} s` : `${Math.round(r.waitSeconds / 60)} min`);
-const sold = (title) => panel(title, r.sauces.length ? h("ol", { class: "list" }, r.sauces.map((x, i) => h("li", {}, h("span", { class: "rank" }, String(i + 1)), h("span", { class: "what" }, x.optName ? `${x.name}, ${x.optName}` : x.name, h("small", { class: "num" }, `BHD ${bhd(x.fils)}`)), h("span", { class: "n num" }, `× ${x.qty}`)))) : h("p", { class: "dim" }, "Nothing sold yet."));
+const sold = (title) => panel(title, r.sauces.length ? h("ol", { class: "list" }, r.sauces.map((x, i) => h("li", {}, h("span", { class: "rank" }, String(i + 1)), h("span", { class: "what" }, x.optName ? `${x.name}, ${x.optName}` : x.name, h("small", { class: "num" }, `BHD ${bhd(x.fils)}`)), h("span", { class: "n num" }, `× ${x.qty}`)))) : h("p", { class: "dim" }, "Nothing sold yet. The first sale will show up here."));
 
 // ---- the pages ---------------------------------------------------------------------------------------------------------
 
@@ -55,11 +56,11 @@ function overview() {
   const hour = (new Date(r.now).getUTCHours() + 3) % 24, days = Array.from({ length: 14 }, (_, i) => new Date(Date.parse(r.today) - (13 - i) * 86_400_000).toISOString().slice(0, 10));
   const of = Object.fromEntries(r.daily.map((d) => [d.day, d]));
   return [
-    head(hour < 5 || hour >= 17 ? "Good evening" : hour < 12 ? "Good morning" : "Good afternoon", "Overview", `${date(r.today, { weekday: "long", day: "numeric", month: "long" })}. Live from the stall.`),
-    h("section", { class: "strip" }, h("header", {}, h("h2", {}, "At the stall now"), h("small", {}, "Updates every 10 seconds")),
+    head(hour < 5 || hour >= 17 ? "Good evening" : hour < 12 ? "Good morning" : "Good afternoon", "Overview", `${date(r.today, { weekday: "long", day: "numeric", month: "long" })}. This is how Hawa Al Manama is doing, live.`),
+    h("section", { class: "strip" }, h("header", {}, h("h2", {}, "Right now"), h("small", {}, "Refreshes by itself every 10 seconds")),
       h("dl", { class: "figs" }, fig("Being made", String(making.length)), fig("Ready to collect", String(ready)), fig("Longest wait", longest == null ? "–" : span(longest), null, longest >= LATE ? "late" : null))),
     h("section", { class: "strip" }, h("dl", { class: "figs four" },
-      fig("Sales today", `BHD ${bhd(r.sales)}`, Number(r.cancelled) ? `${plural(r.cancelled, "cancelled order", "cancelled orders")}, BHD ${bhd(r.cancelledFils)}, not counted` : "Every paid order, cash, card and BenefitPay", "big"),
+      fig("Sales today", `BHD ${bhd(r.sales)}`, Number(r.cancelled) ? `${plural(r.cancelled, "cancelled order", "cancelled orders")}, BHD ${bhd(r.cancelledFils)}, not counted` : "All paid orders: cash, card and BenefitPay", "big"),
       fig("Orders today", String(r.orders)), fig("Items sold", String(r.items)), fig("Average wait", wait(), "Paid to ready"))),
     h("div", { class: "cols" },
       panel("Sales per day, last 14 days, BHD", chart(days.map((d) => ({ label: date(d, { weekday: "narrow" }), title: `${dayName(d)}: BHD ${bhd(of[d]?.fils)}, ${plural(of[d]?.orders ?? 0, "order", "orders")}`, fils: Number(of[d]?.fils ?? 0), on: d === r.today })))),
@@ -78,17 +79,17 @@ function orders() {
       h("p", { class: "tot num" }, h("span", {}, METHODS[o.method][0]), h("b", {}, `BHD ${bhd(o.total)}`)));
   };
   return [
-    head("The stall", "Orders", "What is being made now, what sold, and how it was paid."),
+    head(PLACE, "Orders", "What is cooking, what has sold and how people paid."),
     h("div", { class: "pickday" }, pick, h("button", { type: "button", onclick: download }, "Download (Excel)")),
-    day === "today" ? [h("div", { class: "sechead" }, h("h2", {}, "Being ordered now"), h("p", {}, "Updates every 10 seconds")), r.open.length ? h("ul", { class: "live" }, r.open.map(card)) : h("p", { class: "note" }, "No order is open right now.")] : null,
+    day === "today" ? [h("div", { class: "sechead" }, h("h2", {}, "Open orders"), h("p", {}, "Refreshes by itself every 10 seconds")), r.open.length ? h("ul", { class: "live" }, r.open.map(card)) : h("p", { class: "note" }, "Nothing is waiting at the moment.")] : null,
     h("section", { class: "strip" }, h("dl", { class: "figs four" }, fig("Sales", `BHD ${bhd(r.sales)}`, Number(r.cancelled) ? `${plural(r.cancelled, "cancelled order", "cancelled orders")}, BHD ${bhd(r.cancelledFils)}, not counted` : null, "big"), fig("Orders", String(r.orders)), fig("Items sold", String(r.items)), fig("Average wait", wait(), "Paid to ready"))),
     h("div", { class: "cols" },
       panel("Sales by hour, BHD", chart(r.hours.map((x) => ({ label: String(x.hour).padStart(2, "0"), title: `${x.hour}:00: BHD ${bhd(x.fils)}, ${plural(x.orders, "order", "orders")}`, fils: Number(x.fils) })))),
       panel("How they paid", h("ul", { class: "list" }, Object.entries(METHODS).map(([k, [en]]) => h("li", {}, h("span", { class: "what" }, en, h("small", {}, plural(r.methods[k]?.orders ?? 0, "order", "orders"))), h("span", { class: "n num" }, bhd(r.methods[k]?.fils))))))),
-    h("div", { class: "cols" }, sold("What sold"), panel("Who sold", r.sellers.length ? h("ul", { class: "list" }, r.sellers.map((x) => h("li", {}, h("span", { class: "what" }, x.name || "No name", h("small", {}, plural(x.orders, "order", "orders"))), h("span", { class: "n num" }, bhd(x.fils))))) : h("p", { class: "dim" }, "Nothing sold yet."))),
-    panel(r.list.length < 40 ? "All orders" : "The latest 40 orders", h("p", { class: "dim" }, "Money back? Cancel the order on the Sunmi: it prints the credit note the tax law asks for. Cancelling here prints nothing."), r.list.length ? h("ul", { class: "list" }, r.list.map((o) => h("li", { class: o.status === "cancelled" ? "void" : null, "data-id": o.id },
+    h("div", { class: "cols" }, sold("What sold"), panel("Who sold", r.sellers.length ? h("ul", { class: "list" }, r.sellers.map((x) => h("li", {}, h("span", { class: "what" }, x.name || "No name", h("small", {}, plural(x.orders, "order", "orders"))), h("span", { class: "n num" }, bhd(x.fils))))) : h("p", { class: "dim" }, "Nothing sold yet. The first sale will show up here."))),
+    panel(r.list.length < 40 ? "All orders" : "The latest 40 orders", h("p", { class: "dim" }, "Giving money back? Cancel the order on the Sunmi, so it prints the credit note the tax rules require. Cancelling here prints nothing."), r.list.length ? h("ul", { class: "list" }, r.list.map((o) => h("li", { class: o.status === "cancelled" ? "void" : null, "data-id": o.id },
       h("span", { class: "what num" }, `${o.number}: ${o.lines.map((l) => `${l.qty} × ${l.optName ?? l.name}`).join(", ")}`, h("small", {}, `${day === "all" ? `${dayName(o.day)}, ` : ""}${clock(o.at)}, ${METHODS[o.method][0]}, ${STATUS[o.status]}${o.note ? ` (${o.note})` : ""}${o.seller ? `, ${o.seller}` : ""}`)),
-      h("span", { class: "side2" }, h("span", { class: "n num" }, bhd(o.total)), o.status === "cancelled" ? null : [" ", sure("Cancel", "Sure?", async () => { try { await ask("cancel", { id: o.id }); } catch (e) { alert(why(e)); } load(); })])))) : h("p", { class: "dim" }, "No orders on this day.")),
+      h("span", { class: "side2" }, h("span", { class: "n num" }, bhd(o.total)), o.status === "cancelled" ? null : [" ", sure("Cancel", "Sure?", async () => { try { await ask("cancel", { id: o.id }); } catch (e) { alert(why(e)); } load(); })])))) : h("p", { class: "dim" }, "No orders on this day yet.")),
   ];
 }
 
@@ -123,11 +124,11 @@ function settings() {
       f("event", "Event name", s.event, { maxlength: "40", required: true }),
       f("header", "Bill: company name, then its details", s.header, { area: true, rows: "6" }), f("footer", "Bill: last line", s.footer, { area: true }),
       f("vat", "VAT number (empty = the bill shows no VAT)", s.vatNumber, { inputmode: "numeric", maxlength: "20" }),
-      h("label", { class: "tick" }, h("input", { id: "phone", type: "checkbox", checked: s.phone }), h("span", {}, "Customers can order from the QR code", h("small", {}, "Off: the code shows the menu only."))),
+      h("label", { class: "tick" }, h("input", { id: "phone", type: "checkbox", checked: s.phone }), h("span", {}, "Customers can order from the QR code", h("small", {}, "Off: the QR code only shows the menu."))),
       h("button", { class: "main" }, "Save"))),
     panel("Who can sell", sellers, h("form", { class: "form", onsubmit: async (e) => { e.preventDefault(); if (await person(v("person"), v("person-pin"))) e.target.reset(); } },
       h("div", { class: "pair" }, f("person", "Name", "", { maxlength: "30", required: true }), f("person-pin", "PIN, 4 to 10 numbers", "", { inputmode: "numeric", pattern: "[0-9]{4,10}", maxlength: "10", required: true })),
-      h("p", { class: "dim" }, "A new person, or a new PIN for a name that is already there."), h("button", {}, "Save"))),
+      h("p", { class: "dim" }, "Add someone new, or give a name that is already here a new PIN."), h("button", {}, "Save"))),
     panel("Dashboard PIN", h("div", { class: "form" }, pinForm)),
     panel("Sunmis signed in", sunmis())];
 }
@@ -147,7 +148,7 @@ function draw() {
     h("aside", { class: "side" }, h("img", { class: "mark", src: "/wordmark.png", alt: "Al Roshinah" }), h("nav", {}, nav), h("p", { class: "who" }, r.settings.event, h("br"), "Powered by orbyn.co"), h("button", { type: "button", class: "lock", onclick: out }, "Lock")),
     h("main", { class: "page", "data-view": view }, note ? h("p", { class: "note bad", role: "alert" }, note) : null,
       // Figures of another day are never shown under this page's title.
-      r.asked !== which() || (view === "settings" && !r.fresh) ? h("p", { class: "note" }, "Loading") : view === "orders" ? orders() : view === "settings" ? [head("The stall", "Settings", "Price, bill, who can sell, and the Sunmis."), settings()] : overview())));
+      r.asked !== which() || (view === "settings" && !r.fresh) ? h("p", { class: "note" }, "Loading") : view === "orders" ? orders() : view === "settings" ? [head(PLACE, "Settings", "Prices, the bill, who can sell, and the Sunmis."), settings()] : overview())));
   scrollTo(0, y);
   const same = row && $(`[data-id="${row.dataset.id}"]`);
   if (same) scrollBy(0, same.getBoundingClientRect().top - top);
