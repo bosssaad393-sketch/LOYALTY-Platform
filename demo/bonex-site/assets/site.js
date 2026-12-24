@@ -17,6 +17,44 @@ d.addEventListener("click",function(e){var a=e.target.closest("[data-track]");if
 // header line and shadow once the page has moved
 (function(){var h=d.querySelector(".hdr"),on=null;function f(){var v=window.scrollY>40;if(v!==on){on=v;h.classList.toggle("sc",v)}d.documentElement.classList.toggle('far',scrollY>260)}window.addEventListener("scroll",f,{passive:true});f()})();
 
+// opening screen: headlines take turns, clouds move behind the tower and light travels over its glass
+(function(){var h=d.querySelector(".hero");if(!h||matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+ var q=[].slice.call(h.querySelectorAll(".q")),n=0,held=false,seen=true,hold=h.querySelector(".hold");
+ function live(){return !held&&seen&&!d.hidden&&!html.classList.contains("intro-on")}
+ setInterval(function(){if(!live())return;q.forEach(function(x){x.classList.remove("off")});q[n].classList.add("off");q[n].classList.remove("on");n=(n+1)%q.length;q[n].classList.add("on")},4600);
+ hold.addEventListener("click",function(){held=!held;h.classList.toggle("held",held);hold.setAttribute("aria-pressed",held);hold.setAttribute("aria-label",held?hold.dataset.play:hold.dataset.pause);if(!held)kick()});
+ if("IntersectionObserver" in window)new IntersectionObserver(function(es){seen=es[0].isIntersecting;if(seen)kick()}).observe(h);
+ d.addEventListener("visibilitychange",kick);
+ var c=h.querySelector("canvas"),tall=matchMedia("(max-width: 760px)").matches,g=null,raf=0,draw=null,T=0,last=0,cnt=0,sum=0,low=false;
+ function kick(){if(draw&&!raf){last=0;raf=requestAnimationFrame(loop)}}
+ // a slow machine gets a smaller layer, then a still one
+ function pace(ms){if(ms>400)return;cnt++;sum+=ms;if(cnt<40)return;var m=sum/cnt;cnt=sum=0;if(m<48)return;if(low){draw=null;return}low=true;c.width>>=1;c.height>>=1;g.viewport(0,0,c.width,c.height)}
+ function loop(t){raf=0;if(!last)last=t;var dt=Math.min(t-last,60);if(live()){if(dt>=15){pace(t-last);last=t;T+=dt/1000;if(!draw)return;draw(T)}raf=requestAnimationFrame(loop)}else if(html.classList.contains("intro-on")){last=t;raf=requestAnimationFrame(loop)}}
+ if(navigator.connection&&navigator.connection.saveData)return;
+ c.width=tall?588:1500;c.height=tall?984:820;
+ g=c.getContext("webgl",{premultipliedAlpha:true,antialias:false,powerPreference:"low-power"});if(!g)return;
+ var fs="precision highp float;varying vec2 v;uniform sampler2D C,M;uniform float t,a;"+
+ "float cl(vec2 p,float s,float o,float dir){vec2 w=p+vec2(.011*sin(p.y*8.+t*.35+o),.009*cos(p.x*6.-t*.29+o));vec2 q=vec2(w.x*.5/s*dir-t*.02/s*dir+o,w.y/s);return texture2D(C,q).r*step(0.,q.y)*step(q.y,1.);}"+
+ "void main(){vec2 p=vec2(v.x*a,v.y);vec4 k=texture2D(M,v);float m=k.r;"+
+ "float far=cl(p*1.02+vec2(0.,.06),.8,.43,1.),near=cl(p,1.02,.08,1.);"+
+ "float e=.5+.5*sin(t*.13+p.x*2.);float d=smoothstep(.02,.62,near)*.86+smoothstep(.05,.8,far)*(.34+.22*e);"+
+ "d=min(d,.92)*(1.-smoothstep(.6,.84,v.y));"+
+ "vec3 cc=mix(vec3(1.),vec3(1.,.945,.9),smoothstep(.25,.75,v.y));"+
+ "float A=d*(1.-m);vec3 col=cc*A;"+
+ "float gl=smoothstep(.25,.85,k.g);float refl=cl(vec2(p.x*2.2+.3,p.y*.9),1.,.55,-1.);"+
+ "float sh=smoothstep(.1,.6,cl(p*.8+vec2(.16,0.),1.,.08,1.));"+
+ "float s=fract(t/9.);float y=mix(-.15,1.25,s);float b=(v.y+(v.x*a-.752*a)*.55-y);float gn=exp(-b*b*70.)+.35*exp(-b*b*9.);"+
+ "float bl=.16*sh*m;A+=bl;col+=m*gl*(vec3(1.,.93,.8)*gn*.32+vec3(.9,.95,1.)*refl*.2);"+
+ "float z=fract(sin(dot(gl_FragCoord.xy,vec2(12.99,78.23)))*43758.5)-.5;gl_FragColor=vec4(max(col+z/255.*A,0.),A);}";
+ function sh(k,x){var o=g.createShader(k);g.shaderSource(o,x);g.compileShader(o);return o}
+ var P=g.createProgram();g.attachShader(P,sh(g.VERTEX_SHADER,"attribute vec2 p;varying vec2 v;void main(){v=vec2(p.x*.5+.5,.5-p.y*.5);gl_Position=vec4(p,0.,1.);}"));g.attachShader(P,sh(g.FRAGMENT_SHADER,fs));g.linkProgram(P);if(!g.getProgramParameter(P,g.LINK_STATUS))return;g.useProgram(P);
+ g.bindBuffer(g.ARRAY_BUFFER,g.createBuffer());g.bufferData(g.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),g.STATIC_DRAW);g.enableVertexAttribArray(0);g.bindAttribLocation(P,0,"p");g.vertexAttribPointer(g.getAttribLocation(P,"p"),2,g.FLOAT,false,0,0);
+ g.uniform1i(g.getUniformLocation(P,"C"),0);g.uniform1i(g.getUniformLocation(P,"M"),1);g.uniform1f(g.getUniformLocation(P,"a"),c.width/c.height);var ut=g.getUniformLocation(P,"t");
+ function load(u,i,rep){return new Promise(function(ok,no){var m=new Image();m.onload=function(){g.activeTexture(g.TEXTURE0+i);g.bindTexture(g.TEXTURE_2D,g.createTexture());g.texImage2D(g.TEXTURE_2D,0,g.RGB,g.RGB,g.UNSIGNED_BYTE,m);
+  g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_S,rep?g.REPEAT:g.CLAMP_TO_EDGE);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_T,g.CLAMP_TO_EDGE);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,g.LINEAR);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MAG_FILTER,g.LINEAR);ok()};m.onerror=no;m.src=u})}
+ c.addEventListener("webglcontextlost",function(){draw=null;c.classList.remove("on")});
+ Promise.all([load("/media/cirrus.webp",0,true),load(tall?"/media/sky-mask-tall.webp":"/media/sky-mask.webp",1,false)]).then(function(){draw=function(x){g.uniform1f(ut,x);g.drawArrays(g.TRIANGLES,0,3)};draw(0);c.classList.add("on");kick()}).catch(function(){})})();
+
 // photos settle and the journey line draws, once. Nothing is hidden while it waits.
 (function(){var els=d.querySelectorAll(".st");if(!("IntersectionObserver" in window)){els.forEach(function(x){x.classList.add("in")});return}
  var io=new IntersectionObserver(function(es){es.forEach(function(en){if(en.isIntersecting){en.target.classList.add("in");io.unobserve(en.target)}})},{threshold:.15});els.forEach(function(x){io.observe(x)})})();
