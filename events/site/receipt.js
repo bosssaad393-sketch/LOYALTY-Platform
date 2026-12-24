@@ -15,7 +15,7 @@ export function receipt(o, settings, link) {
   const line = (s = "") => { for (const c of clean(s)) out.push(c.charCodeAt(0)); out.push(10); };
   const centre = (on) => raw(0x1b, 0x61, on ? 1 : 0), bold = (on) => raw(0x1b, 0x45, on ? 1 : 0), size = (n) => raw(0x1d, 0x21, n);
   const pair = (l, r) => { const room = W - r.length - 1; let s = clean(l); while (s.length > room) { line(s.slice(0, room)); s = s.slice(room); } line(s.padEnd(room) + " " + r); };
-  const para = (s) => { for (const p of String(s ?? "").split("\n")) { let cur = ""; for (const w of clean(p).split(/(?<!\bVAT) /)) { if (cur && cur.length + 1 + w.length > W) { line(cur); cur = w; } else cur = cur ? `${cur} ${w}` : w; } if (cur) line(cur); } };
+  const para = (s) => { for (const p of String(s ?? "").split("\n")) { let cur = ""; for (const x of clean(p).replace(/\bVAT /g, "VAT\u0000").split(" ")) { const w = x.replace("\u0000", " "); if (cur && cur.length + 1 + w.length > W) { line(cur); cur = w; } else cur = cur ? `${cur} ${w}` : w; } if (cur) line(cur); } };
   const picture = ([across, down, dots]) => { raw(0x1d, 0x76, 0x30, 0, across & 255, across >> 8, down & 255, down >> 8); for (const c of atob(dots)) out.push(c.charCodeAt(0)); raw(10); };
   const rule = () => line("-".repeat(W));
 

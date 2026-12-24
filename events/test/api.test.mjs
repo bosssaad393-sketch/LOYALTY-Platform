@@ -6,6 +6,7 @@ import { api, sha256, vapid, newKeys } from "../core.js";
 import { database } from "../dev.mjs";
 import { migration } from "../db/migrate.mjs";
 import { databaseUrl } from "../db/url.mjs";
+import { START } from "../site/start.js";
 
 let db, call, pushed = [], owner, a, b;
 const DAY = new Date(Date.now() - 2 * 3600_000).toISOString().slice(0, 10); // Bahrain is UTC+3, the day turns at 5
@@ -314,4 +315,20 @@ test("only the live site gets the real database", () => {
   assert.equal(databaseUrl({ DATABASE_URL, VERCEL_ENV: "production" }), DATABASE_URL);
   for (const VERCEL_ENV of ["preview", "development", undefined]) assert.equal(databaseUrl({ DATABASE_URL, VERCEL_ENV }), DATABASE_URL.replace("/neondb", "/orbyn_test"));
   assert.throws(() => databaseUrl({}));
+});
+
+test("a Sunmi that has never been online sells the same menu as a new database", async () => {
+  const fresh = await database(), { r } = (await fresh.db.query("select events.public_settings() r")).rows[0];
+  const same = (x) => ({ ...x, vatNumber: x.vatNumber || "", header: x.header || "", footer: x.footer || "" });
+  assert.deepEqual(same(START), same(r));
+});
+
+test("sales made before anybody signed in arrive in one go, with their own times and numbers", async () => {
+  await db.query("delete from events.tries");
+  const c = await staffIn(), at = (min) => new Date(Date.now() - min * 60_000).toISOString();
+  const early = [order(501, { at: at(9), statusAt: at(9) }), order(502, { at: at(8), statusAt: at(3), status: "ready" }), order(503, { at: at(7), statusAt: at(1), status: "cancelled" })];
+  assert.deepEqual((await sync(c, ...early)).saved, early.map((o) => o.id));
+  const { rows } = await db.query("select n, status, round(extract(epoch from now() - created_at) / 60)::int m from events.orders where n between 501 and 503 order by n");
+  assert.deepEqual(rows, [{ n: 501, status: "making", m: 9 }, { n: 502, status: "ready", m: 8 }, { n: 503, status: "cancelled", m: 7 }]);
+  await db.query("delete from events.orders where n between 501 and 503");
 });

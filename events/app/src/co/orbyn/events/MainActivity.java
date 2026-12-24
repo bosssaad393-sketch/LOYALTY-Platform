@@ -17,17 +17,24 @@ import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import android.widget.TextView;
+import java.io.IOException;
 import java.io.OutputStream;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-/** The stall's selling page as an app, with the Sunmi's own printer. Nothing but our own site opens in it. */
+/**
+ * The stall's selling page as an app, with the Sunmi's own printer. The page is inside the app (assets, made by pages.mjs),
+ * so it opens with no internet, always; only what it sends (/api/...) goes to our site. Nothing else opens in it.
+ */
 public class MainActivity extends Activity {
   private static final String HOST = Uri.parse(Defaults.SITE).getHost();
   private WebView web;
@@ -48,7 +55,7 @@ public class MainActivity extends Activity {
     s.setTextZoom(100); // a device set to large letters must not push the buttons off the screen
     web.addJavascriptInterface(new Bridge(), "OrbynEvents");
     final TextView wait = new TextView(this);
-    wait.setText("No internet.\nThe first start needs it once.\nTrying again.");
+    wait.setText("The app did not open.\nTrying again.");
     wait.setTextSize(20);
     wait.setTextColor(0xff14261e);
     wait.setBackgroundColor(0xfff3efe6);
@@ -56,6 +63,7 @@ public class MainActivity extends Activity {
     wait.setClickable(true); // touches must not reach the page under it
     wait.setVisibility(View.GONE);
     web.setWebViewClient(new WebViewClient() {
+      @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) { return "GET".equals(r.getMethod()) && site(r.getUrl().toString()) ? inside(r.getUrl().getPath()) : null; }
       @Override public void onPageStarted(WebView v, String url, Bitmap icon) { ours = site(url); }
       // The old form of this call: every Android uses it, and only for the main page.
       @Override public void onReceivedError(WebView v, int code, String why, String url) {
@@ -89,6 +97,21 @@ public class MainActivity extends Activity {
     web.loadUrl(Defaults.SITE + "/sell");
   }
 
+  /** One of the app's own files, under the address it would have on the site; null = not one of them, ask the site. */
+  private WebResourceResponse inside(String path) {
+    String file, type;
+    if ("/sell".equals(path)) { file = "sell.html"; type = "text/html"; }
+    else if ("/sell.js".equals(path)) { file = "sell.js"; type = "text/javascript"; }
+    else if ("/style.css".equals(path)) { file = "style.css"; type = "text/css"; }
+    else if ("/icon.png".equals(path)) { file = "icon.png"; type = "image/png"; }
+    else return null;
+    Map<String, String> head = new HashMap<String, String>();
+    head.put("Cache-Control", "no-store"); // a newer app must never show an older page
+    head.put("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
+    try { return new WebResourceResponse(type, "image/png".equals(type) ? null : "utf-8", 200, "OK", head, getAssets().open(file)); }
+    catch (IOException e) { return null; }
+  }
+
   private static boolean site(String url) {
     Uri u = Uri.parse(url);
     return "https".equals(u.getScheme()) && HOST != null && HOST.equals(u.getHost());
@@ -100,6 +123,9 @@ public class MainActivity extends Activity {
     @JavascriptInterface public boolean keep(String all) {
       return ours && all != null && getSharedPreferences("sales", MODE_PRIVATE).edit().putString("all", all).commit();
     }
+    /** The device's running time and its start number: the page counts time with them, because a flat battery loses the date. */
+    @JavascriptInterface public String up() { return String.valueOf(android.os.SystemClock.elapsedRealtime()); }
+    @JavascriptInterface public String boot() { return String.valueOf(android.provider.Settings.Global.getInt(getContentResolver(), "boot_count", 0)); }
     @JavascriptInterface public String kept() { return ours ? getSharedPreferences("sales", MODE_PRIVATE).getString("all", "") : ""; }
     @JavascriptInterface public void print(String base64) {
       if (!ours || base64 == null || base64.length() > 200000) { answer(false); return; }

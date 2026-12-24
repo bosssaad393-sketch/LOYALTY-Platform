@@ -1,5 +1,5 @@
 // What the QR code opens: the dish, how hot, how many, and one button. Arabic first. Paying happens at the stall.
-import { $, bhd, call, h, Refused } from "./lib.js";
+import { $, bhd, call, h, Refused, uuid } from "./lib.js";
 import { about } from "./about.js";
 
 const KEY = "orbyn-guest", app = $("#app");
@@ -18,7 +18,7 @@ async function order() {
   const l = lines();
   if (!l.length || busy) return;
   // The same choice sent again after a lost answer keeps its id, so it stays one order.
-  const o = tried && JSON.stringify(tried.lines) === JSON.stringify(l) ? tried : { id: crypto.randomUUID?.() ?? "10000000-1000-4000-8000-100000000000".replace(/[018]/g, (c) => (+c ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (+c / 4)))).toString(16)), token: btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(12)))).replace(/\+/g, "-").replace(/\//g, "_"), lines: l };
+  const o = tried && JSON.stringify(tried.lines) === JSON.stringify(l) ? tried : { id: uuid(), token: btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(12)))).replace(/\+/g, "-").replace(/\//g, "_"), lines: l };
   tried = o;
   busy = true; note = null; draw();
   try {

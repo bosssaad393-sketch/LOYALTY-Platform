@@ -32,10 +32,14 @@ export function sure(label, again, run, cls = "quiet") {
 }
 
 export class Refused extends Error { constructor(status, why) { super(why); this.status = status; } }
+/** crypto.randomUUID, also on a device whose browser is too old to have it. */
+export const uuid = () => crypto.randomUUID?.() ?? "10000000-1000-4000-8000-100000000000".replace(/[018]/g, (c) => (+c ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (+c / 4)))).toString(16));
 /** Throws Refused when the server says no, and any other error when it cannot be reached. */
 export async function call(name, body = {}, token = "") {
-  const r = await fetch(`/api/${name}`, { method: "POST", headers: { "content-type": "application/json", "x-events-token": token }, body: JSON.stringify(body), signal: AbortSignal.timeout?.(12000) });
-  const data = await r.json().catch(() => null);
+  // Weak Wi-Fi can leave a request hanging for ever: after 12 seconds it counts as no connection.
+  let late;
+  const ask = async () => { const r = await fetch(`/api/${name}`, { method: "POST", headers: { "content-type": "application/json", "x-events-token": token }, body: JSON.stringify(body) }); return [r, await r.json().catch(() => null)]; };
+  const [r, data] = await Promise.race([ask(), new Promise((_, no) => { late = setTimeout(() => no(new Error("late")), 12000); })]).finally(() => clearTimeout(late));
   if (!r.ok || !data) throw r.status >= 400 && r.status < 500 && data ? new Refused(r.status, data.error) : new Error("server");
   return data;
 }
