@@ -5,6 +5,7 @@ import { randomUUID, randomBytes } from "node:crypto";
 import { api, sha256, vapid, newKeys } from "../core.js";
 import { database } from "../dev.mjs";
 import { migration } from "../db/migrate.mjs";
+import { databaseUrl } from "../db/url.mjs";
 
 let db, call, pushed = [], owner, a, b;
 const DAY = new Date(Date.now() - 2 * 3600_000).toISOString().slice(0, 10); // Bahrain is UTC+3, the day turns at 5
@@ -296,4 +297,11 @@ test("the alert's signature is one a phone maker accepts", async () => {
   const key = await crypto.subtle.importKey("raw", Buffer.from(k.publicKey, "base64url"), { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"]);
   assert.ok(await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, key, Buffer.from(s, "base64url"), Buffer.from(`${x}.${y}`)));
   assert.equal(JSON.parse(Buffer.from(y, "base64url")).aud, "https://fcm.googleapis.com");
+});
+
+test("only the live site gets the real database", () => {
+  const DATABASE_URL = "postgresql://u:p@host-pooler.eu.neon.tech/neondb?sslmode=require";
+  assert.equal(databaseUrl({ DATABASE_URL, VERCEL_ENV: "production" }), DATABASE_URL);
+  for (const VERCEL_ENV of ["preview", "development", undefined]) assert.equal(databaseUrl({ DATABASE_URL, VERCEL_ENV }), DATABASE_URL.replace("/neondb", "/orbyn_test"));
+  assert.throws(() => databaseUrl({}));
 });
