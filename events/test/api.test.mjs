@@ -236,6 +236,11 @@ test("phone orders: nonsense is refused, floods are stopped, and the owner can s
   for (let i = 0; i < 31; i++) last = await call("order", phone(), "", "4.4.4.4");
   assert.deepEqual([last.status, last.body.error], [429, "busy"]);
   assert.equal((await call("order", phone(), "", "4.4.4.5")).status, 200);
+  // One of them pays: its place is free again, and its address is forgotten.
+  const c = await staffIn(), { id } = (await db.query("select id from events.orders where ip = $1", [await sha256("4.4.4.4")])).rows[0], one = (await sync(c)).orders.find((x) => x.id === id);
+  await sync(c, paid(one));
+  assert.equal((await db.query("select ip from events.orders where id = $1", [one.id])).rows[0].ip, null);
+  assert.equal((await call("order", phone(), "", "4.4.4.4")).status, 200);
   const s = (await call("report", {}, owner)).body.settings;
   assert.equal((await call("save", { was: s, ...s, phone: false }, owner)).body.settings.phone, false);
   assert.equal((await call("menu")).body.phone, false);

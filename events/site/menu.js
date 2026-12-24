@@ -5,7 +5,8 @@ import { about } from "./about.js";
 const KEY = "orbyn-guest", app = $("#app");
 const keep = (v) => { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch { /* private window: it still works, once */ } };
 let kept = {}; try { kept = JSON.parse(localStorage.getItem(KEY)) ?? {}; } catch { /* nothing yet */ }
-let menu = null, cart = {}, note = null, busy = false, mine = null;
+kept.last = [kept.last ?? []].flat();
+let menu = null, cart = {}, note = null, busy = false, mine = [], tried = null;
 
 const both = (ar, en) => [h("b", {}, ar), h("span", { lang: "en", dir: "ltr" }, en)];
 const choices = () => (menu?.items ?? []).flatMap((i) => (i.options.length ? i.options.map((o) => ({ key: `${i.id}|${o.id}`, id: i.id, opt: o.id, price: i.price })) : [{ key: i.id, id: i.id, opt: "", price: i.price }]));
@@ -17,18 +18,17 @@ async function order() {
   const l = lines();
   if (!l.length || busy) return;
   // The same choice sent again after a lost answer keeps its id, so it stays one order.
-  const same = kept.try && JSON.stringify(kept.try.lines) === JSON.stringify(l);
-  const o = same ? kept.try : { id: crypto.randomUUID?.() ?? "10000000-1000-4000-8000-100000000000".replace(/[018]/g, (c) => (+c ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (+c / 4)))).toString(16)), token: btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(12)))).replace(/\+/g, "-").replace(/\//g, "_"), lines: l };
-  keep(kept = { ...kept, try: o });
+  const o = tried && JSON.stringify(tried.lines) === JSON.stringify(l) ? tried : { id: crypto.randomUUID?.() ?? "10000000-1000-4000-8000-100000000000".replace(/[018]/g, (c) => (+c ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (+c / 4)))).toString(16)), token: btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(12)))).replace(/\+/g, "-").replace(/\//g, "_"), lines: l };
+  tried = o;
   busy = true; note = null; draw();
   try {
     await call("order", o);
-    keep(kept = { last: o.token });
+    keep(kept = { last: [...kept.last, o.token].slice(-3) });
     location.href = `/o/${o.token}`;
     return;
   } catch (e) {
     const no = e instanceof Refused ? e.message : "";
-    if (no) keep(kept = { last: kept.last });
+    if (no) tried = null;
     note = no === "closed" ? ["الطلب من الجوال مغلق الآن. اطلب من الكشك.", "Phone orders are closed now. Please order at the stall."]
       : no === "busy" ? ["الطلبات كثيرة الآن. اطلب من الكشك.", "Too many phone orders right now. Please order at the stall."]
       : no ? ["تغيّر المنيو. اختر مرة أخرى.", "The menu changed. Please choose again."]
@@ -43,16 +43,16 @@ function pick(key, ar, en, hot) {
   return h("div", { class: `choose${hot ? " hotter" : ""}${n ? " on" : ""}`, "data-key": key },
     h("div", { class: "name" }, both(ar, en)),
     menu.phone ? h("div", { class: "step", dir: "ltr" },
-      h("button", { type: "button", class: "less", "aria-label": `One less, ${en}`, disabled: !n, onclick: () => set(n - 1) }, "−"),
+      h("button", { type: "button", class: "less", "aria-label": `One less, ${en}`, disabled: !n || busy, onclick: () => set(n - 1) }, "−"),
       h("output", { class: "num", "aria-label": en }, String(n)),
-      h("button", { type: "button", class: "more", "aria-label": `One more, ${en}`, disabled: count() >= MOST, onclick: () => set(n + 1) }, "+")) : null);
+      h("button", { type: "button", class: "more", "aria-label": `One more, ${en}`, disabled: busy || count() >= MOST, onclick: () => set(n + 1) }, "+")) : null);
 }
 
 function draw() {
   if (!menu) { app.replaceChildren(h("p", { class: "wait2" }, note ? both(...note) : both("لحظة من فضلك", "One moment"))); return; }
   const total = lines().reduce((t, l) => t + l.qty * menu.items.find((i) => i.id === l.id).price, 0);
   app.replaceChildren(...[
-    mine ? h("a", { class: "mine", href: `/o/${kept.last}` }, both(`تابع طلبك ${mine}`, `Follow your order ${mine}`)) : null,
+    ...mine.map((o) => h("a", { class: "mine", href: `/o/${o.token}` }, both(`تابع طلبك ${o.number}`, `Follow your order ${o.number}`))),
     ...menu.items.map((i) => h("section", { class: "taco" },
       h("header", {}, h("h1", {}, i.ar || i.en, h("span", { lang: "en", dir: "ltr" }, i.ar ? i.en : "")), h("p", { class: "cost num", dir: "ltr" }, h("small", {}, "BHD"), bhd(i.price))),
       (i.options.length ? i.options : [{ id: "", ar: "العدد", en: "How many" }]).map((o) => pick(o.id ? `${i.id}|${o.id}` : i.id, o.ar || o.en, o.en, o.id === "spicy")))),
@@ -70,9 +70,10 @@ async function load() {
   if (note?.[1].startsWith("No connection")) note = null;
   draw();
 }
-async function before() { // an order already on its way from this phone
-  if (!kept.last) return;
-  try { const { order: o } = await call("track", { o: kept.last }); mine = o && ["new", "making", "ready"].includes(o.status) ? o.number : null; if (menu) draw(); } catch { /* the menu matters more */ }
+async function before() { // orders already on their way from this phone
+  const all = await Promise.all(kept.last.map((token) => call("track", { o: token }).then((r) => ({ ...r.order, token }), () => ({})))); // the menu matters more than an error here
+  mine = all.filter((o) => ["new", "making", "ready"].includes(o.status));
+  if (menu) draw();
 }
 draw(); load(); before();
-addEventListener("pageshow", (e) => { if (e.persisted) { busy = false; cart = {}; try { kept = JSON.parse(localStorage.getItem(KEY)) ?? {}; } catch { /* as it was */ } load(); before(); } });
+addEventListener("pageshow", (e) => { if (e.persisted) { busy = false; cart = {}; tried = null; load(); before(); } });

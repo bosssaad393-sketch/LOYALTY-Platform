@@ -73,6 +73,8 @@ async function look() {
   const before = order?.status;
   try { const r = await call("track", { o: token }); order = r.order ?? order; looked = true; offline = false; } catch { offline = true; }
   render();
+  const says = { making: "نحضّر طلبك. Being made.", ready: `طلبك رقم ${order?.number} جاهز. Order ${order?.number} is ready.`, cancelled: "تم إلغاء الطلب. Cancelled." }[order?.status];
+  if (before && before !== order.status && says) $("#said").textContent = says; // for a customer who listens to the page
   if (order?.status === "ready" && before && before !== "ready") { ring(); document.title = "جاهز · Ready"; }
   const end = ["done", "cancelled", "dropped"].includes(order?.status);
   if (end) lock?.release?.();

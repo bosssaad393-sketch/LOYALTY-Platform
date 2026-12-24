@@ -50,6 +50,7 @@ create table if not exists events.orders (
   created_at timestamptz not null,
   received_at timestamptz not null default now(),
   ready_at timestamptz,
+  ip text, -- fingerprint of the address a phone order came from, only while it waits to be paid
   constraint paid_or_not check ((method is null) = (status in ('new', 'dropped')))
 );
 create index if not exists orders_day on events.orders (day);
@@ -159,9 +160,9 @@ begin
       elsif old.status in ('new', 'dropped') then
         -- An order from a customer's phone: paid at this Sunmi, or taken off the list. Paid always wins, and its wait starts now.
         if st = 'dropped' then
-          update events.orders set status = st, status_at = at_ where id = old.id;
+          update events.orders set status = st, status_at = at_, ip = null where id = old.id;
         elsif st <> 'new' then
-          update events.orders set status = st, status_at = at_, method = o->>'method', created_at = made, device_id = d.id, ready_at = case when st in ('ready', 'done') then at_ end where id = old.id;
+          update events.orders set status = st, status_at = at_, method = o->>'method', created_at = made, device_id = d.id, ip = null, ready_at = case when st in ('ready', 'done') then at_ end where id = old.id;
           if st = 'ready' then ready := ready || old.id; end if;
         end if;
       elsif st not in ('new', 'dropped') and old.status <> 'cancelled' and old.status <> st and (st = 'cancelled' or at_ >= old.status_at) then
@@ -190,8 +191,9 @@ as $$ select jsonb_build_object('event', event_name, 'items', items, 'phone', ph
 
 /*
  * An order from the customer's own phone, to be paid at the stall. Names and prices come from the settings, never from the
- * phone. The phone makes the id and the link, so sending it twice stays one order. One address may make 30 in 15 minutes
- * (many phones share one address on a mobile network), and 80 may wait to be paid at once.
+ * phone. The phone makes the id and the link, so sending it twice stays one order. 30 from one address in half
+ * an hour may wait to be paid (many phones share one address on a mobile network) and 150 from everybody, so one address
+ * can never use up everybody's places. Paying frees the place.
  */
 create or replace function public.ev_order(p_id uuid, p_order text, p_lines jsonb, p_ip text) returns jsonb language plpgsql security definer set search_path = events, pg_temp
 as $$
@@ -202,9 +204,9 @@ begin
   if found then return case when old.token = p_order then jsonb_build_object('number', old.letter || old.n) else jsonb_build_object('error', 'order') end; end if;
   select * into s from events.settings where id = 1;
   if not s.phone_orders then return jsonb_build_object('error', 'closed'); end if;
-  delete from events.tries where at < now() - interval '15 minutes';
-  if (select count(*) from events.tries where role = 'order' and ip = p_ip) >= 30
-    or (select count(*) from events.orders where status = 'new' and created_at > now() - interval '2 hours') >= 80 then return jsonb_build_object('error', 'busy'); end if;
+  update events.orders set ip = null where ip is not null and created_at < now() - interval '2 hours';
+  if (select count(*) from events.orders where status = 'new' and ip = p_ip and created_at > now() - interval '30 minutes') >= 30
+    or (select count(*) from events.orders where status = 'new' and created_at > now() - interval '2 hours') >= 150 then return jsonb_build_object('error', 'busy'); end if;
   for l in select * from jsonb_array_elements(p_lines) loop
     q := (l->>'qty')::int; i := null; o := null;
     select x into i from jsonb_array_elements(s.items) x where x->>'id' = l->>'id';
@@ -214,10 +216,9 @@ begin
     many := many + q; total := total + q * (i->>'price')::int;
   end loop;
   if many < 1 or many > 20 then return jsonb_build_object('error', 'order'); end if;
-  insert into events.tries (ip, role) values (p_ip, 'order');
   select coalesce(max(n), 0) + 1 into nxt from events.orders where day = events.day_of(now()) and letter = 'Q';
-  insert into events.orders (id, token, day, letter, n, lines, qty, total_fils, status, status_at, created_at)
-  values (p_id, p_order, events.day_of(now()), 'Q', nxt, ls, many, total, 'new', now(), now());
+  insert into events.orders (id, token, day, letter, n, lines, qty, total_fils, status, status_at, created_at, ip)
+  values (p_id, p_order, events.day_of(now()), 'Q', nxt, ls, many, total, 'new', now(), now(), p_ip);
   return jsonb_build_object('number', 'Q' || nxt);
 end $$;
 
