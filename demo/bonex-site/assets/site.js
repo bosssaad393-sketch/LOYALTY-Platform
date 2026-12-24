@@ -53,7 +53,7 @@ d.addEventListener("click",function(e){var a=e.target.closest("[data-track]");if
  function load(u,i,rep){return new Promise(function(ok,no){var m=new Image();m.onload=function(){g.activeTexture(g.TEXTURE0+i);g.bindTexture(g.TEXTURE_2D,g.createTexture());g.texImage2D(g.TEXTURE_2D,0,g.RGB,g.RGB,g.UNSIGNED_BYTE,m);
   g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_S,rep?g.REPEAT:g.CLAMP_TO_EDGE);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_T,g.CLAMP_TO_EDGE);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,g.LINEAR);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MAG_FILTER,g.LINEAR);ok()};m.onerror=no;m.src=u})}
  c.addEventListener("webglcontextlost",function(){draw=null;c.classList.remove("on")});
- Promise.all([load("/media/cirrus.webp",0,true),load(tall?"/media/sky-mask-tall.webp":"/media/sky-mask.webp",1,false)]).then(function(){draw=function(x){g.uniform1f(ut,x);g.drawArrays(g.TRIANGLES,0,3)};draw(0);c.classList.add("on");kick()}).catch(function(){})})();
+ Promise.all([load("/media/cirrus.webp?v=a7153ff1",0,true),load(tall?"/media/sky-mask-tall.webp?v=82f6b22d":"/media/sky-mask.webp?v=d1831004",1,false)]).then(function(){draw=function(x){g.uniform1f(ut,x);g.drawArrays(g.TRIANGLES,0,3)};draw(0);c.classList.add("on");kick()}).catch(function(){})})();
 
 // photos settle and the journey line draws, once. Nothing is hidden while it waits.
 (function(){var els=d.querySelectorAll(".st");if(!("IntersectionObserver" in window)){els.forEach(function(x){x.classList.add("in")});return}
