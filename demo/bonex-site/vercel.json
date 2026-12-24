@@ -1,0 +1,72 @@
+{
+ "redirects": [
+  {
+   "source": "/specialties",
+   "destination": "/services",
+   "permanent": false
+  },
+  {
+   "source": "/specialties/:x*",
+   "destination": "/services",
+   "permanent": false
+  },
+  {
+   "source": "/treatments",
+   "destination": "/services",
+   "permanent": false
+  },
+  {
+   "source": "/ar/specialties",
+   "destination": "/ar/services",
+   "permanent": false
+  },
+  {
+   "source": "/ar/specialties/:x*",
+   "destination": "/ar/services",
+   "permanent": false
+  },
+  {
+   "source": "/ar/treatments",
+   "destination": "/ar/services",
+   "permanent": false
+  }
+ ],
+ "cleanUrls": true,
+ "trailingSlash": false,
+ "headers": [
+  {
+   "source": "/(.*)",
+   "headers": [
+    {
+     "key": "X-Robots-Tag",
+     "value": "noindex"
+    },
+    {
+     "key": "X-Content-Type-Options",
+     "value": "nosniff"
+    },
+    {
+     "key": "Referrer-Policy",
+     "value": "strict-origin-when-cross-origin"
+    },
+    {
+     "key": "Permissions-Policy",
+     "value": "camera=(), microphone=(), geolocation=()"
+    },
+    {
+     "key": "X-Frame-Options",
+     "value": "SAMEORIGIN"
+    }
+   ]
+  },
+  {
+   "source": "/(img|assets)/(.*)",
+   "headers": [
+    {
+     "key": "Cache-Control",
+     "value": "public, max-age=604800"
+    }
+   ]
+  }
+ ]
+}
