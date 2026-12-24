@@ -11,4 +11,4 @@ app.append(h("form", { class: "sign", onsubmit: async (e) => {
     history.replaceState(null, "", "/setup");
     app.replaceChildren(h("div", { class: "sign" }, h("h1", {}, "The PINs are set"), h("p", {}, "This link does not work any more."), h("p", {}, h("a", { href: "/dashboard" }, "Open the dashboard"))));
   } catch (x) { note.textContent = why(x); go.disabled = false; }
-} }, h("p", { class: "brand" }, "Orbyn Events"), h("h1", {}, "Choose two PINs"), pin("owner", "Dashboard PIN", "For you and the people who may see the sales. 6 to 10 numbers."), pin("staff", "Sunmi PIN", "For whoever sells at the stall. A different one."), go, note));
+} }, h("img", { class: "mark", src: "/wordmark.png", alt: "Al Roshinah" }), h("h1", {}, "Choose two PINs"), pin("owner", "Dashboard PIN", "For you and the people who may see the sales. 6 to 10 numbers."), pin("staff", "Sunmi PIN", "For whoever sells at the stall. A different one."), go, note));

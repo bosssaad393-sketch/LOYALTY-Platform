@@ -136,7 +136,16 @@ test("the dashboard adds up, and cancelled orders are not sales", async () => {
   assert.deepEqual(r.sauces, [{ name: "Tikka Taco", opt: "spicy", optName: "Spicy", qty: 6, fils: 12000 }]);
   assert.equal(r.hours.reduce((n, h) => n + h.fils, 0), 12000);
   assert.equal(r.list.length, 6);
-  assert.equal((await call("report", { day: "2020-01-01" }, owner)).body.sales, 0);
+  const other = (await call("report", { day: "2020-01-01" }, owner)).body;
+  assert.equal(other.sales, 0);
+  // What is open right now and the days side by side are the same whichever day is looked at.
+  for (const x of [r, other]) {
+    assert.deepEqual(x.daily, [{ day: DAY, orders: 5, fils: 12000 }]);
+    assert.equal(x.open.length, r.making + r.ready);
+    assert.ok(x.open.every((o) => ["making", "ready"].includes(o.status) && o.lines.length));
+    assert.deepEqual(x.open.map((o) => o.at), x.open.map((o) => o.at).sort());
+    assert.ok(Math.abs(Date.parse(x.now) - Date.now()) < 60_000);
+  }
   assert.equal((await call("report", { day: null }, owner)).body.sales, 12000);
 });
 

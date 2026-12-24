@@ -1,5 +1,5 @@
 // The stall's Sunmi. A sale is written on the device first, then printed, then sent: no internet never stops the queue.
-import { $, bhd, call, clock, codeSvg, h, METHODS, Refused, signIn, sure, uuid } from "./lib.js";
+import { $, bhd, call, clock, codeSvg, h, icon, METHODS, photo, Refused, signIn, sure, uuid } from "./lib.js";
 import { START } from "./start.js";
 import { qr } from "./qr.js";
 import { receipt } from "./receipt.js";
@@ -21,7 +21,7 @@ function save() {
   return ok;
 }
 s.settings ??= START; // the menu the app comes with, until the dashboard's own arrives
-let tab = "sell", cart = {}, shown = null, online = true, printed = "", signedOut = !s.token;
+let tab = "orders", cart = {}, shown = null, online = true, printed = "", signedOut = !s.token;
 
 // A Sunmi whose battery ran flat starts with a wrong date, and Android may correct it in the middle of the evening. So the
 // time comes from the server once (ref) and is counted on from there with the device's own running time, which nobody can set.
@@ -138,54 +138,65 @@ const minutes = (o) => Math.max(0, Math.floor((now() - Date.parse(o.at)) / 60_00
 /** 0:07, 6:24, 1:02:10: how long since then. Every second the numbers are changed where they stand (tick), nothing is redrawn. */
 const since = (at) => { const t = Math.max(0, Math.floor((now() - Date.parse(at)) / 1000)), m = Math.floor(t / 60), two = (n) => String(n).padStart(2, "0"); return m < 60 ? `${m}:${two(t % 60)}` : `${Math.floor(m / 60)}:${two(m % 60)}:${two(t % 60)}`; };
 const timer = (at) => h("b", { class: "timer num", "data-since": at }, since(at));
-const tick = () => { if (!timed()) restamp(); document.querySelectorAll("[data-since]").forEach((e) => { const t = since(e.dataset.since); if (e.textContent !== t) e.textContent = t; }); };
+const LATE = 15 * 60_000; // an order that waits longer turns red, as on the restaurant's screens
+const tick = () => {
+  if (!timed()) restamp();
+  document.querySelectorAll("[data-since]").forEach((e) => { const t = since(e.dataset.since); if (e.textContent !== t) e.textContent = t; });
+  document.querySelectorAll("[data-late]").forEach((e) => e.classList.toggle("late", now() - Date.parse(e.dataset.late) >= LATE));
+  const c = $(".clock"); if (c) c.textContent = clock(now());
+};
 /** From paid to ready, in words. */
 const span = (o) => { const m = Math.round((Date.parse(o.statusAt) - Date.parse(o.at)) / 60_000); return m < 1 ? "under a minute" : m === 1 ? "1 minute" : `${m} minutes`; };
 const what = (o) => h("p", { class: "what" }, o.lines.flatMap((l, i) => [i ? h("br") : null, h("b", { class: l.opt === "spicy" ? "hot" : null }, `${l.qty} × ${l.optName ?? l.name}`)]));
 
+const go = (to) => { tab = to; shown = null; render(); scrollTo(0, 0); };
+const number = (o) => h("span", { class: "no num" }, `${o.letter}${o.n}`), from = (o) => h("span", { class: `src${o.letter === "Q" ? " qr" : ""}` }, o.letter === "Q" ? "Phone" : "Stall");
+const dishes = (o) => h("div", { class: "body" }, photo(o.lines[0].id, "thumb"), what(o));
+
 function sellView() {
-  const total = lines().reduce((t, l) => t + l.qty * l.price, 0);
-  const queue = making();
+  const l = lines(), total = l.reduce((t, x) => t + x.qty * x.price, 0), count = l.reduce((t, x) => t + x.qty, 0), queue = making();
+  const change = (c, by) => () => { cart[c.key] = Math.max(0, Math.min(99, (cart[c.key] ?? 0) + by)); render(); };
   return h("div", { class: "view" },
     now() < (window.BUILT ?? 0) ? h("p", { class: "note bad" }, "The date on this Sunmi is wrong, and receipts print it. Open Settings and set the date and time.") : null,
     // Who is waiting, longest first, without leaving the selling screen.
-    queue.length ? h("button", { type: "button", class: "queue", "aria-label": `${queue.length} orders waiting. Open the list.`, onclick: () => { tab = "orders"; render(); scrollTo(0, 0); } },
-      queue.slice(0, 2).map((o) => h("span", {}, h("em", { class: "num" }, `${o.letter}${o.n}`), timer(o.at))), queue.length > 2 ? h("span", { class: "rest" }, `+${queue.length - 2}`) : null) : null,
-    s.settings.items.map((i) => [
-      h("div", { class: "dish" }, h("h1", {}, i.en, " ", h("span", { lang: "ar" }, i.ar)), h("span", { class: "num" }, `BHD ${bhd(i.price)}`)),
-      choices().filter((c) => c.item === i).map((c) => h("div", { class: `pick ${c.opt?.id === "spicy" ? "spicy" : "mild"}` },
-        h("button", { type: "button", class: "add", onclick: () => { cart[c.key] = Math.min(99, (cart[c.key] ?? 0) + 1); render(); } },
-          h("span", {}, c.opt?.en ?? i.en, h("small", { lang: "ar" }, c.opt?.ar ?? i.ar)), h("b", { class: "q num" }, String(cart[c.key] ?? 0))),
-        h("button", { type: "button", class: "less", "aria-label": `One less ${c.opt?.en ?? i.en}`, disabled: !cart[c.key], onclick: () => { cart[c.key]--; render(); } }, "−"))),
-    ].flat()),
+    queue.length ? h("button", { type: "button", class: "queue", "aria-label": `${queue.length} orders waiting. Open the list.`, onclick: () => go("orders") },
+      queue.slice(0, 2).map((o) => h("span", { "data-late": o.at }, h("em", { class: "num" }, `${o.letter}${o.n}`), timer(o.at))), queue.length > 2 ? h("span", { class: "rest" }, `+${queue.length - 2}`) : null) : null,
+    s.settings.items.map((i) => h("section", { class: "dish" },
+      h("div", { class: "pic" }, photo(i.id)),
+      h("div", { class: "name" }, h("h2", {}, i.en, " ", h("span", { lang: "ar" }, i.ar)), h("b", { class: "num" }, `BHD ${bhd(i.price)}`)),
+      h("div", { class: "opts" }, choices().filter((c) => c.item === i).map((c) => h("div", { class: `opt${cart[c.key] ? " has" : ""}` },
+        h("button", { type: "button", class: "add", onclick: change(c, 1) }, c.opt?.en ?? i.en, h("small", { lang: "ar" }, c.opt?.ar ?? i.ar)),
+        h("div", { class: "step" },
+          h("button", { type: "button", "aria-label": `One less ${c.opt?.en ?? i.en}`, disabled: !cart[c.key], onclick: change(c, -1) }, "−"),
+          h("b", { class: "num" }, String(cart[c.key] ?? 0)),
+          h("button", { type: "button", "aria-label": `One more ${c.opt?.en ?? i.en}`, onclick: change(c, 1) }, "+"))))))),
     h("div", { class: "pay" },
-      h("div", { class: "sum" }, h("span", {}, "Total ", h("span", { lang: "ar" }, "المجموع")), h("b", { class: "num" }, bhd(total))),
-      ways(pay, !lines().length)));
+      h("div", { class: "sum" }, h("span", {}, count ? `${count === 1 ? "1 item" : `${count} items`}, total` : "Tap what they want"), h("b", { class: "num" }, `BHD ${bhd(total)}`)),
+      ways(pay, !l.length)));
 }
 const ways = (run, off) => h("div", { class: "ways" }, Object.entries(METHODS).map(([k, [en, ar]]) => h("button", { type: "button", class: "main", disabled: off, onclick: () => run(k) }, en, h("small", { lang: "ar" }, ar))));
 
 function phoneView() {
   const list = waiting();
-  return h("div", { class: "view list" },
-    h("p", {}, "The customer says their number. Take the money, then tap how they paid."),
-    list.length ? null : h("p", { class: "dim" }, "Nobody is waiting to pay."),
-    list.map((o) => h("article", { class: "card wait" },
-      h("div", { class: "head" }, h("span", { class: "no num" }, `${o.letter}${o.n}`), h("span", { class: "due num" }, `BHD ${bhd(o.total)}`)), what(o),
-      h("div", { class: "pay" }, ways((m) => payPhone(o, m), false)),
-      h("div", { class: "more" }, h("span", { class: "dim num" }, `Sent ${minutes(o)} min ago`), sure("Remove", "Tap again to remove", () => setStatus(o, "dropped"))))),
+  return h("div", { class: "view" },
+    list.length ? h("p", { class: "note" }, "The customer says their number. Take the money, then tap how they paid.") : h("p", { class: "empty" }, "Nobody is waiting to pay. Orders from the QR code appear here."),
+    list.map((o) => h("article", { class: "row" },
+      h("div", { class: "head" }, number(o), from(o), h("span", { class: "for" }, h("b", { class: "num" }, bhd(o.total)), h("small", { class: "num" }, `BHD, sent ${minutes(o)} min ago`))), dishes(o),
+      ways((m) => payPhone(o, m), false),
+      h("div", { class: "more" }, h("span"), sure("Remove", "Tap again to remove", () => setStatus(o, "dropped"))))),
     list.length > 1 ? sure("Remove all of these", `Tap again to remove all ${list.length}`, () => list.forEach((o) => { if (live(o).status === "new") setStatus(o, "dropped"); })) : null);
 }
 
 function doneView(o) {
   const notes = [5000, 10000, 20000].filter((n) => n > o.total);
   return h("div", { class: "view done" },
-    h("p", { class: "dim" }, "Order number ", h("span", { lang: "ar" }, "رقم الطلب")),
-    h("p", { class: "no num" }, `${o.letter}${o.n}`),
-    h("p", {}, `${o.lines.map((l) => `${l.qty} ${l.optName ?? l.name}`).join(", ")}: BHD ${bhd(o.total)}, ${METHODS[o.method][0]}`),
+    h("article", { class: "row paid" }, h("div", {},
+      h("p", { class: "dim" }, "Order number ", h("span", { lang: "ar" }, "رقم الطلب")),
+      h("p", { class: "no num" }, `${o.letter}${o.n}`), what(o),
+      h("p", { class: "num" }, `BHD ${bhd(o.total)}, ${METHODS[o.method][0]}`)), codeSvg(qr(linkOf(o)))),
     o.method === "cash" && notes.length ? h("div", { class: "change num" }, notes.map((n) => h("div", {}, `From BHD ${n / 1000}`, h("b", {}, bhd(n - o.total)), "change"))) : null,
-    codeSvg(qr(linkOf(o))),
     h("p", { class: printed.startsWith("Not") ? "bad" : "dim", role: "status" }, printed),
-    h("button", { type: "button", class: "main", onclick: () => { shown = null; render(); } }, "New order ", h("span", { lang: "ar" }, "طلب جديد")),
+    h("button", { type: "button", class: "main", onclick: () => go("sell") }, "New order ", h("span", { lang: "ar" }, "طلب جديد")),
     h("div", { class: "two" }, h("button", { type: "button", onclick: () => { print(o); render(); } }, "Print again"), sure("Cancel this order", "Tap again to cancel", () => { shown = null; setStatus(o, "cancelled"); })));
 }
 
@@ -195,19 +206,21 @@ const step = (o, status) => { if (Date.now() - tapped > 600) { tapped = Date.now
 function ordersView() {
   const reprint = (o) => h("button", { type: "button", class: "quiet", onclick: () => { shown = o.id; tab = "sell"; print(o); render(); scrollTo(0, 0); } }, "Print again");
   const make = making(), pick = ready();
-  return h("div", { class: "view list" },
+  const head = (label, n) => h("h2", { class: "sec" }, label, h("b", { class: "num" }, String(n)));
+  return h("div", { class: "view" },
     refused().length ? h("div", { class: "note bad" }, `Not saved on the dashboard: ${refused().map((o) => `number ${o.letter}${o.n}, BHD ${bhd(o.total)}`).join("; ")}. Write this down and tell Orbyn.`) : null,
-    h("h2", {}, make.length ? `Waiting now: ${make.length}, longest first` : "Waiting now: 0"),
-    make.length ? null : h("p", { class: "dim" }, "Nothing to make right now."),
-    make.map((o) => h("article", { class: "card now" },
-      h("div", { class: "head" }, h("span", { class: "no num" }, `${o.letter}${o.n}`), h("span", { class: "wait-for" }, timer(o.at), h("small", { class: "num" }, `since ${clock(o.at)}`))), what(o),
+    !online && !signedOut ? h("p", { class: "note" }, "No internet. Keep selling: every sale is kept on this Sunmi and sent when the internet is back.") : null,
+    make.length || pick.length ? null : h("p", { class: "empty" }, "No orders waiting. Tap New order to sell."),
+    make.length ? head("Waiting, longest first", make.length) : null,
+    make.map((o) => h("article", { class: "row", "data-late": o.at },
+      h("div", { class: "head" }, number(o), from(o), h("span", { class: "for" }, timer(o.at), h("small", { class: "num" }, `since ${clock(o.at)}`))), dishes(o),
       h("div", { class: "acts one" }, h("button", { type: "button", class: "main", onclick: () => step(o, "ready") }, "Ready ", h("span", { lang: "ar" }, "جاهز"))),
       h("div", { class: "more" }, reprint(o), sure("Cancel", "Tap again to cancel", () => setStatus(o, "cancelled"))))),
-    pick.length ? h("h2", {}, `Ready, waiting for the customer: ${pick.length}`) : null,
-    pick.map((o) => h("article", { class: "card go" },
-      h("div", { class: "head" }, h("span", { class: "no num" }, `${o.letter}${o.n}`), h("span", { class: "wait-for" }, timer(o.statusAt), h("small", { class: "num" }, `ready since ${clock(o.statusAt)}`))), what(o),
-      h("p", { class: "dim num" }, `Made in ${span(o)}`),
-      h("div", { class: "acts" }, h("button", { type: "button", class: "main", onclick: () => step(o, "done") }, "Collected ", h("span", { lang: "ar" }, "تم الاستلام")), h("button", { type: "button", onclick: () => step(o, "making") }, "Not ready")))));
+    pick.length ? head("Ready to collect", pick.length) : null,
+    pick.map((o) => h("article", { class: "row go" },
+      h("div", { class: "head" }, number(o), from(o), h("span", { class: "for" }, timer(o.statusAt), h("small", { class: "num" }, `ready since ${clock(o.statusAt)}`))), dishes(o),
+      h("div", { class: "acts" }, h("button", { type: "button", class: "main", onclick: () => step(o, "done") }, "Collected ", h("span", { lang: "ar" }, "تم الاستلام")), h("button", { type: "button", onclick: () => step(o, "making") }, "Not ready")),
+      h("div", { class: "more" }, h("span", { class: "dim num" }, `Made in ${span(o)}`), reprint(o)))));
 }
 
 // The screen is only redrawn when something on it changed, and never under a finger: a button replaced mid-tap loses the tap.
@@ -223,16 +236,21 @@ function render() {
   drawn = sig;
   if (signedOut && !s.alone) {
     app.replaceChildren(signIn("staff", "Sign in on this Sunmi", (r) => { Object.assign(s, { token: r.token, last: r.day === s.day && r.letter === s.letter ? Math.max(s.last, r.last) : r.last, letter: r.letter, day: r.day, alone: false }); signedOut = false; save(); render(); sync(); }),
-      h("div", { class: "sign later" }, h("p", {}, "No internet, or no PIN yet?"), h("button", { type: "button", onclick: () => { s.alone = true; save(); render(); } }, "Sell now, sign in later"), h("p", { class: "dim" }, "Every sale is kept on this device and sent after you sign in.")), ...(left ? [h("p", { class: "sign bad" }, `${left} sale(s) are kept on this device and are sent after you sign in.`)] : []));
+      h("div", { class: "sign later" }, h("button", { type: "button", onclick: () => { s.alone = true; save(); render(); } }, "No internet? Sell now, sign in later"), h("p", { class: "dim" }, "Every sale is kept on this device and sent after you sign in.")), ...(left ? [h("p", { class: "sign bad" }, `${left} sale(s) are kept on this device and are sent after you sign in.`)] : []));
     return;
   }
-  const y = scrollY, t = (id, label) => h("button", { type: "button", role: "tab", "aria-selected": String(tab === id), onclick: () => { tab = id; render(); scrollTo(0, 0); } }, label);
+  const y = scrollY, open = making().length + ready().length;
+  const t = (id, label, d, n) => h("button", { type: "button", class: id === "sell" ? "new" : null, "aria-current": tab === id ? "page" : null, onclick: () => go(id) }, icon(d), h("span", {}, label), n ? h("b", { class: "badge num" }, String(n)) : null);
   app.replaceChildren(h("div", { class: "sell" },
-    h("header", { class: "top" }, h("b", {}, s.settings?.event ?? "Orbyn Events", s.letter ? `, Sunmi ${s.letter}` : ""), signedOut ? h("button", { type: "button", class: "in", onclick: () => { s.alone = false; save(); render(); } }, left ? `Sign in to send ${left}` : "Sign in")
-      : h("span", { class: `link${online ? "" : " off"}` }, online ? (left ? `Sending ${left}` : "Online") : left ? `Offline, ${left} to send` : "Offline, selling works")),
-    h("div", { class: "tabs", role: "tablist" }, t("sell", "Sell"), (s.settings.phone && !signedOut) || waiting().length || tab === "phone" ? t("phone", `To pay (${waiting().length})`) : null, t("orders", `Orders (${making().length + ready().length})`)),
-    tab === "orders" ? ordersView() : tab === "phone" ? phoneView() : o && o.status !== "cancelled" ? doneView(o) : sellView()));
-  scrollTo(0, y);
+    h("header", { class: "top" },
+      h("div", {}, h("p", {}, s.settings.event, s.letter ? `, Sunmi ${s.letter}` : ""), h("h1", {}, tab === "orders" ? "Orders" : tab === "phone" ? "To pay" : o ? "Paid" : "New order")),
+      signedOut ? h("button", { type: "button", class: "main in", onclick: () => { s.alone = false; save(); render(); } }, left ? `Sign in to send ${left}` : "Sign in")
+        : [online ? null : h("span", { class: "pill bad" }, "Offline"), left ? h("span", { class: "pill num" }, online ? `Sending ${left}` : `${left} kept`) : null],
+      h("b", { class: "clock num" }, clock(now()))),
+    tab === "orders" ? ordersView() : tab === "phone" ? phoneView() : o && o.status !== "cancelled" ? doneView(o) : sellView(),
+    h("nav", { class: "tabs" }, t("orders", "Orders", "M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01", open), t("sell", "New order", "M12 5v14M5 12h14"),
+      (s.settings.phone && !signedOut) || waiting().length || tab === "phone" ? t("phone", "To pay", "M3 7h18v11H3zM3 11h18M7 15h3", waiting().length) : null)));
+  scrollTo(0, y); tick();
 }
 
 // ---- starting ---------------------------------------------------------------------------------------------------------
@@ -243,7 +261,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) sync
 addEventListener("online", sync);
 // The app carries this page inside itself (app/build.sh). In a browser the page is kept on the device instead, so it also
 // opens with no internet. A newer version is put aside and shown when nobody is mid-sale.
-const FILES = ["/sell", "/sell.js", "/lib.js", "/start.js", "/receipt.js", "/art.js", "/qr.js", "/style.css", "/icon.png"];
+const FILES = ["/sell", "/sell.js", "/lib.js", "/start.js", "/receipt.js", "/art.js", "/qr.js", "/glass.css", "/icon.png", "/wordmark.png", "/ground.webp", "/ground-wide.webp", "/dish/tikka-taco.webp", "/fonts/hanken.woff2", "/fonts/cinzel.woff2"];
 let newer = false;
 async function keep() {
   const box = await caches.open("orbyn-events-1"), all = async () => Promise.all(FILES.map(async (f) => (await box.match(f))?.text() ?? ""));

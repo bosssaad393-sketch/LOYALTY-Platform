@@ -272,6 +272,8 @@ begin
   select jsonb_build_object(
     'today', events.day_of(now()),
     'days', (select coalesce(jsonb_agg(day order by day desc), '[]') from (select distinct day from events.orders where method is not null) q),
+    'now', now(), 'open', (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'number', letter || n, 'at', created_at, 'lines', lines, 'total', total_fils, 'method', method, 'status', status, 'readyAt', ready_at) order by created_at), '[]') from events.orders where day = events.day_of(now()) and status in ('making', 'ready')),
+    'daily', (select coalesce(jsonb_agg(jsonb_build_object('day', day, 'orders', c, 'fils', f) order by day), '[]') from (select day, count(*) c, sum(total_fils) f from events.orders where method is not null and status <> 'cancelled' and day > events.day_of(now()) - 14 group by day) q),
     'sales', (select coalesce(sum(total_fils), 0) from s), 'orders', (select count(*) from s), 'items', (select coalesce(sum(qty), 0) from s),
     'cancelled', (select count(*) from o where status = 'cancelled'), 'cancelledFils', (select coalesce(sum(total_fils), 0) from o where status = 'cancelled'),
     'making', (select count(*) from s where status = 'making'), 'ready', (select count(*) from s where status = 'ready'),

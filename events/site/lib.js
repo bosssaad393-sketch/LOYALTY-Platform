@@ -50,15 +50,27 @@ export const SAYS = {
 };
 export const why = (e) => (e instanceof Refused ? SAYS[e.message] ?? "That did not work. Try again." : "No connection. Try again.");
 
-/** The PIN page, for the Sunmi and for the dashboard. */
+/** The PIN page, for the Sunmi and for the dashboard: the restaurant's own number pad. A keyboard works too. */
 export function signIn(role, title, done) {
-  const input = h("input", { type: "password", inputmode: "numeric", autocomplete: "off", maxlength: "10", required: true, id: "pin" });
-  const note = h("p", { class: "bad", role: "alert" }), go = h("button", { class: "main" }, "Sign in");
+  const input = h("input", { type: "password", inputmode: "none", autocomplete: "off", maxlength: "10", required: true, id: "pin", "aria-label": "PIN" });
+  const note = h("p", { class: "bad", role: "alert" }), go = h("button", { class: "main" }, "Enter");
+  const key = (label, run, cls) => h("button", { type: "button", class: cls, onclick: () => { run(); note.textContent = ""; } }, label);
+  const digit = (d) => key(d, () => { if (input.value.length < 10) input.value += d; });
   return h("form", { class: "sign", onsubmit: async (e) => {
     e.preventDefault(); go.disabled = true; note.textContent = "";
-    try { done(await call("login", { role, pin: input.value.trim() })); } catch (x) { note.textContent = why(x); input.value = ""; input.focus(); }
+    try { done(await call("login", { role, pin: input.value.trim() })); } catch (x) { note.textContent = why(x); input.value = ""; }
     go.disabled = false;
-  } }, h("p", { class: "brand" }, "Orbyn Events"), h("h1", {}, title), h("label", { for: "pin" }, "PIN"), input, go, note);
+  } }, h("img", { class: "mark", src: "/wordmark.png", alt: "Al Roshinah" }), h("h1", {}, title), input, note,
+    h("div", { class: "keys" }, [..."123456789"].map(digit), key("Clear", () => { input.value = ""; }, "word"), digit("0"), h("button", { type: "button", "aria-label": "Delete the last number", onclick: () => { input.value = input.value.slice(0, -1); } }, "⌫"), go),
+    role === "owner" ? h("p", { class: "by" }, "Powered by orbyn.co") : null);
+}
+/** The dish's own photo; without one there is simply no picture. */
+export const photo = (id, cls) => h("img", { class: cls, src: `/dish/${id}.webp`, alt: "", onerror: (e) => e.target.remove() });
+/** A line drawing, 24 by 24. */
+export function icon(d) {
+  const ns = "http://www.w3.org/2000/svg", svg = document.createElementNS(ns, "svg"), path = document.createElementNS(ns, "path");
+  svg.setAttribute("viewBox", "0 0 24 24"); svg.setAttribute("aria-hidden", "true"); path.setAttribute("d", d); svg.append(path);
+  return svg;
 }
 
 /** The square code, drawn as one picture so it stays sharp at any size. */

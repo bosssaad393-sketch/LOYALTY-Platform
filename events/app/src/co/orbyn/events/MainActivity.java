@@ -99,16 +99,14 @@ public class MainActivity extends Activity {
 
   /** One of the app's own files, under the address it would have on the site; null = not one of them, ask the site. */
   private WebResourceResponse inside(String path) {
-    String file, type;
-    if ("/sell".equals(path)) { file = "sell.html"; type = "text/html"; }
-    else if ("/sell.js".equals(path)) { file = "sell.js"; type = "text/javascript"; }
-    else if ("/style.css".equals(path)) { file = "style.css"; type = "text/css"; }
-    else if ("/icon.png".equals(path)) { file = "icon.png"; type = "image/png"; }
-    else return null;
+    if (path == null || path.length() < 2) return null;
+    String file = "/sell".equals(path) ? "sell.html" : path.substring(1);
+    String type = file.endsWith(".html") ? "text/html" : file.endsWith(".js") ? "text/javascript" : file.endsWith(".css") ? "text/css" : file.endsWith(".png") ? "image/png" : file.endsWith(".webp") ? "image/webp" : file.endsWith(".woff2") ? "font/woff2" : null;
+    if (type == null) return null;
     Map<String, String> head = new HashMap<String, String>();
     head.put("Cache-Control", "no-store"); // a newer app must never show an older page
     head.put("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
-    try { return new WebResourceResponse(type, "image/png".equals(type) ? null : "utf-8", 200, "OK", head, getAssets().open(file)); }
+    try { return new WebResourceResponse(type, type.startsWith("text/") ? "utf-8" : null, 200, "OK", head, getAssets().open(file)); }
     catch (IOException e) { return null; }
   }
 

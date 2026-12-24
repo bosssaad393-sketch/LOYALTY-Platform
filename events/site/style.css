@@ -1,4 +1,4 @@
-/* Orbyn Events. One card style everywhere: a thin frame, a 3 px edge that carries the state, the number large in the serif. */
+/* The customers' pages. The Sunmi and the dashboard have their own: glass.css. */
 :root { --ground: #f3efe6; --card: #fffdf8; --ink: #14261e; --dim: #5d6a62; --line: #d8d0bf; --green: #013220; --on-green: #faf8f3; --hot: #a63a1b; --ready: #1f7a4d; --bad: #a3271b; --serif: ui-serif, "Noto Serif", Cambria, "Times New Roman", serif; color-scheme: light; }
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
@@ -14,43 +14,6 @@ button:active { background: #ece5d6; } button:disabled { opacity: .45; cursor: d
 .brand { font-size: 14px; font-weight: 600; color: var(--dim); }
 [hidden] { display: none !important; }
 
-.sign { max-width: 360px; margin: 0 auto; padding: 56px 20px; display: grid; gap: 12px; }
-.sign h1 { font: 600 28px/1.2 var(--serif); margin-bottom: 12px; }
-.sign input, .form input, .form textarea { width: 100%; min-height: 48px; border: 1px solid #a99f8b; border-radius: 8px; background: #fff; padding: 10px 12px; font-size: 18px; }
-label { font-size: 14px; font-weight: 600; }
-
-.card { background: var(--card); border: 1px solid var(--line); border-inline-start: 3px solid var(--line); border-radius: 6px; padding: 14px 16px; }
-.card.now { border-inline-start-color: var(--hot); } .card.go { border-inline-start-color: var(--ready); }
-.card .head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-.card .no { font: 600 38px/1.05 var(--serif); } .card .state { font-size: 14px; font-weight: 600; color: var(--hot); white-space: nowrap; } .go .state { color: var(--ready); }
-.card.wait { border-inline-start-color: #c9a96e; } .card .due { font-size: 20px; font-weight: 700; }
-.note { border: 1px solid var(--bad); border-radius: 6px; background: #fff; padding: 10px 12px; font-size: 14px; }
-
-/* ---- the Sunmi ---- */
-.sell { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; max-width: 560px; margin: 0 auto; }
-.top { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 14px; background: var(--green); color: var(--on-green); font-size: 14px; }
-.top b { font-weight: 600; } .link { display: flex; align-items: center; gap: 6px; } .link::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #58c78d; } .link.off::before { background: #ffb05c; }
-.tabs { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; background: var(--card); border-bottom: 1px solid var(--line); }
-.tabs button { border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: none; color: var(--dim); font-weight: 600; } .tabs [aria-selected="true"] { color: var(--ink); border-bottom-color: var(--green); }
-.view { flex: 1; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
-.dish { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; } .dish h1 { font: 600 26px/1.2 var(--serif); } .dish .num { font-size: 18px; font-weight: 600; white-space: nowrap; }
-.pick { display: grid; grid-template-columns: 1fr 64px; gap: 8px; flex: 1 1 92px; max-height: 168px; }
-.pick .add { min-height: 92px; text-align: start; padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; gap: 10px; border-width: 2px; }
-.pick .add span { font-size: 23px; font-weight: 700; line-height: 1.2; } .pick .add small { display: block; font-size: 17px; font-weight: 500; }
-.pick .add .q { font: 600 46px/1 var(--serif); min-width: 34px; text-align: end; }
-.pick.spicy .add { background: var(--hot); border-color: var(--hot); color: #fff; } .pick.spicy .add:active { background: #8a2f15; }
-.pick.mild .add { border-color: var(--green); }
-.pick .less { font-size: 30px; padding: 0; }
-.pay { margin-top: auto; flex: none; display: grid; gap: 10px; } .sum { display: flex; justify-content: space-between; align-items: baseline; border-top: 1px solid var(--line); padding-top: 10px; font-size: 18px; } .sum b { font: 600 32px/1 var(--serif); }
-.pay .ways { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; } .pay .ways button { min-height: 72px; padding: 0 4px; line-height: 1.25; } .ways small { display: block; font-weight: 400; }
-.done { display: flex; flex-direction: column; gap: 12px; align-items: center; text-align: center; } .done > * { width: 100%; }
-.done .no { font: 600 84px/1 var(--serif); } .done svg { width: 172px; height: 172px; margin: 0 auto; background: #fff; border: 1px solid var(--line); border-radius: 6px; }
-.change { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; } .change div { border: 1px solid var(--line); border-radius: 6px; background: var(--card); padding: 6px; font-size: 14px; } .change b { display: block; font-size: 19px; }
-.done .main { min-height: 64px; font-size: 20px; } .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.list { display: grid; gap: 10px; align-content: start; } .list h2 { font-size: 15px; font-weight: 600; margin-top: 6px; }
-.what { font-size: 19px; margin: 4px 0 10px; } .what b { font-weight: 700; } .hot { color: var(--hot); }
-.card .acts { display: grid; grid-template-columns: 1fr auto; gap: 8px; } .card .acts.one { grid-template-columns: 1fr; } .card .acts .main { min-height: 58px; font-size: 19px; } .card .more { display: flex; justify-content: space-between; margin: 6px -16px -10px; } .more button { font-size: 14px; } .more span { align-self: center; padding: 0 16px; font-size: 14px; }
-
 /* ---- the customer's page ---- */
 .guest { min-height: 100dvh; background: var(--green); color: var(--on-green); }
 .guest main { max-width: 440px; margin: 0 auto; min-height: 100dvh; padding: 28px 22px; display: flex; flex-direction: column; gap: 18px; text-align: center; }
@@ -61,15 +24,6 @@ label { font-size: 14px; font-weight: 600; }
 .guest .foot { font-size: 13px; opacity: .7; }
 .guest.is-ready { background: #f3efe6; color: var(--green); } .is-ready .logo { filter: invert(1) hue-rotate(180deg) brightness(.35); } .is-ready .ar { font-size: 32px; } .is-ready .en { font-size: 22px; opacity: 1; } .is-ready .no { font-size: min(150px, 29vw); }
 
-/* ---- the dashboard ---- */
-.dash { max-width: 1080px; margin: 0 auto; padding: 18px 16px 48px; display: grid; gap: 16px; } .dash.after { padding-top: 0; } #figures { padding-bottom: 16px; } .dev { display: flex; align-items: center; justify-content: space-between; gap: 10px; border-top: 1px solid var(--line); } .dash header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; } .dash h1 { font: 600 28px/1.2 var(--serif); }
-.dash select { min-height: 48px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); padding: 0 12px; }
-.figs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 0; } .figs .card { padding: 12px; } .figs .card { display: grid; gap: 4px; align-content: start; } .figs dt { font-size: 14px; color: var(--dim); } .figs dd { font: 600 30px/1.1 var(--serif); } .figs dd.small, .figs .card:first-child dd.small { font: 400 13px/1.3 system-ui, Roboto, sans-serif; color: var(--dim); } .figs .card:first-child { grid-column: 1 / -1; border-inline-start-color: #c9a96e; } .figs .card:first-child dd:not(.small) { font-size: 46px; }
-.cols { display: grid; gap: 16px; } .panel { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 16px; display: grid; gap: 12px; align-content: start; } .panel h2 { font: 600 20px/1.2 var(--serif); }
-.bar { display: grid; gap: 4px; } .bar .t { display: flex; justify-content: space-between; gap: 10px; } .bar .b { height: 10px; background: #ebe4d5; border-radius: 0 4px 4px 0; overflow: hidden; } .bar .b i { display: block; height: 100%; background: var(--green); border-radius: 0 4px 4px 0; } .bar.hotbar i { background: var(--hot); }
-table { width: 100%; border-collapse: collapse; font-size: 15px; } th { text-align: start; font-size: 13px; color: var(--dim); font-weight: 600; } th, td { padding: 9px 6px; border-top: 1px solid var(--line); vertical-align: middle; } td:last-child, th:last-child { text-align: end; } tr.void td { color: var(--dim); text-decoration: line-through; } tr.void td:last-child { text-decoration: none; } td button { min-height: 40px; font-size: 14px; padding: 0 6px; } .scroll { overflow-x: auto; }
-.form { display: grid; gap: 14px; } .form .f { display: grid; gap: 5px; } .form fieldset { border: 1px solid var(--line); border-radius: 6px; padding: 12px; margin: 0; display: grid; gap: 10px; } .form legend { font-weight: 600; padding: 0 6px; } .form textarea { min-height: 84px; resize: vertical; } .form .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-details.panel > summary { font: 600 20px/1.2 var(--serif); cursor: pointer; min-height: 32px; }
 /* ---- what the QR code opens: the souq roof, then the dish ---- */
 @font-face { font-family: Naskh; src: url(/fonts/naskh.woff2) format("woff2"); font-weight: 400 700; font-display: swap; unicode-range: U+0600-06FF, U+200C-200F, U+FB50-FDFF, U+FE70-FEFC; }
 @font-face { font-family: Baskerville; src: url(/fonts/baskerville.woff2) format("woff2"); font-weight: 400 700; font-display: swap; unicode-range: U+0000-00FF, U+2000-206F, U+2212; }
@@ -94,14 +48,6 @@ details.panel > summary { font: 600 20px/1.2 var(--serif); cursor: pointer; min-
 .guest .about { margin-top: auto; padding-top: 14px; } .guest .about a { border-color: #3c6653; } .guest .about .gift { border-color: #c9a96e; } .is-ready .about a { border-color: #d8d0bf; }
 .guest .ar + .en { margin-top: -14px; } .guest .say .ar + .en { margin-top: 0; }
 .guest .due { font: 700 34px/1.2 var(--serif); margin-top: 6px; } .guest a.wake { display: block; border: 1px solid; border-radius: 8px; padding: 10px 16px; text-decoration: none; }
-@media (min-width: 760px) { .figs { grid-template-columns: 2fr 1fr 1fr 1fr; } .figs .card:first-child { grid-column: auto; } .cols { grid-template-columns: 1fr 1fr; } }
-@media (prefers-reduced-motion: no-preference) { .pick .add, .main { transition: background-color .12s; } }
-.form .tick { display: flex; align-items: center; gap: 12px; min-height: 48px; font-size: 16px; } .form .tick input { width: 24px; min-height: 24px; height: 24px; flex: none; accent-color: var(--green); } .tick small { display: block; font-weight: 400; font-size: 14px; color: var(--dim); }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .find { max-width: 440px; margin: 0 auto; padding: 10px 18px; display: grid; grid-template-columns: 1fr 76px auto; gap: 8px; align-items: center; background: #013220; color: #faf8f3; } .find label b { display: block; font-size: 17px; line-height: 1.35; } .stall .find span[lang="en"] { font-size: 13px; font-weight: 400; }
 .find input { width: 100%; min-height: 48px; border: 1px solid #c9a96e; border-radius: 6px; background: #fff; color: #013220; text-align: center; font: 700 22px/1 var(--serif); } .find input::placeholder { color: #8b958f; } .find button { min-height: 48px; padding: 0 14px; border-color: #c9a96e; background: #c9a96e; color: #01261a; border-radius: 6px; line-height: 1.15; } .find button b { display: block; } .find .miss { grid-column: 1 / -1; font-size: 14px; } .find .miss b { display: block; } .miss:empty { display: none; }
-/* ---- waiting times on the Sunmi ---- */
-.card .wait-for { text-align: end; } .wait-for .timer { display: block; font: 600 34px/1.05 var(--serif); color: var(--hot); } .go .wait-for .timer { color: var(--ready); } .wait-for small { font-size: 14px; color: var(--dim); }
-.queue { display: flex; gap: 6px; padding: 0; border: 0; background: none; text-align: start; flex: none; } .queue:active { background: none; opacity: .7; } .queue span { flex: 1; display: flex; align-items: baseline; justify-content: space-between; gap: 6px; min-width: 0; padding: 9px 10px; border: 1px solid var(--line); border-inline-start: 3px solid var(--hot); border-radius: 6px; background: var(--card); } .queue em { font: 600 20px/1.1 var(--serif); } .queue .timer { font-size: 16px; font-weight: 600; color: var(--hot); } .queue .rest { flex: none; justify-content: center; border-inline-start-width: 1px; border-inline-start-color: var(--line); font-weight: 600; }
-.top .in { min-height: 40px; padding: 0 12px; background: #c9a96e; border-color: #c9a96e; color: #01261a; font-weight: 600; font-size: 14px; } .later { padding-top: 0; padding-bottom: 24px; } .later button { width: 100%; min-height: 56px; font-weight: 600; }
-@supports not (inset: 0) { .view > * + *, .list > * + * { margin-top: 12px; } .queue span + span { margin-left: 6px; } } /* a very old device knows no gap between boxes */
