@@ -2,24 +2,23 @@
 import { before, test } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID, randomBytes } from "node:crypto";
-import { api, sha256, vapid, newKeys } from "../api/core.js";
+import { api, sha256, vapid, newKeys } from "../core.js";
 import { database } from "../dev.mjs";
+import { migration } from "../db/migrate.mjs";
 
 let db, call, pushed = [], owner, a, b;
 const DAY = new Date(Date.now() - 2 * 3600_000).toISOString().slice(0, 10); // Bahrain is UTC+3, the day turns at 5
 const token = () => randomBytes(12).toString("base64url");
-const order = (n, over = {}) => { const qty = over.qty ?? 1; const at = new Date().toISOString(); return { id: randomUUID(), token: token(), day: DAY, letter: "", n, lines: [{ id: "tikka-taco", name: "Tikka Taco", opt: "spicy", optName: "Spicy", qty, price: 3800 }], total: 3800 * qty, method: "cash", status: "making", statusAt: at, at, ...over }; };
+const order = (n, over = {}) => { const qty = over.qty ?? 1; const at = new Date().toISOString(); return { id: randomUUID(), token: token(), day: DAY, letter: "", n, lines: [{ id: "tikka-taco", name: "Tikka Taco", opt: "spicy", optName: "Spicy", qty, price: 2000 }], total: 2000 * qty, method: "cash", status: "making", statusAt: at, at, ...over }; };
 const sync = async (t, ...orders) => (await call("sync", { orders }, t)).body;
 const later = (o, status, ms = 5) => ({ ...o, status, statusAt: new Date(Date.parse(o.statusAt) + ms).toISOString() });
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 before(async () => {
   const d = await database(); db = d.db;
-  const tasks = [];
-  const handle = api({ rpc: d.rpc, fetch: async (url, o) => { pushed.push({ url, auth: o.headers.authorization }); return new Response(null, { status: url.includes("gone") ? 410 : 201 }); }, later: (p) => tasks.push(p) });
+  const handle = api({ rpc: d.rpc, fetch: async (url, o) => { pushed.push({ url, auth: o.headers.authorization }); return new Response(null, { status: url.includes("gone") ? 410 : 201 }); } });
   call = async (name, body = {}, t = "", ip = "1.1.1.1", method = "POST") => {
     const r = await handle(new Request(`http://x/api/${name}`, { method, headers: { "x-events-token": t, "x-real-ip": ip }, body: method === "POST" ? (typeof body === "string" ? body : JSON.stringify(body)) : undefined }));
-    await Promise.all(tasks.splice(0));
     return { status: r.status, body: await r.json() };
   };
   await db.query("update events.settings set setup_code = $1", [await sha256("one-time-code-0123456789")]);
@@ -52,11 +51,11 @@ test("an order sent twice is one order, and every Sunmi sees it", async () => {
   await sync(a, o);
   assert.equal((await db.query("select count(*)::int c from events.orders")).rows[0].c, 1);
   const seen = (await sync(b)).orders;
-  assert.deepEqual([seen.length, seen[0].n, seen[0].status, seen[0].total], [1, 1, "making", 3800]);
+  assert.deepEqual([seen.length, seen[0].n, seen[0].status, seen[0].total], [1, 1, "making", 2000]);
 });
 
 test("a bad order is refused alone; the good one beside it is kept", async () => {
-  const good = order(2), wrong = order(3, { total: 1 }), minus = order(4); minus.lines[0].qty = -1; minus.total = -3800;
+  const good = order(2), wrong = order(3, { total: 1 }), minus = order(4); minus.lines[0].qty = -1; minus.total = -2000;
   const r = await sync(a, wrong, good, minus, { nonsense: true });
   assert.deepEqual(r.saved, [good.id]);
   assert.equal(r.refused.length, 3);
@@ -79,7 +78,7 @@ test("ready wakes the guest's phone, once; a made-up address never", async () =>
 test("the guest's page: number, how many are before, and nothing about anyone else", async () => {
   const o = order(6, { qty: 2 }); await sync(a, o);
   const t = (await call("track", { o: o.token })).body.order;
-  assert.deepEqual([t.number, t.status, t.total, t.ahead], ["6", "making", 7600, 2]);
+  assert.deepEqual([t.number, t.status, t.total, t.ahead], ["6", "making", 4000, 2]);
   assert.deepEqual(Object.keys(t).sort(), ["ahead", "at", "lines", "number", "status", "total"]);
   assert.equal((await call("track", { o: token() })).body.order, null);
   assert.equal((await call("track", { o: "' or 1=1 --xxxxx" })).body.order, null);
@@ -120,13 +119,13 @@ test("orders taken with no internet arrive later, with their own time and ready 
 test("the dashboard adds up, and cancelled orders are not sales", async () => {
   const r = (await call("report", { day: DAY }, owner)).body;
   // 1, 2, 5, 6 (two), 8 = 6 tacos; 7 is cancelled
-  assert.deepEqual([r.orders, r.items, r.sales, r.cancelled, r.cancelledFils], [5, 6, 22800, 1, 3800]);
-  assert.deepEqual(r.methods, { cash: { orders: 4, fils: 19000 }, benefit: { orders: 1, fils: 3800 } });
-  assert.deepEqual(r.sauces, [{ name: "Tikka Taco", opt: "spicy", optName: "Spicy", qty: 6, fils: 22800 }]);
-  assert.equal(r.hours.reduce((n, h) => n + h.fils, 0), 22800);
+  assert.deepEqual([r.orders, r.items, r.sales, r.cancelled, r.cancelledFils], [5, 6, 12000, 1, 2000]);
+  assert.deepEqual(r.methods, { cash: { orders: 4, fils: 10000 }, benefit: { orders: 1, fils: 2000 } });
+  assert.deepEqual(r.sauces, [{ name: "Tikka Taco", opt: "spicy", optName: "Spicy", qty: 6, fils: 12000 }]);
+  assert.equal(r.hours.reduce((n, h) => n + h.fils, 0), 12000);
   assert.equal(r.list.length, 6);
   assert.equal((await call("report", { day: "2020-01-01" }, owner)).body.sales, 0);
-  assert.equal((await call("report", { day: null }, owner)).body.sales, 22800);
+  assert.equal((await call("report", { day: null }, owner)).body.sales, 12000);
 });
 
 test("the owner changes the price; the old sales keep theirs", async () => {
@@ -142,7 +141,7 @@ test("the owner changes the price; the old sales keep theirs", async () => {
   // A form that was opened before that change must not put the old price back.
   assert.equal((await call("save", { was: s, ...s, footer: "Thank you" }, owner)).body.error, "changed");
   assert.equal((await sync(a)).settings.items[0].price, 4000);
-  assert.equal((await call("report", { day: DAY }, owner)).body.sales, 22800);
+  assert.equal((await call("report", { day: DAY }, owner)).body.sales, 12000);
 });
 
 test("a Sunmi that signs in again goes on from the next number; a removed one is out", async () => {
@@ -173,6 +172,89 @@ test("knowing the Sunmi PIN gives no extra guesses at the dashboard PIN", async 
     assert.equal((await call("login", { role: "staff", pin: "777888" }, "", "6.6.6.6")).status, 200);
   }
   assert.deepEqual(seen, [401, 401, 401, 401, 401, 429]);
+});
+
+// ---- orders from the customer's own phone ----
+
+const phone = (over = {}) => ({ id: randomUUID(), token: token(), lines: [{ id: "tikka-taco", opt: "spicy", qty: 2 }, { id: "tikka-taco", opt: "not-spicy", qty: 1 }], ...over });
+const staffIn = async () => (await call("login", { role: "staff", pin: "777888" }, "", "5.5.5.5")).body.token;
+const paid = (o, method = "benefit", over = {}) => ({ ...o, method, status: "making", statusAt: new Date().toISOString(), at: new Date().toISOString(), ...over });
+
+test("a phone order: the price is ours, it waits to be paid, and it is no sale until then", async () => {
+  await db.query("delete from events.tries");
+  const c = await staffIn(), menu = (await call("menu")).body, price = menu.items[0].price;
+  assert.deepEqual(Object.keys(menu).sort(), ["event", "items", "phone"]);
+  const before = (await call("report", { day: DAY }, owner)).body, o = phone();
+  o.lines[0].price = 1; o.total = 1;
+  assert.deepEqual((await call("order", o)).body, { number: "Q1" });
+  assert.deepEqual((await call("order", o)).body, { number: "Q1" }, "sent twice is one order");
+  assert.equal((await call("order", { ...o, token: token() })).status, 400, "nobody else gets its number");
+  const t = (await call("track", { o: o.token })).body.order;
+  assert.deepEqual([t.number, t.status, t.total], ["Q1", "new", 3 * price]);
+  const after = (await call("report", { day: DAY }, owner)).body;
+  assert.deepEqual([after.sales, after.orders, after.list.length, after.cancelled], [before.sales, before.orders, before.list.length, before.cancelled]);
+  const seen = (await sync(c)).orders.find((x) => x.id === o.id);
+  assert.deepEqual([seen.status, seen.method, seen.letter, seen.n], ["new", null, "Q", 1]);
+
+  // Paid at the stall, sent twice, and then a late "take it off" from another Sunmi: it stays paid.
+  await sync(c, paid(seen)); await sync(c, paid(seen)); await sync(c, { ...seen, status: "dropped", statusAt: new Date().toISOString() });
+  assert.equal((await call("track", { o: o.token })).body.order.status, "making");
+  const sold = (await call("report", { day: DAY }, owner)).body;
+  assert.deepEqual([sold.sales - before.sales, sold.orders - before.orders, sold.methods.benefit.fils - before.methods.benefit.fils], [3 * price, 1, 3 * price]);
+  await sync(c, { ...paid(seen), status: "ready", statusAt: new Date(Date.now() + 5).toISOString() });
+  assert.equal((await call("track", { o: o.token })).body.order.status, "ready");
+});
+
+test("a phone order taken off the list is gone; paid after all, it counts", async () => {
+  const c = await staffIn(), o = phone(); await call("order", o);
+  const seen = (await sync(c)).orders.find((x) => x.id === o.id);
+  await sync(c, { ...seen, status: "dropped", statusAt: new Date().toISOString() });
+  assert.equal((await call("track", { o: o.token })).body.order.status, "dropped");
+  assert.equal((await sync(c)).orders.some((x) => x.id === o.id), false);
+  assert.deepEqual((await sync(c, { ...paid(seen), method: null })).refused, [o.id], "never paid by nothing");
+  await sync(c, paid(seen, "cash"));
+  assert.equal((await call("track", { o: o.token })).body.order.status, "making");
+});
+
+test("an unpaid phone order leaves the lists after two hours", async () => {
+  const c = await staffIn(), o = phone(); await call("order", o);
+  await db.query("update events.orders set created_at = now() - interval '3 hours' where id = $1", [o.id]);
+  assert.equal((await sync(c)).orders.some((x) => x.id === o.id), false);
+  assert.equal((await call("track", { o: o.token })).body.order.status, "dropped");
+});
+
+test("phone orders: nonsense is refused, floods are stopped, and the owner can switch them off", async () => {
+  const L = (l) => call("order", phone({ lines: l })).then((r) => r.status);
+  assert.equal(await L([]), 400);
+  assert.equal(await L([{ id: "tikka-taco", opt: "spicy", qty: 0 }]), 400);
+  assert.equal(await L([{ id: "tikka-taco", opt: "spicy", qty: 1.5 }]), 400);
+  assert.equal(await L([{ id: "tikka-taco", qty: 1 }]), 400, "a sauce must be chosen");
+  assert.equal(await L([{ id: "gold", opt: "spicy", qty: 1 }]), 400);
+  assert.equal(await L([{ id: "tikka-taco", opt: "spicy", qty: 15 }, { id: "tikka-taco", opt: "not-spicy", qty: 15 }]), 400);
+  assert.equal((await call("order", { ...phone(), token: "x" })).status, 400);
+  let last;
+  for (let i = 0; i < 31; i++) last = await call("order", phone(), "", "4.4.4.4");
+  assert.deepEqual([last.status, last.body.error], [429, "busy"]);
+  assert.equal((await call("order", phone(), "", "4.4.4.5")).status, 200);
+  const s = (await call("report", {}, owner)).body.settings;
+  assert.equal((await call("save", { was: s, ...s, phone: false }, owner)).body.settings.phone, false);
+  assert.equal((await call("menu")).body.phone, false);
+  assert.deepEqual((await call("order", phone(), "", "4.4.4.6")).body, { error: "closed" });
+});
+
+test("no Sunmi is ever given the letter Q", async () => {
+  await db.query("update events.devices set removed = true where role = 'staff'");
+  const got = [];
+  for (let i = 0; i < 18; i++) { await db.query("delete from events.tries"); got.push((await call("login", { role: "staff", pin: "777888" })).body.letter); }
+  assert.equal(got.includes("Q"), false);
+  assert.equal(new Set(got).size, 18);
+});
+
+test("the database script can run again on every build and touches nothing", async () => {
+  const all = () => db.query("select (select count(*) from events.orders) o, (select owner_pin from events.settings) p, (select phone_orders from events.settings) f").then((r) => JSON.stringify(r.rows));
+  const before = await all();
+  await db.query(await migration());
+  assert.equal(await all(), before);
 });
 
 test("wrong requests get a plain no", async () => {

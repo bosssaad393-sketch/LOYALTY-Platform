@@ -29,6 +29,8 @@ const secret = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint
 const linkOf = (o) => `${location.origin}/o/${o.token}`;
 const byTime = (a, b) => Date.parse(a.at) - Date.parse(b.at);
 const making = () => s.orders.filter((o) => o.status === "making").sort(byTime), ready = () => s.orders.filter((o) => o.status === "ready").sort(byTime);
+/** Ordered on the customer's own phone and not paid yet. */
+const waiting = () => s.orders.filter((o) => o.status === "new").sort(byTime);
 const unsent = () => s.orders.filter((o) => o.pending), refused = () => s.orders.filter((o) => o.refused);
 
 // ---- selling -----------------------------------------------------------------------------------------------------------
@@ -49,10 +51,19 @@ function pay(method) {
   cart = {}; shown = o.id;
   print(o); render(); sync();
 }
+// A button may be older than the last answer from the server, which brings new copies of the orders.
+const live = (was) => s.orders.find((x) => x.id === was.id) ?? s.orders[s.orders.push({ ...was }) - 1];
+/** The customer said their number and paid: from here it is an order like any other, and its wait starts now. */
+function payPhone(was, method) {
+  const o = live(was), before = { ...o };
+  if (o.status !== "new") { render(); return; }
+  Object.assign(o, { method, status: "making", at: iso(), statusAt: iso(), pending: true });
+  if (!save()) { Object.assign(o, before); alert("This device's memory is full. The sale was NOT saved."); return; }
+  shown = o.id; tab = "sell";
+  print(o); render(); sync(); scrollTo(0, 0);
+}
 function setStatus(was, status) {
-  // The button may be older than the last answer from the server, which brings new copies of the orders.
-  let o = s.orders.find((x) => x.id === was.id);
-  if (!o) s.orders.push(o = { ...was });
+  const o = live(was);
   o.status = status; o.statusAt = new Date(Math.max(now(), Date.parse(o.statusAt) + 1)).toISOString(); o.pending = true;
   save(); render(); sync();
 }
@@ -73,7 +84,7 @@ window.printed = (ok) => { printed = ok ? "Printed" : "Not printed. The sale is 
 
 let busy = false, again = false;
 async function sync() {
-  if (signedOut) return;
+  if (signedOut || (document.hidden && !unsent().length)) return; // a sleeping Sunmi lets the free database sleep too
   if (busy) { again = true; return; }
   busy = true;
   try {
@@ -116,7 +127,19 @@ function sellView() {
     ].flat()),
     h("div", { class: "pay" },
       h("div", { class: "sum" }, h("span", {}, "Total ", h("span", { lang: "ar" }, "المجموع")), h("b", { class: "num" }, bhd(total))),
-      h("div", { class: "ways" }, Object.entries(METHODS).map(([k, [en, ar]]) => h("button", { type: "button", class: "main", disabled: !lines().length, onclick: () => pay(k) }, en, h("small", { lang: "ar" }, ar))))));
+      ways(pay, !lines().length)));
+}
+const ways = (run, off) => h("div", { class: "ways" }, Object.entries(METHODS).map(([k, [en, ar]]) => h("button", { type: "button", class: "main", disabled: off, onclick: () => run(k) }, en, h("small", { lang: "ar" }, ar))));
+
+function phoneView() {
+  const list = waiting();
+  return h("div", { class: "view list" },
+    h("p", {}, "The customer says their number. Take the money, then tap how they paid."),
+    list.length ? null : h("p", { class: "dim" }, "Nobody is waiting to pay."),
+    list.map((o) => h("article", { class: "card wait" },
+      h("div", { class: "head" }, h("span", { class: "no num" }, `${o.letter}${o.n}`), h("span", { class: "due num" }, `BHD ${bhd(o.total)}`)), what(o),
+      h("div", { class: "pay" }, ways((m) => payPhone(o, m), false)),
+      h("div", { class: "more" }, h("span", { class: "dim num" }, `Sent ${minutes(o)} min ago`), sure("Remove", "Tap again to remove", () => setStatus(o, "dropped"))))));
 }
 
 function doneView(o) {
@@ -156,7 +179,7 @@ const lifted = () => { finger = false; if (late) setTimeout(() => { if (late && 
 addEventListener("pointerup", lifted); addEventListener("pointercancel", lifted);
 function render() {
   const left = unsent().length, o = shown && s.orders.find((x) => x.id === shown);
-  const sig = JSON.stringify([signedOut, tab, cart, shown, online, left, s.letter, s.settings, making().length, tab === "orders" ? s.orders.map((x) => [x.id, x.status, x.refused, minutes(x)]) : [o?.status, printed]]);
+  const sig = JSON.stringify([signedOut, tab, cart, shown, online, left, s.letter, s.settings, making().length, waiting().length, tab !== "sell" ? s.orders.map((x) => [x.id, x.status, x.refused, minutes(x)]) : [o?.status, printed]]);
   if (sig === drawn) return;
   if (finger || $("[data-armed]")) { late = true; return; }
   drawn = sig;
@@ -167,8 +190,8 @@ function render() {
   const y = scrollY, t = (id, label) => h("button", { type: "button", role: "tab", "aria-selected": String(tab === id), onclick: () => { tab = id; render(); scrollTo(0, 0); } }, label);
   app.replaceChildren(h("div", { class: "sell" },
     h("header", { class: "top" }, h("b", {}, s.settings?.event ?? "Orbyn Events", s.letter ? `, Sunmi ${s.letter}` : ""), h("span", { class: `link${online ? "" : " off"}` }, online ? (left ? `Sending ${left}` : "Online") : left ? `Offline, ${left} to send` : "Offline, selling works")),
-    h("div", { class: "tabs", role: "tablist" }, t("sell", "Sell"), t("orders", `Orders (${making().length})`)),
-    tab === "orders" ? ordersView() : o && o.status !== "cancelled" ? doneView(o) : sellView()));
+    h("div", { class: "tabs", role: "tablist" }, t("sell", "Sell"), s.settings?.phone || waiting().length || tab === "phone" ? t("phone", `To pay (${waiting().length})`) : null, t("orders", `To make (${making().length})`)),
+    tab === "orders" ? ordersView() : tab === "phone" ? phoneView() : o && o.status !== "cancelled" ? doneView(o) : sellView()));
   scrollTo(0, y);
 }
 

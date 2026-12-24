@@ -1,5 +1,6 @@
 // The customer's page: their number, how it is going, and a way to be told when it is ready. Arabic first.
-import { $, call, h } from "./lib.js";
+import { $, bhd, call, h } from "./lib.js";
+import { about } from "./about.js";
 
 const app = $("#app"), token = location.pathname.split("/").pop();
 const canPush = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
@@ -45,9 +46,13 @@ function render() {
   was = sig;
   document.body.className = `guest${st === "ready" ? " is-ready" : ""}`;
   const logo = h("img", { class: "logo", src: "/logo.png", width: "725", height: "218", alt: "Al Roshinah" }), foot = h("p", { class: "foot", dir: "ltr" }, "Powered by Orbyn");
-  const page = (...kids) => app.replaceChildren(logo, ...kids.flat(3).filter(Boolean), foot);
+  const page = (...kids) => app.replaceChildren(logo, ...kids.flat(3).filter(Boolean), about(), foot);
   if (!order) return page(looked ? both("سيظهر طلبك هنا خلال لحظات", "Your order will show here in a moment. Your number is on your receipt.") : both("لحظة من فضلك", "One moment"), offline ? both("لا يوجد اتصال. نحاول مرة أخرى.", "No connection. Trying again.") : null);
   const no = h("p", { class: "no num", dir: "ltr" }, order.number);
+  if (st === "new") return page(both("رقمك", "Your number"), no,
+    h("div", { class: "say" }, both("قل هذا الرقم عند الكشك وادفع", "Say this number at the stall and pay"), h("p", { class: "due num", dir: "ltr" }, `BHD ${bhd(order.total)}`)),
+    both("نبدأ بتحضير طلبك بعد الدفع", "We start making it when you pay"), offline ? both("لا يوجد اتصال. نحاول مرة أخرى.", "No connection. Trying again.") : null);
+  if (st === "dropped") return page(both("أُغلق هذا الطلب لأنه لم يُدفع", "This order closed because it was not paid"), h("a", { class: "main wake", href: "/" }, h("span", {}, "اطلب من جديد"), h("br"), h("span", { lang: "en", dir: "ltr" }, "Order again")));
   if (st === "ready") return page(both("طلبك جاهز", "Your order is ready. Please come and pick it up."), no);
   if (st === "done") return page(both("تم استلام الطلب. بالعافية!", "Collected. Enjoy!"), no);
   if (st === "cancelled") return page(both("تم إلغاء هذا الطلب", "This order was cancelled. Please ask at the stall."), no);
@@ -69,10 +74,10 @@ async function look() {
   try { const r = await call("track", { o: token }); order = r.order ?? order; looked = true; offline = false; } catch { offline = true; }
   render();
   if (order?.status === "ready" && before && before !== "ready") { ring(); document.title = "جاهز · Ready"; }
-  const end = order?.status === "done" || order?.status === "cancelled";
+  const end = ["done", "cancelled", "dropped"].includes(order?.status);
   if (end) lock?.release?.();
   clearTimeout(timer);
-  timer = setTimeout(look, end ? 60_000 : document.hidden ? 15_000 : 6000);
+  timer = setTimeout(look, end ? 60_000 : document.hidden ? 15_000 : 5000);
 }
 try { if (canPush && Notification.permission === "granted" && localStorage.getItem(`told-${token}`)) asked = "push"; } catch { /* private window */ }
 document.addEventListener("visibilitychange", () => { if (document.hidden) return; sound?.resume().catch(() => {}); look(); if (asked) awake(); });

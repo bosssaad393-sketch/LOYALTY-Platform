@@ -3,21 +3,19 @@ import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { extname, join, normalize } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { api, sha256 } from "./api/core.js";
+import { api, rpcOver, sha256 } from "./core.js";
+import { migration } from "./db/migrate.mjs";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
-const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".png": "image/png", ".json": "application/json", ".webmanifest": "application/manifest+json", ".apk": "application/vnd.android.package-archive" };
+const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".png": "image/png", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".json": "application/json", ".webmanifest": "application/manifest+json", ".apk": "application/vnd.android.package-archive" };
 
 /** A database with the real SQL in it. PGLITE = path to the package when it is not installed here. */
 export async function database() {
   const { PGlite } = await import(process.env.PGLITE ? pathToFileURL(process.env.PGLITE).href : "@electric-sql/pglite");
   const db = new PGlite();
   await db.exec("create role anon; create role authenticated; create role service_role;");
-  await db.exec(await readFile(join(here, "db/001_events.sql"), "utf8"));
-  const rpc = async (name, args) => {
-    const keys = Object.keys(args), vals = keys.map((k) => (args[k] !== null && typeof args[k] === "object" ? JSON.stringify(args[k]) : args[k]));
-    return (await db.query(`select public.${name}(${keys.map((k, i) => `${k} => $${i + 1}`).join(", ")}) as r`, vals)).rows[0].r;
-  };
+  await db.query(await migration());
+  const rpc = rpcOver(async (text, values) => (await db.query(text, values)).rows);
   return { db, rpc };
 }
 
@@ -34,7 +32,7 @@ export async function serve(port, { rpc, ...rest }) {
       let p = url.pathname.startsWith("/o/") ? "/o.html" : url.pathname === "/" ? "/index.html" : extname(url.pathname) ? url.pathname : `${url.pathname}.html`;
       const file = join(here, "site", normalize(p));
       if (!file.startsWith(join(here, "site"))) throw new Error("outside");
-      const rules = JSON.parse(await readFile(join(here, "site/vercel.json"), "utf8")).headers[0].headers;
+      const rules = JSON.parse(await readFile(join(here, "vercel.json"), "utf8")).headers[0].headers;
       const body = await readFile(file);
       res.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream", ...Object.fromEntries(rules.map((h) => [h.key, h.value])) }); res.end(body);
     } catch { res.writeHead(404); res.end("not found"); }

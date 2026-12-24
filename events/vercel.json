@@ -1,4 +1,8 @@
 {
+  "framework": null,
+  "buildCommand": "node db/migrate.mjs",
+  "outputDirectory": "site",
+  "regions": ["fra1"],
   "cleanUrls": true,
   "headers": [
     { "source": "/(.*)", "headers": [
@@ -8,8 +12,5 @@
       { "key": "X-Robots-Tag", "value": "noindex" }
     ] }
   ],
-  "rewrites": [
-    { "source": "/api/:name", "destination": "https://SUPABASE_REF.supabase.co/functions/v1/events/:name" },
-    { "source": "/o/:order", "destination": "/o" }
-  ]
+  "rewrites": [{ "source": "/o/:order", "destination": "/o" }]
 }

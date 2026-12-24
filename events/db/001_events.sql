@@ -1,6 +1,6 @@
 -- Orbyn Events (Saad, 23 Dec 2026): a pop-up stall with one item, a number per order, a tracking page and a dashboard.
 -- Everything lives in its own schema, "events". The only door is the ev_* functions, and only the server's own role
--- may call them (the edge function in ../api). Removing it all: drop schema events cascade, and the ev_* functions.
+-- may call them (../api on Vercel). It runs on any Postgres, and running it again changes nothing. Removing it all: drop schema events cascade, and the ev_* functions.
 
 create schema if not exists events;
 revoke all on schema events from public;
@@ -8,7 +8,7 @@ revoke all on schema events from public;
 create table if not exists events.settings (
   id int primary key default 1 check (id = 1),
   event_name text not null default 'Al Roshinah',
-  items jsonb not null default '[{"id":"tikka-taco","en":"Tikka Taco","ar":"تيكا تاكو","price":3800,"options":[{"id":"spicy","en":"Spicy","ar":"حار"},{"id":"not-spicy","en":"Not Spicy","ar":"غير حار"}]}]',
+  items jsonb not null default '[{"id":"tikka-taco","en":"Tikka Taco","ar":"تيكا تاكو","price":2000,"options":[{"id":"spicy","en":"Spicy","ar":"حار"},{"id":"not-spicy","en":"Not Spicy","ar":"غير حار"}]}]',
   -- VAT is printed only when a VAT number is set: a seller without one may not show VAT.
   vat_number text,
   vat_bp int not null default 1000 check (vat_bp between 0 and 5000),
@@ -17,6 +17,7 @@ create table if not exists events.settings (
   owner_pin text,
   staff_pin text,
   setup_code text,
+  phone_orders boolean not null default true,
   push_public text,
   push_private text
 );
@@ -42,15 +43,17 @@ create table if not exists events.orders (
   lines jsonb not null,
   qty int not null check (qty between 1 and 200),
   total_fils int not null check (total_fils between 0 and 10000000),
-  method text not null check (method in ('cash', 'card', 'benefit')),
-  status text not null default 'making' check (status in ('making', 'ready', 'done', 'cancelled')),
+  method text check (method in ('cash', 'card', 'benefit')),
+  -- 'new' = ordered on the customer's own phone and not paid yet; 'dropped' = never paid. Neither is ever a sale.
+  status text not null default 'making' check (status in ('new', 'dropped', 'making', 'ready', 'done', 'cancelled')),
   status_at timestamptz not null,
   created_at timestamptz not null,
   received_at timestamptz not null default now(),
-  ready_at timestamptz
+  ready_at timestamptz,
+  constraint paid_or_not check ((method is null) = (status in ('new', 'dropped')))
 );
 create index if not exists orders_day on events.orders (day);
-create index if not exists orders_active on events.orders (created_at) where status in ('making', 'ready');
+create index if not exists orders_active on events.orders (created_at) where status in ('new', 'making', 'ready');
 
 create table if not exists events.alerts (
   order_id uuid not null references events.orders(id) on delete cascade,
@@ -71,7 +74,7 @@ create or replace function events.day_of(t timestamptz) returns date language sq
 as $$ select ((t at time zone 'UTC') + interval '3 hours' - interval '5 hours')::date $$;
 
 create or replace function events.public_settings() returns jsonb language sql stable
-as $$ select jsonb_build_object('event', event_name, 'items', items, 'vatNumber', vat_number, 'vatBp', vat_bp, 'header', receipt_header, 'footer', receipt_footer) from events.settings where id = 1 $$;
+as $$ select jsonb_build_object('event', event_name, 'items', items, 'vatNumber', vat_number, 'vatBp', vat_bp, 'header', receipt_header, 'footer', receipt_footer, 'phone', phone_orders) from events.settings where id = 1 $$;
 
 create or replace function events.device(p_token text, p_role text) returns events.devices language plpgsql
 as $$
@@ -107,8 +110,9 @@ begin
   delete from events.tries where ip = p_ip and role = p_role;
   if p_role = 'staff' then
     perform pg_advisory_xact_lock(815001);
+    -- Q is kept for the orders customers make on their own phones.
     select x into l from (select i, case when i = 1 then '' when i <= 26 then chr(64 + i) else chr(64 + (i - 1) / 26) || chr(65 + (i - 1) % 26) end x from generate_series(1, 600) i) q
-      where not exists (select 1 from events.devices where role = 'staff' and not removed and letter = q.x) order by i limit 1;
+      where x <> 'Q' and not exists (select 1 from events.devices where role = 'staff' and not removed and letter = q.x) order by i limit 1;
   end if;
   insert into events.devices (role, token_hash, letter) values (p_role, p_token, coalesce(l, 'ZZ')) returning * into d;
   select coalesce(max(n), 0) into nxt from events.orders where day = events.day_of(now()) and letter = d.letter;
@@ -144,6 +148,7 @@ begin
       made := least((o->>'at')::timestamptz, now());
       select * into old from events.orders where id = (o->>'id')::uuid for update;
       if not found then
+        if st in ('new', 'dropped') then raise exception 'unpaid'; end if;
         if (select sum((l->>'qty')::int * (l->>'price')::int) from jsonb_array_elements(o->'lines') l) is distinct from (o->>'total')::int then raise exception 'total'; end if;
         if exists (select 1 from jsonb_array_elements(o->'lines') l where (l->>'qty')::int < 1 or (l->>'price')::int < 0) then raise exception 'line'; end if;
         insert into events.orders (id, token, device_id, day, letter, n, lines, qty, total_fils, method, status, status_at, created_at, ready_at)
@@ -151,7 +156,15 @@ begin
           (select sum((l->>'qty')::int) from jsonb_array_elements(o->'lines') l), (o->>'total')::int, o->>'method', st, at_, made,
           case when st in ('ready', 'done') then at_ end);
         if st = 'ready' then ready := ready || (o->>'id')::uuid; end if;
-      elsif old.status <> 'cancelled' and old.status <> st and (st = 'cancelled' or at_ >= old.status_at) then
+      elsif old.status in ('new', 'dropped') then
+        -- An order from a customer's phone: paid at this Sunmi, or taken off the list. Paid always wins, and its wait starts now.
+        if st = 'dropped' then
+          update events.orders set status = st, status_at = at_ where id = old.id;
+        elsif st <> 'new' then
+          update events.orders set status = st, status_at = at_, method = o->>'method', created_at = made, device_id = d.id, ready_at = case when st in ('ready', 'done') then at_ end where id = old.id;
+          if st = 'ready' then ready := ready || old.id; end if;
+        end if;
+      elsif st not in ('new', 'dropped') and old.status <> 'cancelled' and old.status <> st and (st = 'cancelled' or at_ >= old.status_at) then
         update events.orders set status = st, status_at = greatest(at_, old.status_at), ready_at = case when st = 'making' then null when st = 'cancelled' then ready_at else coalesce(ready_at, at_) end where id = old.id;
         if st = 'ready' then ready := ready || old.id; end if;
       end if;
@@ -165,15 +178,52 @@ begin
     'now', now(), 'saved', saved, 'refused', refused, 'letter', d.letter, 'settings', events.public_settings(), 'day', events.day_of(now()),
     'last', (select coalesce(max(n), 0) from events.orders where day = events.day_of(now()) and letter = d.letter),
     'orders', (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'token', token, 'day', day, 'letter', letter, 'n', n, 'lines', lines, 'total', total_fils, 'method', method, 'status', status, 'statusAt', status_at, 'at', created_at) order by created_at), '[]')
-      from events.orders where (status in ('making', 'ready') and created_at > now() - interval '20 hours') or (status in ('done', 'cancelled') and status_at > now() - interval '30 minutes')),
+      from events.orders where (status in ('making', 'ready') and created_at > now() - interval '20 hours') or (status in ('done', 'cancelled') and status_at > now() - interval '30 minutes') or (status = 'new' and created_at > now() - interval '2 hours')),
     'alert', (select coalesce(jsonb_agg(endpoint), '[]') from events.alerts where order_id = any(ready)));
 end $$;
 
 -- ---- the guest -----------------------------------------------------------------------------------------------------
 
+/* What the customer's page shows before they order. */
+create or replace function public.ev_menu() returns jsonb language sql stable security definer set search_path = events, pg_temp
+as $$ select jsonb_build_object('event', event_name, 'items', items, 'phone', phone_orders) from events.settings where id = 1 $$;
+
+/*
+ * An order from the customer's own phone, to be paid at the stall. Names and prices come from the settings, never from the
+ * phone. The phone makes the id and the link, so sending it twice stays one order. One address may make 30 in 15 minutes
+ * (many phones share one address on a mobile network), and 80 may wait to be paid at once.
+ */
+create or replace function public.ev_order(p_id uuid, p_order text, p_lines jsonb, p_ip text) returns jsonb language plpgsql security definer set search_path = events, pg_temp
+as $$
+declare old events.orders; s events.settings; ls jsonb := '[]'; l jsonb; i jsonb; o jsonb; q int; total int := 0; many int := 0; nxt int;
+begin
+  perform pg_advisory_xact_lock(815003);
+  select * into old from events.orders where id = p_id;
+  if found then return case when old.token = p_order then jsonb_build_object('number', old.letter || old.n) else jsonb_build_object('error', 'order') end; end if;
+  select * into s from events.settings where id = 1;
+  if not s.phone_orders then return jsonb_build_object('error', 'closed'); end if;
+  delete from events.tries where at < now() - interval '15 minutes';
+  if (select count(*) from events.tries where role = 'order' and ip = p_ip) >= 30
+    or (select count(*) from events.orders where status = 'new' and created_at > now() - interval '2 hours') >= 80 then return jsonb_build_object('error', 'busy'); end if;
+  for l in select * from jsonb_array_elements(p_lines) loop
+    q := (l->>'qty')::int; i := null; o := null;
+    select x into i from jsonb_array_elements(s.items) x where x->>'id' = l->>'id';
+    select x into o from jsonb_array_elements(i->'options') x where x->>'id' = l->>'opt';
+    if i is null or q is null or q < 1 or (o is null and jsonb_array_length(i->'options') > 0) then return jsonb_build_object('error', 'order'); end if;
+    ls := ls || jsonb_build_array(jsonb_build_object('id', i->>'id', 'name', i->>'en', 'qty', q, 'price', (i->>'price')::int) || case when o is null then '{}' else jsonb_build_object('opt', o->>'id', 'optName', o->>'en') end);
+    many := many + q; total := total + q * (i->>'price')::int;
+  end loop;
+  if many < 1 or many > 20 then return jsonb_build_object('error', 'order'); end if;
+  insert into events.tries (ip, role) values (p_ip, 'order');
+  select coalesce(max(n), 0) + 1 into nxt from events.orders where day = events.day_of(now()) and letter = 'Q';
+  insert into events.orders (id, token, day, letter, n, lines, qty, total_fils, status, status_at, created_at)
+  values (p_id, p_order, events.day_of(now()), 'Q', nxt, ls, many, total, 'new', now(), now());
+  return jsonb_build_object('number', 'Q' || nxt);
+end $$;
+
 create or replace function public.ev_track(p_order text) returns jsonb language sql stable security definer set search_path = events, pg_temp
 as $$
-  select jsonb_build_object('number', o.letter || o.n, 'status', o.status, 'at', o.created_at, 'lines', o.lines, 'total', o.total_fils,
+  select jsonb_build_object('number', o.letter || o.n, 'status', case when o.status = 'new' and o.created_at < now() - interval '2 hours' then 'dropped' else o.status end, 'at', o.created_at, 'lines', o.lines, 'total', o.total_fils,
     'ahead', (select count(*) from events.orders x where x.status = 'making' and x.created_at < o.created_at and x.created_at > now() - interval '20 hours'))
   from events.orders o where o.token = p_order and o.created_at > now() - interval '2 days'
 $$;
@@ -206,11 +256,11 @@ as $$
 declare r jsonb;
 begin
   perform events.device(p_token, 'owner');
-  with o as (select * from events.orders where p_day is null or day = p_day), s as (select * from o where status <> 'cancelled'),
+  with o as (select * from events.orders where method is not null and (p_day is null or day = p_day)), s as (select * from o where status <> 'cancelled'),
   l as (select x->>'id' item, x->>'opt' opt, max(x->>'name') as name, max(x->>'optName') as opt_name, sum((x->>'qty')::int) qty, sum((x->>'qty')::int * (x->>'price')::int) fils from s, jsonb_array_elements(s.lines) x group by 1, 2)
   select jsonb_build_object(
     'today', events.day_of(now()),
-    'days', (select coalesce(jsonb_agg(day order by day desc), '[]') from (select distinct day from events.orders) q),
+    'days', (select coalesce(jsonb_agg(day order by day desc), '[]') from (select distinct day from events.orders where method is not null) q),
     'sales', (select coalesce(sum(total_fils), 0) from s), 'orders', (select count(*) from s), 'items', (select coalesce(sum(qty), 0) from s),
     'cancelled', (select count(*) from o where status = 'cancelled'), 'cancelledFils', (select coalesce(sum(total_fils), 0) from o where status = 'cancelled'),
     'making', (select count(*) from s where status = 'making'), 'ready', (select count(*) from s where status = 'ready'),
@@ -230,7 +280,7 @@ create or replace function public.ev_cancel(p_token text, p_id uuid) returns boo
 as $$
 begin
   perform events.device(p_token, 'owner');
-  update events.orders set status = 'cancelled', status_at = now() where id = p_id and status <> 'cancelled';
+  update events.orders set status = 'cancelled', status_at = now() where id = p_id and method is not null and status <> 'cancelled';
   return found;
 end $$;
 
@@ -239,7 +289,7 @@ create or replace function public.ev_save(p_token text, p_was jsonb, p jsonb) re
 as $$
 begin
   perform events.device(p_token, 'owner');
-  update events.settings set event_name = p->>'event', items = p->'items', vat_number = nullif(p->>'vatNumber', ''), receipt_header = nullif(p->>'header', ''), receipt_footer = nullif(p->>'footer', '') where id = 1 and events.public_settings() = p_was;
+  update events.settings set event_name = p->>'event', items = p->'items', vat_number = nullif(p->>'vatNumber', ''), receipt_header = nullif(p->>'header', ''), receipt_footer = nullif(p->>'footer', ''), phone_orders = (p->>'phone')::boolean where id = 1 and events.public_settings() = p_was;
   if not found then return null; end if;
   return events.public_settings();
 end $$;

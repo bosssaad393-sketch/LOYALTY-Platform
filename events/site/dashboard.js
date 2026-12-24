@@ -73,12 +73,13 @@ function settings() {
     h("form", { class: "form", onsubmit: async (e) => {
       e.preventDefault();
       const items = s.items.map((i) => ({ ...i, en: v(`en-${i.id}`), ar: v(`ar-${i.id}`), price: Math.round(Number(v(`price-${i.id}`).replace(",", ".")) * 1000) }));
-      try { s = (await ask("save", { was: s, event: v("event"), items, vatNumber: v("vat"), header: v("header"), footer: v("footer") })).settings; tell("Saved. The Sunmi shows it within a few seconds."); } catch (x) { tell(why(x), true); }
+      try { s = (await ask("save", { was: s, event: v("event"), items, vatNumber: v("vat"), header: v("header"), footer: v("footer"), phone: $("#phone").checked })).settings; tell("Saved. The Sunmi shows it within a few seconds."); } catch (x) { tell(why(x), true); }
     } },
       s.items.map((i) => h("fieldset", {}, h("legend", {}, i.en), f(`price-${i.id}`, "Price, BHD", bhd(i.price), { inputmode: "decimal", required: true }), h("div", { class: "pair" }, f(`en-${i.id}`, "Name", i.en, { maxlength: "40", required: true }), f(`ar-${i.id}`, "Arabic name", i.ar, { maxlength: "40", dir: "rtl" })))),
       f("event", "Event name", s.event, { maxlength: "40", required: true }),
       f("header", "Receipt: address and phone", s.header, { area: true }), f("footer", "Receipt: last line", s.footer, { area: true }),
       f("vat", "VAT number (empty = the receipt shows no VAT)", s.vatNumber, { inputmode: "numeric", maxlength: "20" }),
+      h("label", { class: "tick" }, h("input", { id: "phone", type: "checkbox", checked: s.phone }), h("span", {}, "Customers can order from the QR code", h("small", {}, "Off: the code shows the menu only."))),
       h("button", { class: "main" }, "Save")), said,
     pinForm("staff", "New Sunmi PIN"), pinForm("owner", "New dashboard PIN"),
     h("div", { class: "f" }, h("h3", {}, "Sunmis signed in"), r.devices.length ? h("ul", { class: "list" }, r.devices.map((d) => h("li", { class: "dev" }, h("span", {}, `${d.letter ? `Sunmi ${d.letter}` : "First Sunmi"}, last seen ${clock(d.seen)}`), sure("Sign out", "Sure?", async (b) => { try { await ask("remove", { id: d.id }); b.closest("li").remove(); } catch (x) { tell(why(x), true); } })))) : h("p", { class: "dim" }, "None yet.")));

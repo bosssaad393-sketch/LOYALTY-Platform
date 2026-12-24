@@ -1,0 +1,8 @@
+{
+  "name": "orbyn-events",
+  "private": true,
+  "type": "module",
+  "engines": { "node": "22.x" },
+  "dependencies": { "@neondatabase/serverless": "1.2.2" },
+  "scripts": { "build": "node db/migrate.mjs", "test": "node --test \"test/*.test.mjs\"" }
+}
