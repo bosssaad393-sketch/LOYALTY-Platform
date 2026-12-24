@@ -11,7 +11,7 @@ export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   if (/^\/(dev|iclock|api\/(dev|calabos|sample|cron|hub|pos|applewallet))(\/|$)/.test(pathname)) return new NextResponse("Not found.", { status: 404, headers: hidden });
   const typed = request.headers.get("sec-fetch-dest") === "document" && request.headers.get("sec-fetch-site") !== "same-origin";
-  const res = pathname === "/" && typed ? NextResponse.rewrite(new URL("/start", request.url)) : NextResponse.next();
+  const res = pathname === "/" && typed ? NextResponse.redirect(new URL("/start", process.env.PUBLIC_BASE_URL ?? request.url)) : NextResponse.next();
   res.headers.set("x-robots-tag", hidden["x-robots-tag"]);
   return res;
 }

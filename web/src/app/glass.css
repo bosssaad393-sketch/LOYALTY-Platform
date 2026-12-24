@@ -323,3 +323,5 @@ html.look-glass .pp[lang="ar"] .pp-go { font-size: 16px; }
 @media print { .show body::after { display: none; } }
 /* A visitor's own phone is not a staff phone: no offer to send it alerts. */
 .show .sa { display: none; }
+/* The stand-in for Outfit is Arial, which has Arabic letters of its own and took them before Tajawal could. */
+html.show { --font-sans: Outfit; }

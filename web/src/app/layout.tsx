@@ -30,8 +30,7 @@ export function generateViewport(): Viewport {
   };
 }
 
-// No stand-in Arial between Outfit and Tajawal: it has Arabic letters of its own and took them before Tajawal could.
-const sans = Outfit({ subsets: ["latin"], variable: "--font-sans", display: "swap", adjustFontFallback: false });
+const sans = Outfit({ subsets: ["latin"], variable: "--font-sans", display: "swap" });
 const arabic = Tajawal({ subsets: ["arabic"], weight: ["400", "500", "700"], variable: "--font-ar", display: "swap", preload: false });
 // Only drawn when a client sets BRAND_FONT=classic, so they are not preloaded.
 const display = Cormorant_Garamond({ subsets: ["latin"], weight: ["600", "700"], variable: "--display-classic", display: "swap", preload: false });
