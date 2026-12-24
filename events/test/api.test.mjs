@@ -244,6 +244,9 @@ test("a Sunmi that signs in again goes on from the next number; a removed one is
   assert.deepEqual([next.letter, next.last], ["", 8], "after that the letter goes on from its last number");
   assert.deepEqual((await call("person", { name: "Ali", pin: "7788" }, owner)).body.people, ["Ali", "Mona"]);
   assert.equal((await call("sync", { orders: [] }, b)).status, 401, "a new PIN: his Sunmi asks for it");
+  assert.deepEqual((await call("person", { name: "ali", pin: "7799" }, owner)).body.people, ["Ali", "Mona"], "typed in small letters it is still Ali");
+  assert.equal((await call("login", { role: "staff", pin: "7788" }, "", "2.2.2.2")).body.error, "wrong_pin", "and his old PIN is over");
+  await call("person", { name: "Ali", pin: "7788" }, owner);
   assert.equal((await call("report", {}, owner)).status, 200);
 });
 
@@ -263,7 +266,12 @@ test("four numbers are easy to guess, so forty wrong tries in a day are the most
   await db.query("update events.tries set at = at - interval '3 hours'");
   assert.equal(await guess(40), 401);
   assert.equal(await guess(41, "4411"), 429);
+  await call("person", { name: "Mona", pin: "4411" }, owner);
+  assert.equal(await guess(41, "4411"), 200, "the owner saves a PIN again: the sign-in is open");
+  for (let i = 0; i < 40; i++) await guess(50 + i);
   await db.query("update events.tries set at = at - interval '22 hours'");
+  assert.equal(await guess(41, "4411"), 429, "still closed 22 hours later");
+  await db.query("update events.tries set at = at - interval '3 hours'");
   assert.equal(await guess(41, "4411"), 200);
 });
 

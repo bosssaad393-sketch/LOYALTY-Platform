@@ -40,7 +40,7 @@ export function bill(o, s, link) {
     back ? { en: `Refunded, ${paid}`, ar: `تم رد المبلغ، ${paidAr}`, size: 21, bold: true } : { en: `Paid, ${paid}`, ar: `مدفوعة، ${paidAr}`, size: 21, bold: true }, { gap: 8 }, { rule: true }, { gap: back ? 8 : 16 },
     back ? null : [{ qr: link }, { gap: 12 }, { mid: "امسح الرمز لمتابعة طلبك", size: 23, bold: true }, { mid: "Scan to follow your order", size: 21 }, { gap: 10 }],
     taxed && !back ? [{ mid: `الأسعار تشمل ضريبة القيمة المضافة ${pct}`, size: 19 }, { mid: `All prices include VAT ${pct}`, size: 19 }] : null,
-    s.footer ? String(s.footer).split("\n").map((x) => ({ mid: x, size: 20 })) : null,
+    s.footer ? String(s.footer).split("\n").map((x) => ({ mid: x || " ", size: 20 })) : null,
     { gap: 8 }, { mid: "Powered by Orbyn", size: 17 },
   ].flat(Infinity).filter(Boolean);
 }
@@ -66,11 +66,11 @@ export function draw(rows) {
       let size = 46; while (font(r.big, size, true) > W - 12 - Math.max(font(r.en, 21, true), font(r.ar, 21, true))) size--;
       y += 21; put(r.en, 0, "left", 21, true); y += 26; put(r.ar, 0, "left", 21, true); y -= 4; put(r.big, W, "right", size, true); y += 10;
     } else {
-      const size = r.size ?? 20; y += size;
-      put(r.en, 0, "left", size, r.bold);
+      const size = r.size ?? 20, fit = (t, room, bold, z = size) => { while (z > 12 && font(t, z, bold) > room) z--; return z; }; y += size; // a long name gets smaller letters, never the words beside it
+      put(r.en, 0, "left", r.sum ? fit(r.en, W - 10 - font(r.wide ?? r.sum, size, r.bold), r.bold) : size, r.bold);
       if (r.sum) put(r.sum, W, "right", size, r.bold);
-      if (r.ar) { const end = r.wide ? W - 14 - font(r.wide, size, r.bold) : W, room = end - 10 - font(r.en, size, r.bold); let z = r.wide ? size - 1 : size; while (z > 12 && font(r.ar, z, r.bold) > room) z--; put(r.ar, end, "right", z, r.bold); }
-      if (r.v) put(r.v, W / 2, "center", size, true);
+      if (r.ar) { const end = r.wide ? W - 14 - font(r.wide, size, r.bold) : W, room = end - 10 - font(r.en, size, r.bold); put(r.ar, end, "right", fit(r.ar, room, r.bold, r.wide ? size - 1 : size), r.bold); }
+      if (r.v) put(r.v, W / 2, "center", fit(r.v, W - 16 - 2 * Math.max(font(r.en, size, r.bold), font(r.ar, size, r.bold)), true), true);
       y += Math.round(size * 0.32);
     }
   }

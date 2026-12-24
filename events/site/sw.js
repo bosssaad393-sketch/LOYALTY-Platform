@@ -6,8 +6,11 @@ self.addEventListener("fetch", (e) => {
   const u = new URL(e.request.url);
   if (e.request.method !== "GET" || u.origin !== location.origin || u.pathname.startsWith("/api/")) return;
   if (e.request.cache === "reload") return; // the page asking for a newer version of itself (keep() in sell.js)
-  // Only the pages the Sunmi itself put aside are ever answered from here; everything else goes to the network.
-  e.respondWith(caches.open("orbyn-events-1").then((c) => c.match(e.request, { ignoreSearch: true })).then((kept) => kept ?? fetch(e.request)));
+  // Only the selling page is answered with what it put aside itself; every other page always gets today's files.
+  e.respondWith((async () => {
+    const page = e.request.mode === "navigate" ? u.pathname : new URL((await self.clients.get(e.clientId))?.url ?? "/", location.origin).pathname;
+    return (page === "/sell" && await (await caches.open("orbyn-events-1")).match(e.request, { ignoreSearch: true })) || fetch(e.request);
+  })());
 });
 
 const mine = async () => { const r = await (await caches.open("orbyn-guest")).match("/orders"); return r ? r.json() : []; };

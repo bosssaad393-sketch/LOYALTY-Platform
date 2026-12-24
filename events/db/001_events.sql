@@ -22,7 +22,7 @@ create table if not exists events.settings (
 );
 insert into events.settings (id) values (1) on conflict do nothing;
 -- The company's details as its own bill and its own website show them (24 Dec 2026). The tax law asks for the address. From the moment the dashboard has its PIN, only the dashboard changes them.
-update events.settings set vat_number = coalesce(vat_number, '220005953300002'), receipt_header = coalesce(receipt_header, E'Al Roshinah Restaurant & Cafe\nBuilding 1376W, Road 4541\nBlock 745, Sanad, Bahrain\nCR No. 38264-09\n+973 77909080\nalroshinah.com') where owner_pin is null;
+update events.settings set vat_number = '220005953300002', receipt_header = E'Al Roshinah Restaurant & Cafe\nBuilding 1376W, Road 4541\nBlock 745, Sanad, Bahrain\nCR No. 38264-09\n+973 77909080\nalroshinah.com' where owner_pin is null;
 
 -- Who sells: everybody has their own PIN on the Sunmi, and every sale carries the seller's name.
 create table if not exists events.people (name text primary key check (length(name) between 1 and 40), pin text not null);
@@ -344,6 +344,7 @@ begin
   if p_pin is null then delete from events.people where name = p_name;
   else insert into events.people (name, pin) values (p_name, p_pin) on conflict (name) do update set pin = excluded.pin; end if;
   update events.devices set removed = true where role = 'staff' and name = p_name;
+  delete from events.tries where role = 'staff'; -- a stranger's wrong PINs close the sign-in for everybody: this is how the owner opens it again
   return (select coalesce(jsonb_agg(name order by name), '[]') from events.people);
 end $$;
 

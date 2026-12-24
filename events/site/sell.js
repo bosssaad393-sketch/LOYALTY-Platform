@@ -100,13 +100,19 @@ function setStatus(was, status) {
 // The tax law wants a second paper marked as a copy. blank: no paper has come out for these orders yet, so the next one is the first.
 const jobs = [], blank = new Set();
 function print(o, second = false) {
-  if (!window.OrbynEvents) { printed = "No printer on this device. The customer can scan the code here."; return; }
-  printed = "Printing"; jobs.push(o.id);
-  try {
-    let t = ""; for (const b of receipt({ ...o, copy: second && !blank.has(o.id) }, s.settings, linkOf(o))) t += String.fromCharCode(b);
-    window.OrbynEvents.print(btoa(t));
-  } catch { jobs.pop(); blank.add(o.id); printed = "Not printed. The sale is saved. Tap Print again."; }
+  printed = window.OrbynEvents ? "Printing" : "No printer on this device. The customer can scan the code here.";
+  if (window.OrbynEvents) {
+    jobs.push(o.id);
+    try {
+      let t = ""; for (const b of receipt({ ...o, copy: second && !blank.has(o.id) }, s.settings, linkOf(o))) t += String.fromCharCode(b);
+      window.OrbynEvents.print(btoa(t));
+    } catch { jobs.pop(); blank.add(o.id); printed = "Not printed. The sale is saved. Tap Print again."; }
+  }
+  calm();
 }
+/** The page that comes now takes no taps for a moment: somebody who taps Cash three times must not cancel the sale with it. */
+let calmed = 0;
+function calm() { app.style.pointerEvents = "none"; clearTimeout(calmed); calmed = setTimeout(() => { app.style.pointerEvents = ""; }, 800); }
 window.printed = (ok) => { const id = jobs.shift(); if (ok) blank.delete(id); else blank.add(id); printed = ok ? "Printed" : "Not printed, but saved. Check the paper and Bluetooth, then tap Print again."; render(); };
 
 // ---- sending -----------------------------------------------------------------------------------------------------------
@@ -255,6 +261,7 @@ function render() {
   if (sig === drawn) return;
   if (finger || $("[data-armed]")) { late = true; return; }
   drawn = sig;
+  // Sold before the first sign-in: A1, A2 (the server gives no letter, then B, C...), so no number is given out twice.
   const signed = (r) => { Object.assign(s, { token: r.same ? s.token : r.token, name: r.name, last: r.day === s.day && r.letter === s.letter ? Math.max(s.last, r.last) : r.last, notes: r.letter === s.letter ? s.notes : 0, letter: r.letter, day: r.day, alone: false }); signedOut = who = false; save(); render(); sync(); };
   if (who && !signedOut) {
     app.replaceChildren(signIn("staff", "Who is selling now?", signed, s.token), h("div", { class: "sign later" }, h("button", { type: "button", onclick: () => { who = false; render(); } }, s.name ? `Back, ${s.name} goes on` : "Back")));
@@ -262,7 +269,7 @@ function render() {
   }
   if (signedOut && !s.alone) {
     app.replaceChildren(signIn("staff", "Sign in on this Sunmi", signed),
-      h("div", { class: "sign later" }, h("button", { type: "button", onclick: () => { s.alone = true; save(); render(); } }, "No internet? Sell now, sign in later"), h("p", { class: "dim" }, "Every sale is kept on this device and sent after you sign in.")), ...(left ? [h("p", { class: "sign bad" }, `${left} sale(s) are kept on this device and are sent after you sign in.`)] : []));
+      h("div", { class: "sign later" }, h("button", { type: "button", onclick: () => { s.alone = true; s.letter = s.letter || "A"; save(); render(); } }, "No internet? Sell now, sign in later"), h("p", { class: "dim" }, "Every sale is kept on this device and sent after you sign in.")), ...(left ? [h("p", { class: "sign bad" }, `${left} sale(s) are kept on this device and are sent after you sign in.`)] : []));
     return;
   }
   const y = scrollY, open = making().length + ready().length;

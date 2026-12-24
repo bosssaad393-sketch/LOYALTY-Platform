@@ -153,11 +153,13 @@ export function api({ rpc, fetch: send = fetch }) {
     },
     /** Who may sell: { name, pin } gives that name a PIN, { name, pin: null } takes it away. Answers with everybody's names. */
     async person(b, ctx) {
-      const name = text(b.name, 40);
+      let name = text(b.name, 40);
       if (!name) throw new Refuse(400, "person");
       if (b.pin !== null) {
         if (!isPin(b.pin, 4)) throw new Refuse(400, "staff_pin");
-        const all = await rpc("ev_pins", { p_token: ctx.token }), others = all.people.filter((p) => p.name !== name);
+        const all = await rpc("ev_pins", { p_token: ctx.token }), plain = (x) => x.replace(/\s+/g, " ").toLowerCase();
+        name = all.people.find((p) => plain(p.name) === plain(name))?.name ?? name; // "ali" is Ali: his old PIN must stop working
+        const others = all.people.filter((p) => p.name !== name);
         if (others.length > 19) throw new Refuse(400, "people");
         if ((await pinIs(b.pin, all.owner)) || (await whose(b.pin, others))) throw new Refuse(400, "same_pin");
       }

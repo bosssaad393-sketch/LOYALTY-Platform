@@ -29,6 +29,7 @@ test("a second print says that it is a copy; money that went back gets a credit 
 
 test("no VAT number: a plain receipt that does not say VAT anywhere", () => {
   const b = bill({ ...order, seller: "" }, { ...START, vatNumber: null }, LINK);
+  assert.ok(bill(order, { ...START, footer: "Thank you\n\nFollow us" }, LINK).every((r) => r.logo || r.gap || r.rule || r.qr || r.mid || r.big || r.en), "an empty line stays an empty line, not a word");
   assert.ok(!/VAT|ضريب/.test(words(b)));
   assert.ok(row(b, "RECEIPT") && row(b, "Total") && !row(b, "Served by"));
 });

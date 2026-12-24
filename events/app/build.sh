@@ -12,10 +12,11 @@ rm -rf out && mkdir -p out/gen/co/orbyn/events out/classes out/dex
 node pages.mjs out/assets
 printf 'package co.orbyn.events;\nfinal class Defaults { static final String SITE = "%s"; }\n' "$SITE" > out/gen/co/orbyn/events/Defaults.java
 "$BT/aapt2" compile --dir res -o out/res.zip
-"$BT/aapt2" link -o out/base.apk -I "$JAR" --manifest AndroidManifest.xml -A out/assets --java out/gen out/res.zip
+"$BT/aapt2" link -o out/base.apk -I "$JAR" --manifest AndroidManifest.xml --java out/gen out/res.zip
 "$J/javac" -encoding UTF-8 -nowarn -source 8 -target 8 -cp "$JAR" -d out/classes out/gen/co/orbyn/events/*.java src/co/orbyn/events/*.java
 "$J/java" -cp "$BT/lib/d8.jar" com.android.tools.r8.D8 --min-api 22 --lib "$JAR" --output out/dex $(find out/classes -name '*.class')
 (cd out/dex && "$J/jar" uf ../base.apk classes.dex)
+(cd out && "$J/jar" uf base.apk assets) # not aapt2 -A: on Windows it writes fonts\x.ttf, which Android does not find
 "$BT/zipalign" -f 4 out/base.apk out/aligned.apk
 "$J/java" -jar "$BT/lib/apksigner.jar" sign --ks "$KEYSTORE" --ks-pass "file:$KEYSTORE_PASS_FILE" --out out/orbyn-events.apk out/aligned.apk
 "$J/java" -jar "$BT/lib/apksigner.jar" verify --print-certs out/orbyn-events.apk | head -2

@@ -96,7 +96,7 @@ async function download() {
   const asked = which(); let all;
   try { all = (await ask("report", { day: asked, all: true })).list; } catch (e) { alert(why(e)); return; }
   const cell = (v) => `"${String(v).replace(/^[=+\-@]/, "'$&").replace(/"/g, '""')}"`;
-  const rows = [["Number", "Day", "Time", "Order", "Total BHD", "Paid by", "Status", "Sold by", "Credit note"], ...all.reverse().map((o) => [o.number, o.day, clock(o.at), o.lines.map((l) => `${l.qty} x ${lineName(l)}`).join("; "), bhd(o.total), METHODS[o.method][0], STATUS[o.status], o.seller, o.note ?? ""])];
+  const rows = [["Number", "Day", "Time", "Order", "Sold BHD", "Refunded BHD", "Paid by", "Status", "Sold by", "Credit note"], ...all.reverse().map((o) => [o.number, o.day, clock(o.at), o.lines.map((l) => `${l.qty} x ${lineName(l)}`).join("; "), ...(o.status === "cancelled" ? ["0.000", bhd(o.total)] : [bhd(o.total), "0.000"]), METHODS[o.method][0], STATUS[o.status], o.seller, o.note ?? ""])]; // the first column adds up to the sales on the page
   const a = h("a", { download: `orbyn-events-${asked ?? "all"}.csv`, href: URL.createObjectURL(new Blob(["\ufeff" + rows.map((x) => x.map(cell).join(",")).join("\r\n")], { type: "text/csv" })) });
   document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
@@ -126,7 +126,7 @@ function settings() {
       h("label", { class: "tick" }, h("input", { id: "phone", type: "checkbox", checked: s.phone }), h("span", {}, "Customers can order from the QR code", h("small", {}, "Off: the code shows the menu only."))),
       h("button", { class: "main" }, "Save"))),
     panel("Who can sell", sellers, h("form", { class: "form", onsubmit: async (e) => { e.preventDefault(); if (await person(v("person"), v("person-pin"))) e.target.reset(); } },
-      h("div", { class: "pair" }, f("person", "Name", "", { maxlength: "40", required: true }), f("person-pin", "PIN, 4 to 10 numbers", "", { inputmode: "numeric", pattern: "[0-9]{4,10}", maxlength: "10", required: true })),
+      h("div", { class: "pair" }, f("person", "Name", "", { maxlength: "30", required: true }), f("person-pin", "PIN, 4 to 10 numbers", "", { inputmode: "numeric", pattern: "[0-9]{4,10}", maxlength: "10", required: true })),
       h("p", { class: "dim" }, "A new person, or a new PIN for a name that is already there."), h("button", {}, "Save"))),
     panel("Dashboard PIN", h("div", { class: "form" }, pinForm)),
     panel("Sunmis signed in", sunmis())];
